@@ -401,7 +401,7 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
         <p className="mt-2 text-[15px]">
           집값이 매년 <b className="num">{x.breakEvenGrowthPct.toFixed(1)}%</b> 넘게 오르면 사는 쪽이 유리합니다.
         </p>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div className="mt-4 grid items-start gap-5 sm:grid-cols-2">
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />
           <Table title={wolse ? '월세로 살 때' : '전세로 살 때'} rows={rentRows} total={x.rent.net} />
         </div>
