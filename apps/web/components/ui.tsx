@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { districtsOf, formatManwon, type Province } from '@homeready/engine';
 
 export const field =
@@ -13,7 +13,19 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
   const [open, setOpen] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
+  // 화면 밖으로 나가는 만큼 말풍선을 옮긴다 (px)
+  const [shift, setShift] = useState(0);
   const id = useId();
+  useLayoutEffect(() => {
+    if (!open) return setShift(0);
+    const t = tipRef.current?.getBoundingClientRect();
+    if (!t) return;
+    const pad = 8;
+    const vw = document.documentElement.clientWidth;
+    if (t.right > vw - pad) setShift(vw - pad - t.right);
+    else if (t.left < pad) setShift(pad - t.left);
+  }, [open, alignRight]);
   const show = () => {
     const r = ref.current?.getBoundingClientRect();
     setAlignRight(!!r && r.left > window.innerWidth / 2);
@@ -51,7 +63,9 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
       </button>
       {open && (
         <span
+          ref={tipRef}
           id={id}
+          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
           role="tooltip"
           className={`absolute top-full z-40 mt-1.5 block w-max max-w-[min(18rem,calc(100vw-2.5rem))] rounded-lg bg-ink px-3 py-2 text-left text-[13px] font-normal leading-relaxed text-stone shadow-lg ${alignRight ? 'right-0' : 'left-0'}`}
         >

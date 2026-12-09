@@ -152,11 +152,15 @@ export default function Calculator() {
   const [undoState, setUndoState] = useState<State | null>(null);
   // 되돌리기를 건 바로 그 변경은 건너뛰고, 그 뒤 다른 변경이 생기면 되돌리기를 거둔다 (나중 입력이 사라지지 않게)
   const undoArmed = useRef(false);
-  const setToast = (msg: string, undo?: State) => {
+  // 알림의 바로 가기 버튼 (결과 보기, 돌아가기 등)
+  const [toastAction, setToastAction] = useState<{ label: string; run: () => void } | null>(null);
+  const setToast = (msg: string, undo?: State, action?: { label: string; run: () => void }) => {
     undoArmed.current = Boolean(undo);
     setUndoState(undo ?? null);
+    setToastAction(action ?? null);
     setToastRaw(msg);
   };
+  const showResult = { label: '결과 보기', run: () => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) };
   useEffect(() => {
     if (undoArmed.current) {
       undoArmed.current = false;
@@ -706,7 +710,7 @@ export default function Calculator() {
               onPickDistrict={(p, d) => setPlace(p, d)}
               onUsePrice={(t) => {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
-                setToast(`${t.aptName} ${won(t.price)}짜리 집을 살 수 있는지 계산했어요.`, state);
+                setToast(`${t.aptName} ${won(t.price)}짜리 집을 살 수 있는지 계산했어요.`, state, showResult);
               }}
               onUseRent={(r, salePrice, type) => {
                 const rent = `${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`;
@@ -716,6 +720,7 @@ export default function Calculator() {
                 setRentPrefill((p) => ({ deposit: r.deposit, monthlyRent: r.monthlyRent, label, type, n: (p?.n ?? 0) + 1 }));
                 setTab('rent');
                 toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setToast('전월세 vs 매수 탭으로 옮겨 비교했어요.', undefined, { label: '실거래가로', run: () => setTab('market') });
               }}
             />
           )}
@@ -788,6 +793,18 @@ export default function Calculator() {
       {toast && (
         <div role="status" className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto flex max-w-md items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
           <span className="min-w-0 py-1 text-center">{toast}</span>
+          {toastAction && (
+            <button
+              type="button"
+              onClick={() => {
+                toastAction.run();
+                setToastRaw('');
+              }}
+              className="min-h-11 shrink-0 rounded-lg px-1 font-bold text-stone underline underline-offset-2"
+            >
+              {toastAction.label}
+            </button>
+          )}
           {undoState && (
             <button
               type="button"

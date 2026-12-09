@@ -137,7 +137,7 @@ test('실거래가: 지도 면적 고르기', async ({ page }) => {
   const before = await first.innerText();
   await page.locator('#market-map-band').click();
   await page.getByRole('option', { name: '85㎡ 초과' }).click();
-  await expect(page.getByText(/최근 85㎡ 초과 거래 중/)).toBeVisible();
+  await expect(page.getByText(/85㎡ 초과 거래 중/)).toBeVisible();
   await expect(first).not.toHaveText(before);
 });
 
@@ -366,7 +366,7 @@ test('실거래가: 매매가 분포와 최대 매매가 표시', async ({ page 
   await expect(bars.getByText('5억 미만 10건')).toBeAttached();
   await expect(bars.getByText('11억 이상 5건')).toBeAttached();
   // 최대 매매가 7억 1,000만 → 5~6억, 6~7억 칸까지 (10+25+40 = 75/180)
-  await expect(page.getByText('최대 매매가 안의 가격대 거래 42%')).toBeVisible();
+  await expect(page.getByText(/이하 42%/)).toBeVisible();
   // 휴대폰은 눌러서 본다 (손을 떼도 값이 남아 있어야 한다)
   if (info.project.name === 'phone') await bars.getByRole('listitem').nth(3).tap();
   else await bars.getByRole('listitem').nth(3).hover();
@@ -411,4 +411,37 @@ test('실거래가: 단지 이름으로 전체에서 찾아 열기', async ({ pa
   // 찾는 말이 없으면 안내
   await page.getByRole('searchbox', { name: /전체에서 단지 찾기/ }).fill('없는단지');
   await expect(page.getByText(/거래된 ‘없는단지’ 단지가 없어요/)).toBeVisible();
+});
+
+test('실거래가: 매수와 비교로 탭을 옮기면 알림에서 돌아가고, 열어 둔 단지가 다시 열린다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('list', { name: '예산 안의 단지' }).getByRole('button').first().click();
+  await expect(page.locator('#complex-card')).toBeInViewport();
+  await page.getByRole('button', { name: /^매수와 비교: 전세단지2/ }).click();
+  await expect(page.getByRole('tab', { name: '전월세 vs 매수', selected: true })).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: '실거래가로' }).click();
+  await expect(page.getByRole('tab', { name: '실거래가', selected: true })).toBeVisible();
+  await expect(page.locator('#complex-card')).toBeInViewport();
+});
+
+test('실거래가: 설명 말풍선이 화면 밖으로 나가지 않는다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('heading', { name: /최근 6개월/ }).waitFor();
+  const helps = page.getByRole('tabpanel').getByRole('button', { name: / 설명$/ });
+  const n = await helps.count();
+  const vw = page.viewportSize()!.width;
+  for (let i = 0; i < n; i++) {
+    const b = helps.nth(i);
+    if (!(await b.isVisible())) continue;
+    await b.scrollIntoViewIfNeeded();
+    await b.click();
+    const tip = page.getByRole('tooltip');
+    await expect(tip).toBeVisible();
+    const box = (await tip.boundingBox())!;
+    expect(box.x, `${await b.getAttribute('aria-label')}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${await b.getAttribute('aria-label')}`).toBeLessThanOrEqual(vw + 0.5);
+    await page.keyboard.press('Escape');
+  }
 });

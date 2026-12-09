@@ -273,7 +273,7 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
               type="button"
               aria-pressed={kind === k}
               onClick={() => { setKind(k); setMore(false); }}
-              className={`min-h-9 rounded-md px-3 text-sm ${kind === k ? 'bg-panel font-bold shadow-sm' : 'text-mute'}`}
+              className={`min-h-10 rounded-md px-3 text-sm ${kind === k ? 'bg-panel font-bold shadow-sm' : 'text-mute'}`}
             >
               {label}
             </button>
@@ -308,7 +308,7 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
                   type="button"
                   onClick={() => onUse(r)}
                   aria-label={`매수와 비교: ${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`}
-                  className="min-h-10 justify-self-end whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:min-h-11"
+                  className="min-h-11 justify-self-end whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink sm:col-start-3 sm:row-span-2 sm:row-start-1"
                 >
                   매수와 비교
                 </button>
@@ -492,7 +492,7 @@ function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number 
         </Help>
       </p>
       <p className="num mt-0.5 h-5 text-[13px] text-mute" aria-live="polite">
-        {shown !== null ? `${label(shown)} · ${counts[shown]}건 (${pct(counts[shown]! / total)})` : `최대 매매가 안의 가격대 거래 ${pct(below / total)}`}
+        {shown !== null ? `${label(shown)} · ${counts[shown]}건 (${pct(counts[shown]! / total)})` : `최대 매매가 ${won(maxPrice)} 이하 ${pct(below / total)}`}
       </p>
       <div className="relative mt-1">
         <ol
@@ -557,6 +557,9 @@ const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
 /** 이 가격·면적으로 사면: 남거나 모자라는 현금(+면 남음), 월 상환액, 기본 조건으로 되는 정책대출 이름 */
 export type Evaluate = (price: number, areaM2: number) => { cashGap: number; monthly: number; policy: string[] };
 
+/** 탭을 옮겨 MarketPanel이 사라져도 남는, 마지막으로 연 단지 */
+let lastFocus: { district: string; key: string } | null = null;
+
 export function MarketPanel({ province, district, maxPrice, annualIncome, evaluate, onPickDistrict, onUsePrice, onUseRent }: {
   province: Province;
   district: string;
@@ -572,7 +575,12 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const [colorByPicked, setColorBy] = useState<ColorBy>('share');
   const [mapBand, setMapBand] = useState<AreaBand | 'all'>('all');
   const [months, setMonths] = useState<6 | 12>(6);
-  const [focus, setFocus] = useState<string | null>(null);
+  // 다른 탭에 갔다 와도 열어 둔 단지를 다시 연다 (같은 구일 때)
+  const [focus, setFocusRaw] = useState<string | null>(() => (lastFocus?.district === district ? lastFocus.key : null));
+  const setFocus = (key: string | null, inDistrict = district) => {
+    lastFocus = key ? { district: inDistrict, key } : null;
+    setFocusRaw(key);
+  };
   const [watch, setWatch] = useWatchlist();
   const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
   const [houseType, setHouseTypeState] = useState<HouseType>('apt');
@@ -695,7 +703,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 type="button"
                 aria-pressed={houseType === k}
                 onClick={() => { setHouseType(k); setFocus(null); }}
-                className={`min-h-9 rounded-md px-3 text-sm ${houseType === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                className={`min-h-10 rounded-md px-3 text-sm ${houseType === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
               >
                 {label}
               </button>
@@ -708,7 +716,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 type="button"
                 aria-pressed={area === k}
                 onClick={() => { setArea(k); setAllRanks(false); }}
-                className={`min-h-9 rounded-md px-3 text-sm ${area === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                className={`min-h-10 rounded-md px-3 text-sm ${area === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
               >
                 {label}
               </button>
@@ -754,7 +762,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         )}
         {overview?.state === 'ok' && colorBy === 'share' && (
           <p className="mt-1 text-sm text-mute">
-            최대 <b className="num text-ink">{won(maxPrice)}</b> 기준, 최근 {mapBand === 'all' ? '' : `${AREA_BANDS[mapBand].short} `}거래 중 이 가격 이하의 비율
+            최근 3개월 {mapBand === 'all' ? '' : `${AREA_BANDS[mapBand].short} `}거래 중 내 최대 매매가(<b className="num text-ink">{won(maxPrice)}</b>) 이하인 비율
           </p>
         )}
 
@@ -862,7 +870,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                     type="button"
                     onClick={() => pick(d.name)}
                     aria-current={d === pickedPlace ? 'true' : undefined}
-                    className={`flex min-h-9 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-stone ${d === pickedPlace ? 'font-bold' : ''}`}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-stone ${d === pickedPlace ? 'font-bold' : ''}`}
                   >
                     <span className="num w-5 text-right text-[12px] text-mute">{i + 1}</span>
                     <span className={`flex-none ${area === 'seoul' ? 'w-16' : 'w-28'}`}>{d.name}</span>
@@ -878,7 +886,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
               ))}
             </ol>
             {!allRanks && area === 'seoul' && (
-              <button type="button" onClick={() => setAllRanks(true)} className="mt-1 min-h-9 px-1.5 text-sm text-mute underline underline-offset-4">
+              <button type="button" onClick={() => setAllRanks(true)} className="mt-1 min-h-11 px-1.5 text-sm text-mute underline underline-offset-4">
                 25개 구 모두 보기
               </button>
             )}
@@ -915,8 +923,11 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
             if (!place) return;
             setArea(place[0]);
             onPickDistrict(place[0], place[1].name);
-            setFocus(complexId(h));
-            requestAnimationFrame(() => document.getElementById('market-detail-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            setFocus(complexId(h), place[1].name);
+            // 자료가 이미 있으면 단지 카드가 스스로 내려가고, 아직 불러오는 중이면 상세 위치로 간다
+            requestAnimationFrame(() => {
+              if (!document.getElementById('complex-card')) document.getElementById('market-detail-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
           }}
         />
       )}
@@ -928,8 +939,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           onOpen={(w) => {
             setHouseType(watchType(w));
             onPickDistrict(w.province, w.district);
-            setFocus(w.key);
-            requestAnimationFrame(() => document.getElementById('complex-q')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+            setFocus(w.key, w.district);
           }}
           onRemove={(w) => setWatch(watch.filter((x) => x !== w))}
         />
@@ -953,7 +963,6 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         focus={focus}
         onFocus={(key) => {
           setFocus(key);
-          requestAnimationFrame(() => document.getElementById('complex-q')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
         }}
         watch={watchHere}
         onToggleWatch={(c) => {
@@ -1030,7 +1039,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             type="button"
             aria-pressed={months === m}
             onClick={() => onMonths(m)}
-            className={`min-h-9 rounded-md px-3 text-sm ${months === m ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+            className={`min-h-10 rounded-md px-3 text-sm ${months === m ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
           >
             {m === 6 ? '6개월' : '1년'}
           </button>
@@ -1076,8 +1085,8 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             <li className="whitespace-nowrap">평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b></li>
             {change !== null && (
               <li className="inline-flex items-center whitespace-nowrap">
-                직전 3개월보다&nbsp;<b className={`num ${change >= 0 ? 'text-brick' : 'text-ok'}`}>{change >= 0 ? '+' : ''}{(change * 100).toFixed(1)}%</b>
-                <Help term="가격 변화">최근 3개월 월별 평당 중앙값의 평균을 그 앞 3개월과 비교했어요. 거래가 적으면 크게 흔들릴 수 있어요.</Help>
+                평당가 직전 3개월보다&nbsp;<b className={`num ${change >= 0 ? 'text-brick' : 'text-ok'}`}>{change >= 0 ? '+' : ''}{(change * 100).toFixed(1)}%</b>
+                <Help term="가격 변화">최근 3개월 월별 평당 중앙값의 평균을 그 앞 3개월과 비교했어요. 지도의 '최근 가격 변화'(같은 단지·면적끼리 비교)와 계산 방식이 달라 값이 다를 수 있어요. 거래가 적으면 크게 흔들려요.</Help>
               </li>
             )}
             {j && j.pairs > 0 && (
@@ -1137,7 +1146,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             <p className="flex items-center gap-0.5 text-sm font-bold">
               최근 거래
               <Help term="최근 거래">
-                {`최근 ${s.recent.length}건 중 지금 최대 매매가(${won(maxPrice)}) 이하는 ${pct(affordable)}예요. "이 값으로"를 누르면 그 거래 가격으로 위 계산을 다시 해요. 같은 단지·면적 중앙값보다 8% 넘게 싼 거래와, 이 기간 같은 단지·면적에서 가장 비싼 거래(앞선 거래 3건 이상)를 표시해요.`}
+                {`최근 ${s.recent.length}건 중 지금 최대 매매가(${won(maxPrice)}) 이하는 ${pct(affordable)}예요. "이 값으로 계산"을 누르면 그 거래 가격으로 위 계산을 다시 해요. 같은 단지·면적 중앙값보다 8% 넘게 싼 거래와, 이 기간 같은 단지·면적에서 가장 비싼 거래(앞선 거래 3건 이상)를 표시해요.`}
               </Help>
             </p>
             <div className="w-44">
@@ -1175,10 +1184,10 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
                   <button
                     type="button"
                     onClick={() => onUsePrice(t)}
-                    aria-label={`이 값으로: ${t.aptName} ${won(t.price)}`}
-                    className="min-h-10 justify-self-end whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:min-h-11"
+                    aria-label={`이 값으로 계산: ${t.aptName} ${won(t.price)}`}
+                    className="min-h-11 justify-self-end whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink sm:col-start-3 sm:row-span-2 sm:row-start-1"
                   >
-                    이 값으로
+                    이 값으로 계산
                   </button>
                 </li>
               ))}
@@ -1212,6 +1221,11 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
   const [picked, setPicked] = useState<Complex | null>(() => (initial ? complexes.find((c) => sameComplex(initial, c)) : undefined) ?? null);
   const hits = complexes.filter((c) => matchComplex(c, q));
   const shown = hits.slice(0, 6);
+  const cardRef = useRef<HTMLDivElement>(null);
+  // 다른 곳(예산 안의 단지, 관심 단지, 전체 찾기)에서 열었으면 그 카드로 바로 내려간다
+  useEffect(() => {
+    if (initial && cardRef.current) cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [initial]);
   return (
     <div className="mt-6">
       <div className={labelCls}>
@@ -1246,7 +1260,7 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
         </ul>
       )}
       {picked && (
-        <div className="mt-3 rounded-xl border border-ink p-4">
+        <div ref={cardRef} id="complex-card" className="mt-3 scroll-mt-4 rounded-xl border border-ink p-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
             <div className="min-w-0">
               <p className="font-bold">{picked.aptName}</p>
@@ -1306,7 +1320,7 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
                         type="button"
                         onClick={() => onUsePrice({ aptName: picked.aptName, dong: picked.dong, jibun: '', areaM2, floor, price: a.median, date, buildYear: picked.buildYear })}
                         aria-label={`이 값으로: ${picked.aptName} ${a.areaM2}㎡ 중앙값 ${won(a.median)}`}
-                        className="min-h-10 whitespace-nowrap rounded-lg border border-line px-2.5 text-[13px] hover:border-ink sm:min-h-11 sm:px-3 sm:text-sm"
+                        className="min-h-11 whitespace-nowrap rounded-lg border border-line px-2.5 text-[13px] hover:border-ink sm:px-3 sm:text-sm"
                       >
                         이 값으로
                       </button>
@@ -1350,7 +1364,7 @@ function AffordableList({ unit = '단지', complexes, maxPrice, evaluate, onOpen
               <button type="button" onClick={() => onOpen(complexId(u.complex))} className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-2 text-left hover:bg-stone">
                 <span className="col-start-1 row-start-1 line-clamp-2 text-[15px] font-bold">{u.complex.aptName}</span>
                 <CashBadge price={u.median} areaM2={u.areaM2} evaluate={evaluate} />
-                <span className="col-start-1 row-start-2 text-[13px] text-mute [font-variant-numeric:tabular-nums]">
+                <span className="col-span-2 col-start-1 row-start-2 text-[13px] text-mute [font-variant-numeric:tabular-nums] sm:col-span-1">
                   {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
                 </span>
               </button>
@@ -1362,7 +1376,7 @@ function AffordableList({ unit = '단지', complexes, maxPrice, evaluate, onOpen
   );
 }
 
-/** 가격 + 그 값으로 샀을 때 현금 여유/부족과 월 상환액 (부모 격자의 오른쪽 칸 두 줄) */
+/** 가격 + 그 값으로 샀을 때 현금 여유/부족과 월 상환액 (부모 격자의 오른쪽 칸 두 줄, 좁은 화면에선 현금 줄이 셋째 줄 전체) */
 function CashBadge({ price, areaM2, evaluate }: { price: number; areaM2: number; evaluate: Evaluate }) {
   const e = evaluate(price, areaM2);
   return (
@@ -1375,7 +1389,7 @@ function CashBadge({ price, areaM2, evaluate }: { price: number; areaM2: number;
         )}
         {won(price)}
       </span>
-      <span className={`col-start-2 row-start-2 flex flex-wrap justify-end gap-x-1 text-right text-[12px] [font-variant-numeric:tabular-nums] ${e.cashGap < 0 ? 'text-brick' : 'text-mute'}`}>
+      <span className={`col-span-2 row-start-3 flex flex-wrap gap-x-1 text-[12px] sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:justify-end sm:text-right [font-variant-numeric:tabular-nums] ${e.cashGap < 0 ? 'text-brick' : 'text-mute'}`}>
         <span className="whitespace-nowrap">{e.cashGap < 0 ? `현금 ${won(-e.cashGap)} 부족` : `현금 ${won(e.cashGap)} 남음`}</span>
         <span className="whitespace-nowrap">· 월 {won(e.monthly)}</span>
       </span>
@@ -1398,7 +1412,8 @@ function ComplexDots({ complex, maxPrice }: { complex: Complex; maxPrice: number
     setW(el.clientWidth);
     return () => ro.disconnect();
   }, []);
-  const pts = complex.trades.filter((t) => Math.floor(t[1]) === sel).slice().reverse();
+  // 날짜 순으로 (자료 순서에 기대지 않는다)
+  const pts = complex.trades.filter((t) => Math.floor(t[1]) === sel).slice().sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (pts.length < 2) return null;
   const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
   const d0 = day(pts[0]![0]);
@@ -1425,7 +1440,7 @@ function ComplexDots({ complex, maxPrice }: { complex: Complex; maxPrice: number
               type="button"
               aria-pressed={sel === a.areaM2}
               onClick={() => { setSel(a.areaM2); setHover(null); }}
-              className={`num min-h-9 rounded-full border px-3 text-[13px] ${sel === a.areaM2 ? 'border-ink bg-ink text-stone' : 'border-line text-mute hover:text-ink'}`}
+              className={`num min-h-10 rounded-full border px-3 text-[13px] ${sel === a.areaM2 ? 'border-ink bg-ink text-stone' : 'border-line text-mute hover:text-ink'}`}
             >
               {a.areaM2}㎡
             </button>
@@ -1505,7 +1520,7 @@ export function PriceHint({ district, onPick }: { district: string; onPick: (pri
           key={b}
           type="button"
           onClick={() => onPick(Math.round(m.summary.bands[b].median), b === 'large')}
-          className="num min-h-9 rounded-full border border-line px-2.5 hover:border-ink hover:text-ink"
+          className="num min-h-10 rounded-full border border-line px-2.5 hover:border-ink hover:text-ink"
         >
           {AREA_BANDS[b].short} {won(m.summary.bands[b].median)}
         </button>
