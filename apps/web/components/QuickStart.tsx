@@ -58,7 +58,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           }}
         />
         {districts.length > 0 ? (
-          <Select id="qs-dist" label={province === 'other' ? '시·도 (지방)' : '시·군·구'} value={district} options={districtOptions(province)} onChange={setDistrict} />
+          <Select id="qs-dist" label={province === 'other' ? '지역' : '시·군·구'} value={district} options={districtOptions(province)} onChange={setDistrict} />
         ) : (
           <div className="hidden sm:block" />
         )}

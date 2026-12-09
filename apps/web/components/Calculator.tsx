@@ -140,8 +140,8 @@ function merge(saved: Partial<State> | null): State {
 function placeName(p: Province, d: string) {
   const prov = PROVINCES.find(([k]) => k === p)?.[1] ?? '';
   if (p === 'gyeonggi' && d === GYEONGGI_OTHER) return '경기';
+  if (p === 'other') return d || '지방';
   if (!d) return prov;
-  if (p === 'other') return d;
   return p === 'seoul' || p === 'gyeonggi' ? `${prov} ${d}` : prov;
 }
 
@@ -409,7 +409,7 @@ export default function Calculator() {
           {districtsOf(province).length > 0 ? (
             <Select
               id="district"
-              label={province === 'other' ? '시·도 (지방)' : '시·군·구'}
+              label={province === 'other' ? '지역' : '시·군·구'}
               value={district}
               options={districtOptions(province)}
               onChange={(d) => setPlace(province, d)}

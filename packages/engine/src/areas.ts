@@ -26,7 +26,7 @@ export const PROVINCES: Array<[Province, string]> = [
   ['seoul', '서울'],
   ['gyeonggi', '경기'],
   ['incheon', '인천'],
-  ['other', '그 외 지역'],
+  ['other', '지방 (그 외 지역)'],
 ];
 
 /** 수도권 밖 시·도 (규제는 모두 '지방'으로 같고, 이름으로 조건을 구분하려고 고른다) */
