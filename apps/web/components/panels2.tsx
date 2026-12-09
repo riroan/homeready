@@ -198,7 +198,8 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
   const [mgmt, setMgmt] = useState(25);
   const [age, setAge] = useState(40);
   const [hold, setHold] = useState(0);
-  const [y2027, setY2027] = useState(false);
+  // 2027년이 되면 2027년 기준을 기본으로 (보유세는 6월 1일 소유자에게 매기므로 지금 사면 첫 보유세는 2027년분)
+  const [y2027, setY2027] = useState(() => new Date().getFullYear() >= 2027);
   const [resident, setResident] = useState(true);
   const taxRules = y2027 ? TAX_2027_PROVISIONAL : TAX_2026;
   const t = useMemo(() => holdingTax(result.price, ratio, taxRules, { age, holdYears: hold, resident }), [result.price, ratio, taxRules, age, hold, resident]);
