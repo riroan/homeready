@@ -1,0 +1,81 @@
+import type { PurchaseResult } from './types';
+
+export interface ScheduleOptions {
+  /** 계약금 비율 (%) */
+  depositPct: number;
+  /** 중도금 비율 (%), 없으면 0 */
+  middlePct: number;
+  /** 계약일로부터 중도금까지 일수 */
+  middleDays: number;
+  /** 계약일로부터 잔금까지 일수 */
+  balanceDays: number;
+}
+
+export const DEFAULT_SCHEDULE: ScheduleOptions = { depositPct: 10, middlePct: 0, middleDays: 30, balanceDays: 60 };
+
+export interface ScheduleStep {
+  id: 'deposit' | 'middle' | 'balance' | 'tax';
+  label: string;
+  /** 계약일 기준 경과 일수 */
+  day: number;
+  /** 이 단계에 매도인 등에게 내는 총액 */
+  amount: number;
+  /** 그중 대출로 내는 금액 */
+  fromLoan: number;
+  /** 그중 내 현금으로 내는 금액 */
+  fromCash: number;
+  /** 이 단계까지 쓴 내 현금 누계 */
+  cashUsedToDate: number;
+  note: string;
+}
+
+export interface PurchaseSchedule {
+  steps: ScheduleStep[];
+  /** 대출이 나오기 전(잔금 전)까지 필요한 현금 */
+  cashBeforeLoan: number;
+  /** 각 단계에서 보유 현금이 모자라는 첫 단계 */
+  firstShortfall: ScheduleStep['id'] | null;
+}
+
+/**
+ * 매매 대금 일정. 주담대는 잔금일에 실행된다고 본다.
+ * 취득세는 잔금일로부터 60일 안에 내야 하지만 보통 잔금일에 등기와 함께 낸다.
+ */
+export function purchaseSchedule(r: PurchaseResult, cash: number, opts: ScheduleOptions = DEFAULT_SCHEDULE): PurchaseSchedule {
+  const deposit = (r.price * opts.depositPct) / 100;
+  const middle = (r.price * opts.middlePct) / 100;
+  const balance = Math.max(0, r.price - deposit - middle);
+  const loanAtBalance = Math.min(r.loan, balance);
+  const steps: ScheduleStep[] = [];
+  let used = 0;
+  const push = (s: Omit<ScheduleStep, 'cashUsedToDate'>) => {
+    used += s.fromCash;
+    steps.push({ ...s, cashUsedToDate: used });
+  };
+
+  push({ id: 'deposit', label: '계약금', day: 0, amount: deposit, fromLoan: 0, fromCash: deposit, note: `매매가의 ${opts.depositPct}%. 가계약금을 먼저 보내는 경우가 많습니다.` });
+  if (middle > 0) {
+    push({ id: 'middle', label: '중도금', day: opts.middleDays, amount: middle, fromLoan: 0, fromCash: middle, note: '중도금을 넣으면 매도인이 계약을 일방적으로 해제하기 어려워집니다.' });
+  }
+  push({
+    id: 'balance',
+    label: '잔금',
+    day: opts.balanceDays,
+    amount: balance,
+    fromLoan: loanAtBalance,
+    fromCash: balance - loanAtBalance,
+    note: '주담대가 이날 실행됩니다. 소유권 이전 등기를 같은 날 진행합니다.',
+  });
+  push({
+    id: 'tax',
+    label: '취득세·중개보수·법무비',
+    day: opts.balanceDays,
+    amount: r.costs.total,
+    fromLoan: 0,
+    fromCash: r.costs.total,
+    note: '취득세 신고·납부 기한은 잔금일로부터 60일입니다. 대출로는 낼 수 없습니다.',
+  });
+
+  const firstShortfall = steps.find((s) => s.cashUsedToDate > cash + 1e-6)?.id ?? null;
+  return { steps, cashBeforeLoan: deposit + middle, firstShortfall };
+}

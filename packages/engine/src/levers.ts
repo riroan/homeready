@@ -1,0 +1,59 @@
+import { calcLoanLimit } from './loan';
+import type { BorrowerInput, LimitKind, RuleSet } from './types';
+
+export interface Lever {
+  id: 'fixedRate' | 'periodicRate' | 'repayCredit' | 'halfCredit' | 'longerTerm' | 'nonBank' | 'incomeUp';
+  label: string;
+  /** 이 방법을 쓸 때의 대가나 주의점 */
+  caveat: string;
+  /** 바꾼 뒤의 대출 한도 */
+  loan: number;
+  /** 지금보다 늘어나는 한도 */
+  gain: number;
+  /** 바꾼 뒤 한도를 결정하는 규제 */
+  binding: LimitKind;
+  /** 이 방법에 드는 현금 (신용대출 상환액 등) */
+  cashCost: number;
+}
+
+type Input = BorrowerInput & { price: number };
+
+/**
+ * 한도를 늘릴 수 있는 방법을 하나씩 적용해 본다.
+ * 한도가 늘어나는 방법만, 늘어나는 금액이 큰 순서로 돌려준다.
+ */
+export function findLevers(input: Input, rules: RuleSet): Lever[] {
+  const base = calcLoanLimit(input, rules);
+  const out: Lever[] = [];
+  const tryLever = (id: Lever['id'], label: string, caveat: string, patch: Partial<Input>, cashCost = 0) => {
+    const r = calcLoanLimit({ ...input, ...patch }, rules);
+    const gain = r.loan - base.loan;
+    if (gain > 0) out.push({ id, label, caveat, loan: r.loan, gain, binding: r.binding, cashCost });
+  };
+
+  if (input.rateType !== 'fixed') {
+    tryLever('fixedRate', '전 기간 고정금리로 바꾸기', '스트레스 가산이 없어지지만 보통 금리가 더 높습니다.', { rateType: 'fixed' });
+  }
+  if (input.rateType === 'variable' || input.rateType === 'mixed') {
+    tryLever('periodicRate', '주기형 금리로 바꾸기', '금리가 5년마다 바뀝니다. 스트레스 가산이 혼합형보다 작습니다.', { rateType: 'periodic' });
+  }
+  if (input.creditBalance > 0) {
+    tryLever('repayCredit', '신용대출 모두 갚기', '갚는 만큼 보유 현금이 줄어듭니다.', { creditBalance: 0 }, input.creditBalance);
+    if (input.creditBalance >= 2_000) {
+      const half = Math.round(input.creditBalance / 2);
+      tryLever('halfCredit', '신용대출 절반 갚기', '갚는 만큼 보유 현금이 줄어듭니다.', { creditBalance: input.creditBalance - half }, half);
+    }
+  }
+  const maxTerm = rules.maxTermYears[input.region];
+  if (input.termYears < maxTerm) {
+    tryLever('longerTerm', `만기를 ${maxTerm}년으로 늘리기`, '월 상환액은 줄지만 전체 이자는 늘어납니다.', { termYears: maxTerm });
+  }
+  if (input.lender === 'bank') {
+    tryLever('nonBank', '2금융권(DSR 50%) 이용하기', '금리가 은행보다 높은 경우가 많아 총이자를 꼭 비교해야 합니다.', { lender: 'nonBank' });
+  }
+  tryLever('incomeUp', '소득 10% 늘리기 (부부 합산, 연봉 인상)', '부부 합산 소득을 인정받으려면 공동 차주가 되어야 할 수 있습니다.', {
+    annualIncome: Math.round(input.annualIncome * 1.1),
+  });
+
+  return out.sort((a, b) => b.gain - a.gain);
+}
