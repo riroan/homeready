@@ -1,4 +1,5 @@
 import { amortize } from './amortization';
+import { leaseBrokerageFee } from './costs';
 import type { PurchaseResult } from './types';
 
 export interface RentVsBuyInput {
@@ -50,6 +51,8 @@ export interface RentVsBuyResult {
     rentPaid: number;
     /** 전세보증보험 보증료 합계 */
     insurance: number;
+    /** 임대차 중개보수 (4년마다 새로 계약한다고 본다: 2년 + 계약갱신 2년) */
+    brokerage: number;
     net: number;
   };
   /** 사는 쪽이 아끼는 돈 (음수면 전세가 유리) */
@@ -89,7 +92,9 @@ export function rentVsBuy(r: PurchaseResult, i: RentVsBuyInput): RentVsBuyResult
   const loanInterest = (jeonseLoan * i.jeonseLoanRatePct * n) / 100;
   const rentPaid = Math.max(0, i.monthlyRent ?? 0) * 12 * n;
   const insurance = (i.deposit * Math.max(0, i.depositInsurancePct ?? 0) * n) / 100;
-  const rent = { ownDeposit, jeonseLoan, opportunity, loanInterest, rentPaid, insurance, net: opportunity + loanInterest + rentPaid + insurance };
+  // 매수 쪽에 매매 중개보수가 들어가니, 전월세도 계약할 때 내는 중개보수를 넣는다
+  const brokerage = leaseBrokerageFee(i.deposit, Math.max(0, i.monthlyRent ?? 0)) * Math.ceil(n / 4);
+  const rent = { ownDeposit, jeonseLoan, opportunity, loanInterest, rentPaid, insurance, brokerage, net: opportunity + loanInterest + rentPaid + insurance + brokerage };
 
   // 손익분기 상승률: buyNet(g) = rent.net 이 되는 g를 이분 탐색 (buyNet은 g에 대해 감소)
   let lo = -20;

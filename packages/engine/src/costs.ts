@@ -60,6 +60,26 @@ export function brokerageFee(price: number, includeVat = true): number {
   return includeVat ? fee * 1.1 : fee;
 }
 
+/**
+ * 주택 임대차(전세·월세) 중개보수 상한 (2021.10 개정, 부가세 포함 여부 선택).
+ * 거래금액 = 보증금 + 월세 × 100, 그 값이 5천만 원 미만이면 보증금 + 월세 × 70.
+ */
+export function leaseBrokerageFee(deposit: number, monthlyRent = 0, includeVat = true): number {
+  let amount = deposit + monthlyRent * 100;
+  if (amount < 5_000) amount = deposit + monthlyRent * 70;
+  if (amount <= 0) return 0;
+  let pct: number;
+  let cap = Infinity;
+  if (amount < 5_000) { pct = 0.5; cap = 20; }
+  else if (amount < 10_000) { pct = 0.4; cap = 30; }
+  else if (amount < 60_000) pct = 0.3;
+  else if (amount < 120_000) pct = 0.4;
+  else if (amount < 150_000) pct = 0.5;
+  else pct = 0.6;
+  const fee = Math.min((amount * pct) / 100, cap);
+  return includeVat ? fee * 1.1 : fee;
+}
+
 /** 법무비·등기·국민주택채권 할인·인지세 등 추정 (매매가의 0.2% + 50만원) */
 export function miscCosts(price: number): number {
   return price > 0 ? price * 0.002 + 50 : 0;

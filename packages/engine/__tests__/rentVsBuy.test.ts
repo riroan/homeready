@@ -1,4 +1,4 @@
-import { calcPurchase, getRuleSetById, rentVsBuy, rentFromConversion, type PurchaseInput, type RentVsBuyInput } from '../src';
+import { calcPurchase, getRuleSetById, leaseBrokerageFee, rentVsBuy, rentFromConversion, type PurchaseInput, type RentVsBuyInput } from '../src';
 
 const rules = getRuleSetById('2026H2');
 const seoul: PurchaseInput = {
@@ -19,6 +19,18 @@ describe('전세 vs 매수', () => {
     expect(x.rent.jeonseLoan).toBe(15_000);
     expect(x.rent.loanInterest).toBeCloseTo(15_000 * 0.04 * 5, 6);
     expect(x.buyAdvantage).toBeCloseTo(x.rent.net - x.buy.net, 6);
+  });
+
+  test('전세 5억 중개보수는 0.3% (부가세 포함), 4년 넘게 살면 한 번 더', () => {
+    expect(leaseBrokerageFee(50_000)).toBeCloseTo(150 * 1.1, 6);
+    expect(leaseBrokerageFee(3_000, 0, false)).toBe(15); // 0.5%=15만, 상한 20만 아래
+    expect(rentVsBuy(r, { ...base, years: 4 }).rent.brokerage).toBeCloseTo(165, 6);
+    expect(rentVsBuy(r, { ...base, years: 5 }).rent.brokerage).toBeCloseTo(330, 6);
+  });
+
+  test('월세는 보증금 + 월세×100으로 환산 (5천만 미만이면 ×70)', () => {
+    expect(leaseBrokerageFee(10_000, 100, false)).toBeCloseTo(20_000 * 0.003, 6);
+    expect(leaseBrokerageFee(1_000, 30, false)).toBeCloseTo(Math.min((1_000 + 2_100) * 0.005, 20), 6);
   });
 
   test('이사 비용은 전세로 살아도 드니 비교에서 뺀다', () => {
@@ -54,7 +66,7 @@ describe('월세', () => {
     const w = rentVsBuy(r, { ...base, deposit: 10_000, monthlyRent: 150 });
     expect(w.rent.rentPaid).toBe(150 * 12 * 5);
     expect(w.rent.jeonseLoan).toBe(0);
-    expect(w.rent.net).toBeCloseTo(w.rent.opportunity + w.rent.rentPaid, 6);
+    expect(w.rent.net).toBeCloseTo(w.rent.opportunity + w.rent.rentPaid + w.rent.brokerage, 6);
     expect(w.rent.opportunity).toBeLessThan(j.rent.opportunity);
     expect(j.rent.rentPaid).toBe(0);
   });

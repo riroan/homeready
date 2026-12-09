@@ -370,6 +370,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
     [wolse ? '보증금 대출 이자' : '전세대출 이자', x.rent.loanInterest],
     ['보증금 기회비용', x.rent.opportunity],
     ...(insured ? [['전세보증보험', x.rent.insurance] as [string, number]] : []),
+    ['중개보수', x.rent.brokerage],
   ];
   const jeonseEstimate = jeonseRatio > 0 ? Math.round((result.price * jeonseRatio) / 1000) * 1000 : 0;
   const suggestedRent = conversionPct > 0 && jeonseEstimate > deposit ? Math.round(rentFromConversion(jeonseEstimate, deposit, conversionPct)) : 0;
@@ -454,7 +455,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
         </div>
       </div>
       <div>
-        <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비는 양쪽이 같다고 보고 뺐습니다. 팔 때 드는 중개보수·양도세, 전세 보증금 떼일 위험, 이사 비용은 넣지 않은 간이 비교입니다.</Help></p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비와 이사 비용은 양쪽이 같다고 보고 뺐습니다. 전월세 중개보수는 4년(2년 + 계약갱신 2년)마다 새로 낸다고 봤어요. 팔 때 드는 중개보수·양도세, 보증금 떼일 위험은 넣지 않은 간이 비교입니다.</Help></p>
         <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
           {buyWins ? '사는 쪽이' : wolse ? '월세가' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 듭니다
         </p>

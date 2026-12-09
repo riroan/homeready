@@ -13,6 +13,7 @@ export {
   basicAcquisitionRatePct,
   acquisitionTax,
   brokerageFee,
+  leaseBrokerageFee,
   miscCosts,
   purchaseCosts,
 } from './costs';
