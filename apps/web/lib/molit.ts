@@ -16,6 +16,9 @@ const MAX_PAGES = 5;
 const TTL_CURRENT = 12 * 3600_000;
 const TTL_PAST = 3 * 24 * 3600_000;
 const FAIL_TTL = 60_000;
+/** 키 미등록·권한 없음·호출 한도 초과는 금방 안 풀리므로 30분 기억한다 */
+const FAIL_TTL_AUTH = 30 * 60_000;
+export const isAuthError = (msg: string) => /NOT[ _]REGISTERED|ACCESS[ _]DENIED|LIMITED[ _]NUMBER|EXCEEDS|API (401|403|429)\b|오류: (20|22|30|31) /.test(msg);
 
 export class MarketError extends Error {
   constructor(public code: 'no_key' | 'upstream', message: string) {
@@ -76,7 +79,7 @@ export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, n
     },
     (e: unknown) => {
       // 실패는 1분만 기억한다 (호출 한도 초과 때 계속 두드리지 않게). 예전 값이 있으면 그걸 준다
-      entry.ttl = FAIL_TTL;
+      entry.ttl = e instanceof Error && isAuthError(e.message) ? FAIL_TTL_AUTH : FAIL_TTL;
       if (stale) {
         console.warn(`[market] ${k} 새로 받기 실패, 예전 자료 사용:`, e instanceof Error ? e.message : e);
         return stale;
