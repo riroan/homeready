@@ -27,11 +27,17 @@
   }
 }
 
-html { color-scheme: light dark; }
-*, ::before, ::after { min-width: 0; }
-body { background: var(--color-stone); color: var(--color-ink); word-break: keep-all; }
-.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 레이어 밖에 두면 Tailwind 유틸리티(min-w-*, whitespace-*)보다 우선해 버리므로 레이어 안에 둔다 */
+@layer base {
+  html { color-scheme: light dark; }
+  *, ::before, ::after { min-width: 0; }
+  body { background: var(--color-stone); color: var(--color-ink); word-break: keep-all; }
+}
+/* iOS가 입력칸을 누를 때 확대하지 않도록 16px은 유틸리티보다 우선 */
 input, select { font-size: 16px; }
+@layer components {
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print {
   :root {

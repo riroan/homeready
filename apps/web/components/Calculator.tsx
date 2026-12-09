@@ -743,7 +743,7 @@ export default function Calculator() {
       )}
 
       {toast && (
-        <div role="status" className="print:hidden fixed inset-x-4 bottom-20 z-20 lg:bottom-4 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm text-stone shadow-lg">
+        <div role="status" className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm text-stone shadow-lg">
           {toast}
         </div>
       )}

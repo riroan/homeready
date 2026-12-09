@@ -257,14 +257,9 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
       ) : (
         <ul className="mt-2 divide-y divide-line" aria-label="최근 전월세 거래 목록">
           {shown.map((r, i) => (
-            <li key={`${r.date}-${r.aptName}-${r.floor}-${i}`} className="flex items-center gap-3 py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold">{r.aptName}</p>
-                <p className="num truncate text-[13px] text-mute">
-                  {r.date.slice(2).replace(/-/g, '.')} · 전용 {m2(r.areaM2)} · {r.floor}층 · {r.dong}
-                </p>
-              </div>
-              <p className="num flex-none whitespace-nowrap text-right text-[15px] font-bold">
+            <li key={`${r.date}-${r.aptName}-${r.floor}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+              <p className="line-clamp-2 text-[15px] font-bold sm:col-start-1 sm:row-start-1">{r.aptName}</p>
+              <p className="num text-right sm:col-start-2 sm:row-span-2 sm:row-start-1 text-[15px] font-bold">
                 {r.monthlyRent > 0 ? (
                   <>
                     <span className="mr-1 text-[12px] font-normal text-mute">월세</span>
@@ -277,12 +272,15 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
                   </>
                 )}
               </p>
+              <p className="text-[13px] text-mute [font-variant-numeric:tabular-nums] sm:col-start-1 sm:row-start-2">
+                {r.date.slice(2).replace(/-/g, '.')} · 전용 {m2(r.areaM2)} · {r.floor}층 · {r.dong}
+              </p>
               {onUse && (
                 <button
                   type="button"
                   onClick={() => onUse(r)}
                   aria-label={`매수와 비교: ${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`}
-                  className="min-h-11 flex-none rounded-lg border border-line px-3 text-sm hover:border-ink"
+                  className="min-h-10 justify-self-end whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:min-h-11"
                 >
                   매수와 비교
                 </button>
@@ -746,55 +744,62 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
         <p className="mt-2 text-sm text-mute">이 기간에 신고된 아파트 매매가 없어요.</p>
       ) : (
         <>
-          <dl className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+          {/* 휴대폰에서는 면적대마다 한 줄, 넓은 화면에서는 세 칸 */}
+          <ul className="mt-3 grid gap-2 sm:grid-cols-3 sm:gap-3" aria-label="면적대별 시세">
             {(Object.keys(AREA_BANDS) as AreaBand[]).map((b) => (
-              <div key={b} className="min-w-0 rounded-xl border border-line p-2.5 sm:p-3">
-                <dt className="text-[13px] text-mute">{AREA_BANDS[b].short}</dt>
-                <dd className="num mt-1 text-base font-extrabold sm:text-lg">{s.bands[b].count ? won(s.bands[b].median) : '–'}</dd>
-                <dd className="num text-[12px] text-mute">{s.bands[b].count}건</dd>
-                {j && j.bands[b].count > 0 && <dd className="num mt-1 text-[12px] text-mute">전세 {won(j.bands[b].median)}</dd>}
-                {j?.wolse && j.wolse.bands[b].count > 0 && (
-                  <dd className="text-[12px] text-mute [font-variant-numeric:tabular-nums]">
-                    월세 <span className="whitespace-nowrap">{won(j.wolse.bands[b].deposit)}</span>/<wbr />
-                    <span className="whitespace-nowrap">{won(j.wolse.bands[b].monthly)}</span>
-                  </dd>
-                )}
-                {annualIncome > 0 && s.bands[b].count > 0 && (
-                  <dd className="num text-[12px] text-mute">연소득 {(s.bands[b].median / annualIncome).toFixed(1)}년치</dd>
-                )}
-              </div>
+              <li key={b} className="min-w-0 rounded-xl border border-line px-3 py-2.5 sm:p-3">
+                <div className="flex items-baseline justify-between gap-2 sm:block">
+                  <p className="text-[13px] text-mute">
+                    {AREA_BANDS[b].short}
+                    <span className="num sm:hidden"> · {s.bands[b].count}건</span>
+                  </p>
+                  <p className="num text-[17px] font-extrabold sm:mt-1 sm:text-lg">{s.bands[b].count ? won(s.bands[b].median) : '–'}</p>
+                </div>
+                <p className="num hidden text-[12px] text-mute sm:block">{s.bands[b].count}건</p>
+                <p className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-mute sm:mt-1 sm:block">
+                  {j && j.bands[b].count > 0 && <span className="num sm:block">전세 {won(j.bands[b].median)}</span>}
+                  {j?.wolse && j.wolse.bands[b].count > 0 && (
+                    <span className="num sm:block sm:whitespace-normal">월세 {won(j.wolse.bands[b].deposit)}/{won(j.wolse.bands[b].monthly)}</span>
+                  )}
+                  {annualIncome > 0 && s.bands[b].count > 0 && (
+                    <span className="num sm:block">연소득 {(s.bands[b].median / annualIncome).toFixed(1)}년치</span>
+                  )}
+                </p>
+              </li>
             ))}
-          </dl>
+          </ul>
           {load.data.asOf && (
             <p className="mt-1 text-xs text-mute">
               국토교통부 자료 <time dateTime={load.data.asOf}>{asOfLabel(load.data.asOf)}</time>에 받음
             </p>
           )}
-          <p className="mt-3 text-sm text-mute">
-            거래 <b className="num text-ink">{s.count}</b>건 · 평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b>
+          {/* 항목마다 줄바꿈되지 않게 묶어 도움말 아이콘이 값과 떨어지지 않게 */}
+          <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-mute">
+            <li className="whitespace-nowrap">거래 <b className="num text-ink">{s.count}</b>건</li>
+            <li className="whitespace-nowrap">평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b></li>
             {change !== null && (
-              <>
-                {' '}· 직전 3개월보다 <b className={`num ${change >= 0 ? 'text-brick' : 'text-ok'}`}>{change >= 0 ? '+' : ''}{(change * 100).toFixed(1)}%</b>
+              <li className="inline-flex items-center whitespace-nowrap">
+                직전 3개월보다&nbsp;<b className={`num ${change >= 0 ? 'text-brick' : 'text-ok'}`}>{change >= 0 ? '+' : ''}{(change * 100).toFixed(1)}%</b>
                 <Help term="가격 변화">최근 3개월 월별 평당 중앙값의 평균을 그 앞 3개월과 비교했어요. 거래가 적으면 크게 흔들릴 수 있어요.</Help>
-              </>
+              </li>
             )}
             {j && j.pairs > 0 && (
-              <>
-                {' '}· 전세가율 <b className={`num ${j.ratio >= 0.8 ? 'text-brick' : 'text-ink'}`}>{pct(j.ratio)}</b>
+              <li className="inline-flex items-center whitespace-nowrap">
+                전세가율&nbsp;<b className={`num ${j.ratio >= 0.8 ? 'text-brick' : 'text-ink'}`}>{pct(j.ratio)}</b>
                 <Help term="전세가율">
                   {`같은 단지·같은 면적의 전세 중앙값을 매매 중앙값으로 나눈 값이에요 (${j.pairs}쌍). 높을수록 매매가와 전세가 차이가 작아요.${j.ratio >= 0.8 ? ' 80%를 넘으면 집값이 조금만 내려도 보증금을 돌려받기 어려운 집(깡통전세)이 많을 수 있어 전세로 들어갈 때 특히 조심하세요.' : ''}`}
                 </Help>
-              </>
+              </li>
             )}
             {j && (j.conversionPairs ?? 0) > 0 && (j.conversionPct ?? 0) > 0 && (
-              <>
-                {' '}· 전월세 전환율 <b className="num text-ink">연 {j.conversionPct}%</b>
+              <li className="inline-flex items-center whitespace-nowrap">
+                전월세 전환율&nbsp;<b className="num text-ink">연 {j.conversionPct}%</b>
                 <Help term="전월세 전환율">
                   {`같은 단지·같은 면적의 월세 계약 ${j.conversionPairs}건에서 (월세×12) ÷ (전세 − 월세 보증금)의 중앙값이에요. 전세보다 보증금을 1억 줄이면 월세가 약 ${won(Math.round((10_000 * (j.conversionPct ?? 0)) / 100 / 12))} 늘어요.`}
                 </Help>
-              </>
+              </li>
             )}
-          </p>
+          </ul>
 
           {s.monthly.length >= 2 && (
             <div className="mt-4">
@@ -851,27 +856,25 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
           ) : (
             <ul className="mt-2 divide-y divide-line">
               {shown.map((t, i) => (
-                <li key={`${t.date}-${t.aptName}-${t.floor}-${i}`} className="flex items-center gap-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-bold">{t.aptName}</p>
-                    <p className="num truncate text-[13px] text-mute">
-                      {t.date.slice(2).replace(/-/g, '.')} · 전용 {m2(t.areaM2)} · {t.floor}층 · {t.dong}
-                    </p>
-                  </div>
-                  <div className="flex-none text-right">
-                    <p className={`num whitespace-nowrap text-[15px] font-bold ${t.price > maxPrice ? 'text-mute' : ''}`}>{won(t.price)}</p>
+                <li key={`${t.date}-${t.aptName}-${t.floor}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                  <p className="line-clamp-2 text-[15px] font-bold sm:col-start-1 sm:row-start-1">{t.aptName}</p>
+                  <div className="text-right sm:col-start-2 sm:row-span-2 sm:row-start-1">
+                    <p className={`num text-[15px] font-bold ${t.price > maxPrice ? 'text-mute' : ''}`}>{won(t.price)}</p>
                     {(() => {
                       const d = load.data.complexes ? vsComplexMedian(t, load.data.complexes) : null;
                       return d !== null && d <= -0.08 ? (
-                        <p className="num whitespace-nowrap text-[12px] font-bold text-ok">단지 중앙값보다 {Math.round(-d * 100)}% 낮음</p>
+                        <p className="num text-[12px] font-bold text-ok">단지 중앙값보다 {Math.round(-d * 100)}% 낮음</p>
                       ) : null;
                     })()}
                   </div>
+                  <p className="text-[13px] text-mute [font-variant-numeric:tabular-nums] sm:col-start-1 sm:row-start-2">
+                    {t.date.slice(2).replace(/-/g, '.')} · 전용 {m2(t.areaM2)} · {t.floor}층 · {t.dong}
+                  </p>
                   <button
                     type="button"
                     onClick={() => onUsePrice(t)}
                     aria-label={`이 값으로: ${t.aptName} ${won(t.price)}`}
-                    className="min-h-11 flex-none rounded-lg border border-line px-3 text-sm hover:border-ink"
+                    className="min-h-10 justify-self-end whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:min-h-11"
                   >
                     이 값으로
                   </button>
@@ -939,12 +942,12 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
       )}
       {picked && (
         <div className="mt-3 rounded-xl border border-ink p-4">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
             <div className="min-w-0">
-              <p className="truncate font-bold">{picked.aptName}</p>
+              <p className="font-bold">{picked.aptName}</p>
               <p className="text-[13px] text-mute">{picked.dong}{picked.buildYear ? ` · ${picked.buildYear}년 준공` : ''} · 거래 {picked.count}건</p>
             </div>
-            <div className="flex flex-none items-center">
+            <div className="-ml-2 flex flex-none items-center sm:ml-0">
               <button
                 type="button"
                 aria-pressed={watched(picked)}
@@ -972,7 +975,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
                 const [date, areaM2, floor, price] = a.last;
                 return (
                   <tr key={a.areaM2}>
-                    <td className="num py-2">{a.areaM2}㎡ <span className="text-[12px] text-mute">{a.count}건</span></td>
+                    <td className="num py-2">{a.areaM2}㎡ <span className="block text-[12px] text-mute sm:inline">{a.count}건</span></td>
                     <td className="num py-2 pl-2 text-right">
                       <b className={a.median > maxPrice ? 'text-mute' : ''}>{won(a.median)}</b>
                       {jeonse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })] !== undefined && (
@@ -991,7 +994,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
                         type="button"
                         onClick={() => onUsePrice({ aptName: picked.aptName, dong: picked.dong, jibun: '', areaM2, floor, price: a.median, date, buildYear: picked.buildYear })}
                         aria-label={`이 값으로: ${picked.aptName} ${a.areaM2}㎡ 중앙값 ${won(a.median)}`}
-                        className="min-h-11 whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink"
+                        className="min-h-10 whitespace-nowrap rounded-lg border border-line px-2.5 text-[13px] hover:border-ink sm:min-h-11 sm:px-3 sm:text-sm"
                       >
                         이 값으로
                       </button>
@@ -1030,10 +1033,10 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
         <ul className="mt-1 divide-y divide-line" aria-label="예산 안의 단지">
           {units.map((u) => (
             <li key={complexId(u.complex)}>
-              <button type="button" onClick={() => onOpen(complexId(u.complex))} className="flex min-h-11 w-full items-center gap-3 py-2 text-left hover:bg-stone">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-bold">{u.complex.aptName}</span>
-                  <span className="num block truncate text-[13px] text-mute">
+              <button type="button" onClick={() => onOpen(complexId(u.complex))} className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left hover:bg-stone">
+                <span className="min-w-[9rem] flex-1">
+                  <span className="line-clamp-2 block text-[15px] font-bold">{u.complex.aptName}</span>
+                  <span className="block text-[13px] text-mute [font-variant-numeric:tabular-nums]">
                     {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
                   </span>
                 </span>
@@ -1051,7 +1054,7 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
 function CashBadge({ price, areaM2, evaluate }: { price: number; areaM2: number; evaluate: Evaluate }) {
   const e = evaluate(price, areaM2);
   return (
-    <span className="flex-none text-right">
+    <span className="ml-auto flex-none text-right">
       <span className="num block text-[15px] font-bold">
         {e.policy.length > 0 && (
           <span className="mr-1.5 rounded-full bg-brick-soft px-2 py-0.5 align-middle text-[11px] font-bold text-brick" title={e.policy.join(', ')}>
