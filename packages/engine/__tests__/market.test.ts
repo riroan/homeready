@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, districtOverview, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+
+const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
+
+describe('실거래가 응답 해석', () => {
+  test('해제 거래는 빼고 금액 쉼표·공백 처리', () => {
+    const r = parseTradesXml(xml);
+    expect(r.ok).toBe(true);
+    expect(r.trades).toHaveLength(4);
+    expect(r.trades[0]).toEqual({ aptName: '테스트아파트A', dong: '상계동', jibun: '100', areaM2: 59.99, floor: 7, price: 82_500, date: '2026-11-03', buildYear: 1990 });
+    expect(r.trades.some((t) => t.aptName === '테스트아파트C')).toBe(false);
+  });
+  test('오류 응답', () => {
+    expect(parseTradesXml('<response><header><resultCode>03</resultCode><resultMsg>NO_DATA</resultMsg></header></response>')).toMatchObject({ ok: false, error: '03 NO_DATA' });
+    expect(parseTradesXml('<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>').ok).toBe(false);
+  });
+});
+
+describe('시세 통계', () => {
+  const s = summarizeTrades(parseTradesXml(xml).trades);
+  test('면적대별 중앙값', () => {
+    expect(s.bands.small).toEqual({ count: 2, median: (82_500 + 70_000) / 2 });
+    expect(s.bands.mid).toEqual({ count: 1, median: 110_000 });
+    expect(s.bands.large.count).toBe(1);
+  });
+  test('월별은 오래된 달부터, 최근 거래는 최신순', () => {
+    expect(s.monthly.map((m) => m.month)).toEqual(['2026-10', '2026-11']);
+    expect(s.recent[0]!.date).toBe('2026-11-21');
+    const nov = [82_500 / (59.99 / PYEONG_M2), 110_000 / (84.97 / PYEONG_M2)];
+    expect(s.monthly[1]!.medianPerPyeong).toBeCloseTo((nov[0]! + nov[1]!) / 2, 6);
+  });
+  test('최근 n개월', () => {
+    expect(recentDealMonths(3, new Date(2026, 0, 15))).toEqual(['202511', '202512', '202601']);
+  });
+});
+
+describe('시군구 코드', () => {
+  test('서울 25개구 모두 코드가 있다', () => {
+    for (const g of REGULATED_AREAS.seoul) expect(LAWD_CODES[g]).toMatch(/^11\d{3}$/);
+  });
+  test('경기 규제지역은 동탄구만 빠진다', () => {
+    const missing = REGULATED_AREAS.gyeonggi.filter((g) => !LAWD_CODES[g]);
+    expect(missing).toEqual(['화성시 동탄구']);
+  });
+});
+
+describe('분위수와 살 수 있는 비율', () => {
+  const xs = Array.from({ length: 101 }, (_, i) => 50_000 + i * 1_000); // 5억~15억 균등
+  const q = quantiles(xs);
+  test('균등 분포면 분위수도 균등', () => {
+    expect(q).toHaveLength(21);
+    expect(q[0]).toBe(50_000);
+    expect(q[10]).toBe(100_000);
+    expect(q[20]).toBe(150_000);
+  });
+  test('비율 추정', () => {
+    expect(shareAtOrBelow(q, 40_000)).toBe(0);
+    expect(shareAtOrBelow(q, 100_000)).toBeCloseTo(0.5, 6);
+    expect(shareAtOrBelow(q, 75_000)).toBeCloseTo(0.25, 6);
+    expect(shareAtOrBelow(q, 200_000)).toBe(1);
+    expect(shareAtOrBelow([], 1)).toBe(0);
+  });
+  test('구 요약', () => {
+    const o = districtOverview('11350', parseTradesXml(xml).trades);
+    expect(o).toMatchObject({ code: '11350', count: 4, medianMid: 110_000 });
+    expect(o.q[0]).toBe(70_000);
+    expect(o.q[20]).toBe(150_000);
+  });
+});

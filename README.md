@@ -9,6 +9,7 @@ LTV, 시가별 주담대 총액 한도, 스트레스 DSR을 한 번에 계산해
 > 지금은 **매수 후 1주택**이 되는 경우만 다룬다: 무주택(생애최초·일반)과 기존 집을 파는 갈아타기(처분조건부 1주택). 엔진은 다주택 규칙도 갖고 있지만 화면에서는 숨겼다.
 
 
+- **실거래가 지도**: 서울 25개 구를 내 최대 매매가로 살 수 있는 거래 비율 또는 평당 가격으로 색칠. 구를 누르면 지역이 바뀌고 면적대별 중앙값, 월별 평당 가격, 최근 거래가 나온다. "이 값으로"로 그 거래 가격을 바로 계산 (국토교통부 실거래가 API, 경기 규제지역은 목록에서 골라 시세만)
 - **대출 한도 계산**: 시·구를 고르면 규제지역 여부가 자동으로 정해진다. 한도를 결정한 규제와 필요 현금, 월 상환액을 보여준다.
 - **역산**: 보유 현금과 소득으로 살 수 있는 최대 매매가
 - **한도 늘리기**: 고정금리, 신용대출 상환, 만기, 소득 증가 등을 하나씩 적용했을 때 늘어나는 한도. "적용해 보기"로 바로 반영
@@ -103,7 +104,7 @@ Actions 에서 `Deploy` 를 수동 실행하면서 예전 태그를 넣으면 �
 
 ### 쿠버네티스 최초 설치
 
-매니페스트는 `deploy/k8s/` 에 있다. 앱은 상태가 없고 환경변수도 필요 없다.
+매니페스트는 `deploy/k8s/` 에 있다. 앱은 상태가 없다. 환경변수는 실거래가 API 키 하나뿐이고 없어도 뜬다.
 
 ```bash
 # 1) 네임스페이스
@@ -116,7 +117,14 @@ kubectl -n homeready create secret docker-registry gitlab-registry \
 
 # 3) 나머지 전부
 kubectl apply -k deploy/k8s
+
+# 4) (선택) 실거래가 API 키. 바꾼 뒤에는 rollout restart
+kubectl -n homeready create secret generic homeready-env --from-literal=MOLIT_SERVICE_KEY=<키>
+kubectl -n homeready rollout restart deployment/homeready
 ```
+
+- 실거래가 키는 공공데이터포털(data.go.kr)에서 **국토교통부_아파트 매매 실거래가 자료**를 활용 신청하면 나온다. 인코딩·디코딩 키 어느 쪽을 넣어도 된다. 키가 없으면 실거래가 탭은 지도로 지역만 고를 수 있다. 클러스터에서 `apis.data.go.kr` 로 나가는 HTTPS 가 열려 있어야 한다.
+- 로컬 개발은 `MOLIT_SERVICE_KEY=<키> pnpm dev:web`.
 
 - 첫 배포 전에는 `deployment.yaml` 의 이미지 태그(`v0.1.0`)가 아직 없으니 파드가 `ImagePullBackOff` 상태로 기다린다. 태그를 한 번 푸시하면 `Deploy` 가 바꿔 준다.
 - `RollingUpdate`(`maxUnavailable: 0`)라 새 파드가 `/healthz` 에 응답한 뒤 옛 파드를 내린다.

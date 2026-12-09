@@ -1,0 +1,72 @@
+import type { Page } from '@playwright/test';
+import { SEOUL_DISTRICTS } from '../../lib/seoulMap';
+
+/**
+ * 테스트용 가짜 실거래가. 실제 시세가 아니다.
+ * 구마다 정해진 수준에서 분위수를 만든다 (구 코드 순서로 비싸지거나 싸지지 않게 섞는다).
+ */
+const LEVEL: Record<string, number> = {
+  '11680': 3.0, '11650': 2.8, '11710': 2.2, '11170': 2.3, '11200': 1.8, '11440': 1.6, '11740': 1.5, '11590': 1.5, '11560': 1.4,
+  '11470': 1.4, '11215': 1.5, '11110': 1.3, '11140': 1.3, '11410': 1.2, '11500': 1.1, '11230': 1.0, '11380': 0.95, '11290': 1.0,
+  '11620': 0.95, '11530': 0.9, '11260': 0.8, '11350': 0.85, '11545': 0.8, '11305': 0.75, '11320': 0.7,
+};
+
+export function overview() {
+  return {
+    months: 3,
+    districts: SEOUL_DISTRICTS.map((d) => {
+      const lv = LEVEL[d.code] ?? 1;
+      const base = 80_000 * lv;
+      return {
+        code: d.code,
+        count: Math.round(150 + lv * 40),
+        medianPerPyeong: Math.round(4_000 * lv),
+        medianMid: Math.round(base * 1.1),
+        q: Array.from({ length: 21 }, (_, i) => Math.round(base * (0.45 + i * 0.06))),
+      };
+    }),
+  };
+}
+
+export function detail(lawd: string) {
+  const lv = LEVEL[lawd] ?? 1;
+  const recent = Array.from({ length: 14 }, (_, i) => {
+    const area = [49.9, 59.9, 84.9, 114.8][i % 4]!;
+    return {
+      aptName: `테스트단지${(i % 5) + 1}`,
+      dong: '시험동',
+      jibun: String(100 + i),
+      areaM2: area,
+      floor: 3 + i,
+      price: Math.round(lv * area * 1_150 + i * 500),
+      date: `2026-11-${String(28 - i).padStart(2, '0')}`,
+      buildYear: 2000 + i,
+    };
+  });
+  const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+  return {
+    lawd,
+    months: 6,
+    summary: {
+      count: 180,
+      medianPerPyeong: Math.round(4_000 * lv),
+      bands: {
+        small: { count: 70, median: Math.round(lv * 62_000) },
+        mid: { count: 90, median: Math.round(lv * 96_000) },
+        large: { count: 20, median: Math.round(lv * 140_000) },
+      },
+      monthly: months.map((month, i) => ({ month, count: 30, medianPerPyeong: Math.round(4_000 * lv * (0.96 + i * 0.012)) })),
+      recent,
+    },
+  };
+}
+
+/** 브라우저의 /api/market 요청을 가짜 자료로 바꾼다. noKey면 키가 없는 서버처럼 답한다 */
+export async function mockMarket(page: Page, opts: { noKey?: boolean } = {}) {
+  await page.route('**/api/market/**', async (route) => {
+    if (opts.noKey) return route.fulfill({ status: 503, json: { error: 'no_key' } });
+    const url = new URL(route.request().url());
+    const last = url.pathname.split('/').pop()!;
+    return route.fulfill({ json: last === 'overview' ? overview() : detail(last) });
+  });
+}

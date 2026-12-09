@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockMarket } from './fixtures/market';
 
 // 첫 방문이 아닌 상태(예시값)로 시작
 async function openWithExample(page: Page) {
@@ -39,6 +40,7 @@ test('예시값: 서울 9억, 한도 3억 7,700만, DSR이 결정', async ({ pag
 
 test('모든 도구 탭이 오류 없이 열리고 가로로 넘치지 않는다', async ({ page }) => {
   const errors = collectErrors(page);
+  await mockMarket(page);
   await openWithExample(page);
   const groups = page.getByLabel('도구 묶음').getByRole('button');
   const n = await groups.count();

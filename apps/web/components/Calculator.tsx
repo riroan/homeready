@@ -21,12 +21,13 @@ import {
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
 import { QuickStart } from './QuickStart';
+import { MarketPanel } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
-type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare';
+type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare' | 'market';
 
 interface State {
   input: PurchaseInput;
@@ -85,6 +86,7 @@ const TABS: Array<[Tab, string]> = [
   ['schedule', '돈 내는 일정'],
   ['repay', '상환 계획'],
   ['holding', '보유 비용'],
+  ['market', '실거래가'],
   ['rent', '전세 vs 매수'],
   ['savings', '저축 로드맵'],
   ['checklist', '매수 절차'],
@@ -94,7 +96,7 @@ type Group = 'loan' | 'money' | 'decide' | 'ready';
 const GROUPS: Array<[Group, string, Tab[]]> = [
   ['loan', '대출', ['levers', 'policy', 'repay']],
   ['money', '돈 마련', ['savings', 'funding', 'sale', 'schedule']],
-  ['decide', '따져 보기', ['holding', 'rent', 'compare']],
+  ['decide', '따져 보기', ['market', 'holding', 'rent', 'compare']],
   ['ready', '살 준비', ['subscription', 'checklist']],
 ];
 const groupOf = (t: Tab): Group => GROUPS.find(([, , ts]) => ts.includes(t))![0];
@@ -219,6 +221,11 @@ export default function Calculator() {
   lastInGroup.current[groupOf(activeTab)] = activeTab;
   // 아래 탭은 역산 모드에서는 찾은 최대 매매가를 기준으로 계산
   const effectiveInput: PurchaseInput = mode === 'reverse' ? { ...input, price: result.price } : input;
+  const maxPrice = useMemo(() => {
+    if (mode === 'reverse') return result.price;
+    const { price: _ignored, ...rest } = input;
+    return maxAffordablePrice(rest, rules).price;
+  }, [input, mode, rules, result.price]);
   const ready = readiness(effectiveInput, result);
 
   const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) =>
@@ -612,6 +619,18 @@ export default function Calculator() {
           {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
+          {activeTab === 'market' && (
+            <MarketPanel
+              province={province}
+              district={district}
+              maxPrice={maxPrice}
+              onPickDistrict={(d) => setPlace('seoul', d)}
+              onUsePrice={(t) => {
+                setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
+                setToast(`${t.aptName} ${won(t.price)}으로 계산했어요.`);
+              }}
+            />
+          )}
           {activeTab === 'rent' && <RentVsBuyPanel input={effectiveInput} result={result} />}
           {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
           {activeTab === 'repay' && (

@@ -1,0 +1,46 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockMarket } from './fixtures/market';
+
+async function openMarket(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+}
+
+test('실거래가: 지도에서 구를 고르면 지역과 시세가 바뀐다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  // 기본 지역(노원구) 시세
+  await expect(page.getByRole('heading', { name: /노원구 최근 6개월/ })).toBeVisible();
+  await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^강남구/ }).click();
+  await expect(page.getByRole('heading', { name: /강남구 최근 6개월/ })).toBeVisible();
+  await expect(page.locator('#district')).toContainText('강남구');
+  // 키보드로도 고를 수 있다
+  await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^마포구/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#district')).toContainText('마포구');
+  // 순위 목록에서 고르기
+  await page.getByRole('button', { name: /^1\s*도봉구/ }).click();
+  await expect(page.locator('#district')).toContainText('도봉구');
+});
+
+test('실거래가: 거래 가격으로 다시 계산', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const first = page.getByRole('button', { name: /^이 값으로/ }).first();
+  const label = (await first.getAttribute('aria-label'))!;
+  await first.click();
+  await expect(page.getByRole('status').filter({ hasText: '으로 계산했어요' })).toBeVisible();
+  // 지금 매매가 입력이 그 거래 가격이 된다 (테스트단지1 49.9㎡, 노원 수준)
+  expect(label).toContain('테스트단지1');
+  await expect(page.locator('#price')).not.toHaveValue('90000');
+});
+
+test('실거래가: 키가 없으면 지도로 지역만 고른다', async ({ page }) => {
+  await mockMarket(page, { noKey: true });
+  await openMarket(page);
+  await expect(page.getByText('실거래가 연결 전이라')).toBeVisible();
+  await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: '송파구' }).click();
+  await expect(page.locator('#district')).toContainText('송파구');
+});

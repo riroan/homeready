@@ -1,0 +1,22 @@
+import { LAWD_CODES, summarizeTrades } from '@homeready/engine';
+import { VALID_LAWD, clampMonths, errorResponse, fetchTrades } from '@/lib/molit';
+
+export const dynamic = 'force-dynamic';
+
+const KNOWN = new Set(Object.values(LAWD_CODES));
+
+/** 한 시군구의 최근 실거래 요약 */
+export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }> }) {
+  const { lawd } = await ctx.params;
+  if (!VALID_LAWD.test(lawd) || !KNOWN.has(lawd)) return Response.json({ error: 'bad_lawd' }, { status: 400 });
+  const months = clampMonths(new URL(req.url).searchParams.get('months'), 6);
+  try {
+    const trades = await fetchTrades(lawd, months);
+    return Response.json(
+      { lawd, months, summary: summarizeTrades(trades, 30) },
+      { headers: { 'cache-control': 'public, max-age=1800' } },
+    );
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

@@ -35,6 +35,14 @@ spec:
           ports:
             - name: http
               containerPort: 3000
+          env:
+            # 국토교통부 실거래가 API 키 (없으면 실거래가 탭은 지도로 지역만 고른다)
+            - name: MOLIT_SERVICE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: homeready-env
+                  key: MOLIT_SERVICE_KEY
+                  optional: true
           readinessProbe:
             httpGet:
               path: /healthz

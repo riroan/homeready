@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { mockMarket } from './fixtures/market';
 
 // 모든 도구 탭을 돌며 접근성 위반(WCAG 2.1 AA)을 검사한다
 test('접근성: 첫 화면과 모든 도구 탭', async ({ page }) => {
+  await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
   const found: string[] = [];

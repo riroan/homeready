@@ -14,7 +14,7 @@ export default defineConfig({
   ],
   // `next build`의 standalone 결과물을 운영 이미지와 같은 방식으로 띄운다 (CI에서는 빌드 단계 뒤에 실행)
   webServer: {
-    command: `cp -r .next/static .next/standalone/apps/web/.next/ && cp -r public .next/standalone/apps/web/ && PORT=${PORT} HOSTNAME=127.0.0.1 node .next/standalone/apps/web/server.js`,
+    command: `rm -rf .next/standalone/apps/web/.next/static .next/standalone/apps/web/public && cp -r .next/static .next/standalone/apps/web/.next/ && cp -r public .next/standalone/apps/web/ && PORT=${PORT} HOSTNAME=127.0.0.1 node .next/standalone/apps/web/server.js`,
     url: `http://127.0.0.1:${PORT}/healthz`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

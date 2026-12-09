@@ -36,3 +36,8 @@ export { GIFT_2026, type GiftRules } from './rules/gift';
 export { SUBSCRIPTION_SCORE } from './rules/subscription';
 export { giftTax, familyLoan, subscriptionScore, type GiftInput, type GiftResult, type FamilyLoanResult, type SubscriptionInput, type SubscriptionScore } from './family';
 export { refinance, type RefinanceInput, type RefinanceResult } from './refinance';
+export {
+  LAWD_CODES, parseTradesXml, summarizeTrades, recentDealMonths, median, bandOf, AREA_BANDS, PYEONG_M2,
+  quantiles, shareAtOrBelow, districtOverview, type DistrictOverview,
+  type Trade, type ParsedTrades, type MarketSummary, type AreaBand,
+} from './market';

@@ -1,0 +1,383 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AREA_BANDS,
+  LAWD_CODES,
+  formatManwon as won,
+  shareAtOrBelow,
+  quantiles,
+  type AreaBand,
+  type DistrictOverview,
+  type MarketSummary,
+  type Province,
+  type Trade,
+} from '@homeready/engine';
+import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
+import { Help, LineChart, Select } from './ui';
+
+type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'no_key' } | { state: 'error' };
+
+/** 같은 주소는 한 번만 받는다 (탭을 오가도 다시 부르지 않게) */
+const memo = new Map<string, Promise<Load<unknown>>>();
+function getJson<T>(url: string): Promise<Load<T>> {
+  let p = memo.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then(async (r): Promise<Load<unknown>> => {
+        if (r.ok) return { state: 'ok', data: await r.json() };
+        const body = (await r.json().catch(() => ({}))) as { error?: string };
+        return body.error === 'no_key' ? { state: 'no_key' } : { state: 'error' };
+      })
+      .catch((): Load<unknown> => ({ state: 'error' }));
+    memo.set(url, p);
+    // 실패는 다음에 다시 시도할 수 있게 지운다
+    p.then((r) => r.state === 'error' && memo.delete(url));
+  }
+  return p as Promise<Load<T>>;
+}
+
+function useJson<T>(url: string | null): Load<T> | null {
+  const [v, setV] = useState<{ url: string; load: Load<T> } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    getJson<T>(url).then((load) => live && setV({ url, load }));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (!url) return null;
+  return v && v.url === url ? v.load : { state: 'loading' };
+}
+
+type ColorBy = 'share' | 'perPyeong';
+const BINS = 5;
+const shortName = (n: string) => (n.length > 2 ? n.replace(/구$/, '') : n);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
+
+export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUsePrice }: {
+  province: Province;
+  district: string;
+  /** 지금 조건으로 살 수 있는 최대 매매가 */
+  maxPrice: number;
+  onPickDistrict: (name: string) => void;
+  onUsePrice: (t: Trade) => void;
+}) {
+  const [colorBy, setColorBy] = useState<ColorBy>('share');
+  const lawd = LAWD_CODES[district];
+  const overview = useJson<{ months: number; districts: DistrictOverview[] }>('/api/market/overview?months=3');
+  const detail = useJson<{ months: number; summary: MarketSummary }>(lawd ? `/api/market/${lawd}?months=6` : null);
+  const noKey = overview?.state === 'no_key' || detail?.state === 'no_key';
+  const byCode = useMemo(
+    () => new Map(overview?.state === 'ok' ? overview.data.districts.map((d) => [d.code, d] as const) : []),
+    [overview],
+  );
+
+  const values = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const [code, d] of byCode) {
+      if (d.count === 0) continue;
+      out.set(code, colorBy === 'share' ? shareAtOrBelow(d.q, maxPrice) : d.medianPerPyeong);
+    }
+    return out;
+  }, [byCode, colorBy, maxPrice]);
+  // 평당가는 구간을 데이터 분위로 나눈다, 비율은 0~100%를 고르게
+  const cuts = useMemo(() => {
+    if (colorBy === 'share') return Array.from({ length: BINS - 1 }, (_, i) => (i + 1) / BINS);
+    const q = quantiles([...values.values()], BINS);
+    return q.slice(1, BINS);
+  }, [colorBy, values]);
+  const binOf = (v: number) => cuts.filter((c) => v >= c).length;
+  const fillVar = colorBy === 'share' ? 'var(--color-ok)' : 'var(--color-brick)';
+  const legend = cuts.length
+    ? colorBy === 'share'
+      ? ['20% 미만', '20~40%', '40~60%', '60~80%', '80% 이상']
+      : [`${won(cuts[0]!)} 미만`, ...cuts.slice(0, -1).map((c, i) => `${won(c)}~${won(cuts[i + 1]!)}`), `${won(cuts[cuts.length - 1]!)} 이상`]
+    : [];
+
+  const [allRanks, setAllRanks] = useState(false);
+  const ranking = SEOUL_DISTRICTS.filter((d) => values.has(d.code))
+    .map((d) => ({ d, v: values.get(d.code)! }))
+    .sort((a, b) => b.v - a.v);
+  const rankMax = Math.max(1e-9, ...ranking.map((r) => r.v));
+  const selected = SEOUL_DISTRICTS.find((d) => d.name === district && province === 'seoul');
+
+  return (
+    <div className="grid gap-6">
+      <div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h3 className="flex items-center gap-0.5 text-base font-bold">
+            서울 실거래가 지도
+            <Help term="실거래가 지도">
+              국토교통부 아파트 매매 실거래가(최근 3개월, 해제된 거래 제외)입니다. 구를 누르면 위 지역이 바뀌고 아래에 자세한 시세가 나옵니다.
+            </Help>
+          </h3>
+          {overview?.state === 'ok' && (
+            <div className="w-44">
+              <Select
+                id="market-color"
+                label="색으로 보기"
+                value={colorBy}
+                options={[['share', '살 수 있는 비율'], ['perPyeong', '평당 가격']]}
+                onChange={setColorBy}
+              />
+            </div>
+          )}
+        </div>
+        {overview?.state === 'ok' && colorBy === 'share' && (
+          <p className="mt-1 text-sm text-mute">
+            최대 <b className="num text-ink">{won(maxPrice)}</b> 기준, 최근 거래 중 이 가격 이하의 비율
+          </p>
+        )}
+
+        <div className="mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
+        <div>
+        <svg
+          viewBox={`0 0 ${SEOUL_MAP.width} ${SEOUL_MAP.height}`}
+          className="w-full max-w-[680px]"
+          role="group"
+          aria-label="서울 구 지도"
+        >
+          {SEOUL_DISTRICTS.map((d) => {
+            const v = values.get(d.code);
+            const o = byCode.get(d.code);
+            const on = d === selected;
+            const desc =
+              v === undefined || !o
+                ? d.name
+                : colorBy === 'share'
+                  ? `${d.name}, 살 수 있는 거래 ${pct(v)}, 거래 ${o.count}건`
+                  : `${d.name}, 평당 ${won(v)}, 거래 ${o.count}건`;
+            return (
+              <g
+                key={d.code}
+                role="button"
+                tabIndex={0}
+                aria-label={desc}
+                aria-pressed={on}
+                onClick={() => onPickDistrict(d.name)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onPickDistrict(d.name);
+                  }
+                }}
+                className="group cursor-pointer outline-none [&:focus-visible>path]:stroke-ink [&:focus-visible>path]:[stroke-width:4]"
+              >
+                <title>{desc}</title>
+                <path d={d.d} fill="var(--color-panel)" stroke="none" />
+                <path
+                  d={d.d}
+                  fill={v === undefined ? 'transparent' : fillVar}
+                  fillOpacity={v === undefined ? 0 : 0.14 + binOf(v) * 0.17}
+                  stroke={on ? 'var(--color-ink)' : 'var(--color-line)'}
+                  strokeWidth={on ? 4 : 1.5}
+                  strokeLinejoin="round"
+                  className="transition-[stroke] group-hover:stroke-ink"
+                />
+              </g>
+            );
+          })}
+          {/* 선택한 구 테두리가 이웃에 가리지 않게 맨 위에 다시 그린다 */}
+          {selected && <path d={selected.d} fill="none" stroke="var(--color-ink)" strokeWidth={4} strokeLinejoin="round" pointerEvents="none" />}
+          {SEOUL_DISTRICTS.map((d) => (
+            <text
+              key={d.code}
+              x={d.cx}
+              y={d.cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              pointerEvents="none"
+              aria-hidden
+              className="fill-ink text-[24px] font-bold max-sm:text-[30px]"
+              style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4, strokeOpacity: 0.85 }}
+            >
+              {shortName(d.name)}
+            </text>
+          ))}
+        </svg>
+        {overview?.state === 'ok' && legend.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-mute" aria-label="색 범례">
+            {legend.map((l, i) => (
+              <li key={l} className="flex items-center gap-1.5">
+                <span className="inline-block size-3 rounded-sm" style={{ background: fillVar, opacity: 0.14 + i * 0.17 }} aria-hidden />
+                <span className="num">{l}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        </div>
+        {ranking.length > 0 && (
+          <div>
+            <p className="text-sm font-bold">{colorBy === 'share' ? '살 수 있는 비율이 높은 구' : '평당 가격이 높은 구'}</p>
+            <ol className="mt-1">
+              {(allRanks ? ranking : ranking.slice(0, 8)).map(({ d, v }, i) => (
+                <li key={d.code}>
+                  <button
+                    type="button"
+                    onClick={() => onPickDistrict(d.name)}
+                    aria-current={d === selected ? 'true' : undefined}
+                    className={`flex min-h-9 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-stone ${d === selected ? 'font-bold' : ''}`}
+                  >
+                    <span className="num w-5 text-right text-[12px] text-mute">{i + 1}</span>
+                    <span className="w-16 flex-none">{d.name}</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
+                      <span className="block h-full rounded-full" style={{ width: `${(v / rankMax) * 100}%`, background: fillVar }} />
+                    </span>
+                    <span className="num w-[72px] text-right text-[13px]">{colorBy === 'share' ? pct(v) : won(v)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {!allRanks && (
+              <button type="button" onClick={() => setAllRanks(true)} className="mt-1 min-h-9 px-1.5 text-sm text-mute underline underline-offset-4">
+                25개 구 모두 보기
+              </button>
+            )}
+          </div>
+        )}
+        </div>
+
+        {overview?.state === 'loading' && <p className="mt-2 text-sm text-mute" role="status">서울 25개 구 실거래가를 모으는 중…</p>}
+        {noKey && (
+          <p className="mt-2 text-sm text-mute" role="status">
+            실거래가 연결 전이라 지도로 지역만 고를 수 있어요.
+          </p>
+        )}
+        {overview?.state === 'error' && <p className="mt-2 text-sm text-warn" role="status">실거래가를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
+      </div>
+
+      <DistrictDetail
+        name={district}
+        province={province}
+        lawd={lawd}
+        load={detail}
+        maxPrice={maxPrice}
+        onUsePrice={onUsePrice}
+      />
+    </div>
+  );
+}
+
+function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
+  name: string;
+  province: Province;
+  lawd: string | undefined;
+  load: Load<{ months: number; summary: MarketSummary }> | null;
+  maxPrice: number;
+  onUsePrice: (t: Trade) => void;
+}) {
+  const [band, setBand] = useState<AreaBand | 'all'>('all');
+  const [more, setMore] = useState(false);
+  if (!lawd) {
+    return (
+      <p className="border-t border-line pt-5 text-sm text-mute">
+        {province === 'seoul' || province === 'gyeonggi'
+          ? `${name}은 아직 실거래가를 지원하지 않아요. 서울 25개 구와 경기 규제지역을 볼 수 있어요.`
+          : '실거래가는 서울과 경기 규제지역만 볼 수 있어요. 위 지도에서 구를 골라 보세요.'}
+      </p>
+    );
+  }
+  if (!load || load.state === 'no_key') return null;
+  if (load.state === 'loading') return <p className="border-t border-line pt-5 text-sm text-mute" role="status">{name} 실거래가를 불러오는 중…</p>;
+  if (load.state === 'error') return <p className="border-t border-line pt-5 text-sm text-warn" role="status">{name} 실거래가를 불러오지 못했어요.</p>;
+
+  const s = load.data.summary;
+  const recent = s.recent.filter((t) => band === 'all' || (t.areaM2 > AREA_BANDS[band].min && t.areaM2 <= AREA_BANDS[band].max));
+  const shown = more ? recent : recent.slice(0, 8);
+  const affordable = s.recent.length ? s.recent.filter((t) => t.price <= maxPrice).length / s.recent.length : 0;
+
+  return (
+    <section className="border-t border-line pt-5" aria-labelledby="market-detail">
+      <h3 id="market-detail" className="flex items-center gap-0.5 text-base font-bold">
+        {name} 최근 {load.data.months}개월
+        <Help term="시세 요약">
+          가격은 거래 금액의 중앙값이에요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도입니다. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나옵니다.
+        </Help>
+      </h3>
+      {s.count === 0 ? (
+        <p className="mt-2 text-sm text-mute">이 기간에 신고된 아파트 매매가 없어요.</p>
+      ) : (
+        <>
+          <dl className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+            {(Object.keys(AREA_BANDS) as AreaBand[]).map((b) => (
+              <div key={b} className="min-w-0 rounded-xl border border-line p-2.5 sm:p-3">
+                <dt className="text-[13px] text-mute">{AREA_BANDS[b].short}</dt>
+                <dd className="num mt-1 text-base font-extrabold sm:text-lg">{s.bands[b].count ? won(s.bands[b].median) : '–'}</dd>
+                <dd className="num text-[12px] text-mute">{s.bands[b].count}건</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-sm text-mute">
+            거래 <b className="num text-ink">{s.count}</b>건 · 평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b>
+          </p>
+
+          {s.monthly.length >= 2 && (
+            <div className="mt-4">
+              <p className="text-sm font-bold">월별 평당 가격</p>
+              <LineChart
+                height={160}
+                fit
+                dots
+                hideLegend
+                xLabels={s.monthly.map((m) => `${Number(m.month.slice(5))}월`)}
+                format={won}
+                series={[{ label: '평당 중앙값', values: s.monthly.map((m) => m.medianPerPyeong), color: 'var(--color-brick)', area: true }]}
+              />
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+            <p className="flex items-center gap-0.5 text-sm font-bold">
+              최근 거래
+              <Help term="최근 거래">
+                {`최근 ${s.recent.length}건 중 지금 최대 매매가(${won(maxPrice)}) 이하는 ${pct(affordable)}예요. "이 값으로"를 누르면 그 거래 가격으로 위 계산을 다시 해요.`}
+              </Help>
+            </p>
+            <div className="w-44">
+              <Select
+                id="market-band"
+                label="면적"
+                value={band}
+                options={[['all', '전체'], ['small', '60㎡ 이하'], ['mid', '60~85㎡'], ['large', '85㎡ 초과']]}
+                onChange={(v) => { setBand(v); setMore(false); }}
+              />
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <p className="mt-2 text-sm text-mute">이 면적의 최근 거래가 없어요.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line">
+              {shown.map((t, i) => (
+                <li key={`${t.date}-${t.aptName}-${t.floor}-${i}`} className="flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-bold">{t.aptName}</p>
+                    <p className="num truncate text-[13px] text-mute">
+                      {t.date.slice(2).replace(/-/g, '.')} · 전용 {m2(t.areaM2)} · {t.floor}층 · {t.dong}
+                    </p>
+                  </div>
+                  <p className={`num flex-none whitespace-nowrap text-right text-[15px] font-bold ${t.price > maxPrice ? 'text-mute' : ''}`}>{won(t.price)}</p>
+                  <button
+                    type="button"
+                    onClick={() => onUsePrice(t)}
+                    aria-label={`이 값으로: ${t.aptName} ${won(t.price)}`}
+                    className="min-h-11 flex-none rounded-lg border border-line px-3 text-sm hover:border-ink"
+                  >
+                    이 값으로
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!more && recent.length > shown.length && (
+            <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4">
+              {recent.length - shown.length}건 더 보기
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

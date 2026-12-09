@@ -300,11 +300,16 @@ export interface Series {
  * 가벼운 선 그래프. 실제 픽셀 크기로 그리고 크기가 바뀌면 다시 그린다.
  * x축은 xLabels 개수만큼 균등 간격.
  */
-export function LineChart({ series, xLabels, format, height = 260, marker }: {
+export function LineChart({ series, xLabels, format, height = 260, marker, fit = false, hideLegend = false, dots = false }: {
   series: Series[];
   xLabels: string[];
   format: (v: number) => string;
   height?: number;
+  /** y축을 0이 아니라 값 범위에 맞춘다 (작은 변화를 볼 때) */
+  fit?: boolean;
+  hideLegend?: boolean;
+  /** 점과 마지막 값 표시 */
+  dots?: boolean;
   /** 세로 표시선 위치 (인덱스, 소수 가능)와 글자 */
   marker?: { at: number; label: string };
 }) {
@@ -322,12 +327,16 @@ export function LineChart({ series, xLabels, format, height = 260, marker }: {
   const pad = { l: 8, r: 8, t: 16, b: 26 };
   const H = height;
   const all = series.flatMap((s) => s.values).filter(Number.isFinite);
-  const max = Math.max(1, ...all) * 1.08;
+  const hi = Math.max(1, ...all);
+  const lo = fit ? Math.min(...all) : 0;
+  const span = fit ? Math.max(hi - lo, hi * 0.04) : hi;
+  const min = fit ? lo - span * 0.25 : 0;
+  const max = fit ? hi + span * 0.25 : hi * 1.08;
   const n = Math.max(2, xLabels.length);
   const x = (i: number) => pad.l + (i / (n - 1)) * (w - pad.l - pad.r);
-  const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
+  const y = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
   const every = Math.ceil(xLabels.length / (w < 520 ? 4 : 8));
-  const gridVals = [0.25, 0.5, 0.75, 1].map((f) => (max / 1.08) * f);
+  const gridVals = fit ? [lo, (lo + hi) / 2, hi] : [0.25, 0.5, 0.75, 1].map((f) => (max / 1.08) * f);
 
   return (
     <div ref={ref} className="relative w-full min-w-0 overflow-hidden">
@@ -345,9 +354,10 @@ export function LineChart({ series, xLabels, format, height = 260, marker }: {
           return (
             <g key={s.label}>
               {s.area && s.values.length > 1 && (
-                <polygon points={`${x(0)},${y(0)} ${pts} ${x(s.values.length - 1)},${y(0)}`} fill={s.color} opacity={0.14} />
+                <polygon points={`${x(0)},${y(min)} ${pts} ${x(s.values.length - 1)},${y(min)}`} fill={s.color} opacity={0.14} />
               )}
               <polyline points={pts} fill="none" stroke={s.color} strokeWidth={2.5} strokeDasharray={s.dashed ? '6 5' : undefined} strokeLinejoin="round" />
+              {dots && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill="var(--color-panel)" stroke={s.color} strokeWidth={2} />)}
             </g>
           );
         })}
@@ -375,7 +385,7 @@ export function LineChart({ series, xLabels, format, height = 260, marker }: {
           ) : null,
         )}
       </svg>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
+      <div className={`mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute ${hideLegend ? 'sr-only' : ''}`}>
         {series.map((s) => (
           <span key={s.label} className="inline-flex items-center gap-1.5">
             <i className="inline-block h-0.5 w-4" style={{ background: s.color }} />

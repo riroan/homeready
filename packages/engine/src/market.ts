@@ -1,0 +1,188 @@
+/**
+ * 국토교통부 아파트 매매 실거래가 (공공데이터포털 RTMSDataSvcAptTrade) 응답 해석과 통계.
+ * 네트워크 호출은 웹 서버가 하고, 여기서는 받은 XML 문자열만 다룬다.
+ */
+
+/** 시군구 코드 (실거래가 API의 LAWD_CD). 화성시 동탄구는 2026년 신설 구라 코드 확인 전까지 제외 */
+export const LAWD_CODES: Record<string, string> = {
+  // 서울
+  종로구: '11110', 중구: '11140', 용산구: '11170', 성동구: '11200', 광진구: '11215', 동대문구: '11230', 중랑구: '11260',
+  성북구: '11290', 강북구: '11305', 도봉구: '11320', 노원구: '11350', 은평구: '11380', 서대문구: '11410', 마포구: '11440',
+  양천구: '11470', 강서구: '11500', 구로구: '11530', 금천구: '11545', 영등포구: '11560', 동작구: '11590', 관악구: '11620',
+  서초구: '11650', 강남구: '11680', 송파구: '11710', 강동구: '11740',
+  // 경기 규제지역
+  '수원시 장안구': '41111', '수원시 팔달구': '41115', '수원시 영통구': '41117', '성남시 수정구': '41131', '성남시 중원구': '41133',
+  '성남시 분당구': '41135', '안양시 동안구': '41173', 광명시: '41210', 과천시: '41290', 구리시: '41310', 의왕시: '41430',
+  하남시: '41450', '용인시 기흥구': '41463', '용인시 수지구': '41465',
+};
+
+export interface Trade {
+  aptName: string;
+  dong: string;
+  jibun: string;
+  /** 전용면적 ㎡ */
+  areaM2: number;
+  floor: number;
+  /** 거래금액 (만원) */
+  price: number;
+  /** YYYY-MM-DD */
+  date: string;
+  buildYear: number;
+}
+
+const tag = (xml: string, name: string) => {
+  const m = xml.match(new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`));
+  return m ? m[1]!.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : '';
+};
+
+export interface ParsedTrades {
+  ok: boolean;
+  /** 오류 코드·메시지 (ok가 false일 때) */
+  error?: string;
+  totalCount: number;
+  trades: Trade[];
+}
+
+/** API 응답 XML → 거래 목록. 해제(취소)된 거래는 뺀다. */
+export function parseTradesXml(xml: string): ParsedTrades {
+  const code = tag(xml, 'resultCode');
+  if (code && code !== '00' && code !== '000') return { ok: false, error: `${code} ${tag(xml, 'resultMsg')}`.trim(), totalCount: 0, trades: [] };
+  // 공공데이터포털 게이트웨이 오류 (키 미등록 등)
+  const gw = tag(xml, 'returnAuthMsg');
+  if (gw) return { ok: false, error: gw, totalCount: 0, trades: [] };
+
+  const trades: Trade[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const it = m[1]!;
+    if (tag(it, 'cdealType') === 'O') continue; // 해제된 거래
+    const price = Number(tag(it, 'dealAmount').replace(/,/g, ''));
+    const areaM2 = Number(tag(it, 'excluUseAr'));
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(areaM2) || areaM2 <= 0) continue;
+    const y = tag(it, 'dealYear');
+    const mo = tag(it, 'dealMonth').padStart(2, '0');
+    const d = tag(it, 'dealDay').padStart(2, '0');
+    trades.push({
+      aptName: tag(it, 'aptNm'),
+      dong: tag(it, 'umdNm'),
+      jibun: tag(it, 'jibun'),
+      areaM2,
+      floor: Number(tag(it, 'floor')) || 0,
+      price,
+      date: `${y}-${mo}-${d}`,
+      buildYear: Number(tag(it, 'buildYear')) || 0,
+    });
+  }
+  return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || trades.length, trades };
+}
+
+/** 1평 = 3.3058㎡ */
+export const PYEONG_M2 = 3.3058;
+
+export type AreaBand = 'small' | 'mid' | 'large';
+export const AREA_BANDS: Record<AreaBand, { label: string; short: string; min: number; max: number }> = {
+  small: { label: '60㎡ 이하 (24평형 이하)', short: '60㎡ 이하', min: 0, max: 60 },
+  mid: { label: '60~85㎡ (25~34평형)', short: '60~85㎡', min: 60, max: 85 },
+  large: { label: '85㎡ 초과', short: '85㎡ 초과', min: 85, max: Infinity },
+};
+export const bandOf = (areaM2: number): AreaBand => (areaM2 <= 60 ? 'small' : areaM2 <= 85 ? 'mid' : 'large');
+
+export function median(xs: number[]): number {
+  if (xs.length === 0) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const h = Math.floor(s.length / 2);
+  return s.length % 2 ? s[h]! : (s[h - 1]! + s[h]!) / 2;
+}
+
+export interface MarketSummary {
+  count: number;
+  /** 평당 중앙값 (만원/평, 전용면적 기준) */
+  medianPerPyeong: number;
+  bands: Record<AreaBand, { count: number; median: number }>;
+  /** 월별 평당 중앙값 (오래된 달부터) */
+  monthly: Array<{ month: string; count: number; medianPerPyeong: number }>;
+  /** 최근 거래 (최신순) */
+  recent: Trade[];
+}
+
+export function summarizeTrades(trades: Trade[], recentLimit = 20): MarketSummary {
+  const perPyeong = (t: Trade) => t.price / (t.areaM2 / PYEONG_M2);
+  const bands = { small: [] as number[], mid: [] as number[], large: [] as number[] };
+  const byMonth = new Map<string, number[]>();
+  for (const t of trades) {
+    bands[bandOf(t.areaM2)].push(t.price);
+    const m = t.date.slice(0, 7);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m)!.push(perPyeong(t));
+  }
+  return {
+    count: trades.length,
+    medianPerPyeong: median(trades.map(perPyeong)),
+    bands: {
+      small: { count: bands.small.length, median: median(bands.small) },
+      mid: { count: bands.mid.length, median: median(bands.mid) },
+      large: { count: bands.large.length, median: median(bands.large) },
+    },
+    monthly: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, xs]) => ({ month, count: xs.length, medianPerPyeong: median(xs) })),
+    recent: [...trades].sort((a, b) => b.date.localeCompare(a.date) || b.price - a.price).slice(0, recentLimit),
+  };
+}
+
+/** 오늘 기준 최근 n개월의 계약년월(YYYYMM), 이번 달 포함, 오래된 달부터 */
+export function recentDealMonths(n: number, today = new Date()): string[] {
+  const out: string[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    out.push(`${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  return out;
+}
+
+/** 정렬한 값의 분위수 (steps=20이면 0%, 5%, …, 100% 21개). 선형 보간 */
+export function quantiles(xs: number[], steps = 20): number[] {
+  if (xs.length === 0) return [];
+  const s = [...xs].sort((a, b) => a - b);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const pos = (i / steps) * (s.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.ceil(pos);
+    return s[lo]! + (s[hi]! - s[lo]!) * (pos - lo);
+  });
+}
+
+/** 분위수 목록으로 price 이하 거래의 비율(0~1)을 추정한다 */
+export function shareAtOrBelow(q: number[], price: number): number {
+  if (q.length < 2) return 0;
+  if (price < q[0]!) return 0;
+  if (price >= q[q.length - 1]!) return 1;
+  const steps = q.length - 1;
+  for (let i = 1; i <= steps; i++) {
+    if (price < q[i]!) {
+      const span = q[i]! - q[i - 1]!;
+      const frac = span > 0 ? (price - q[i - 1]!) / span : 0;
+      return (i - 1 + frac) / steps;
+    }
+  }
+  return 1;
+}
+
+/** 지도 한 칸(시군구)에 필요한 요약 */
+export interface DistrictOverview {
+  code: string;
+  count: number;
+  medianPerPyeong: number;
+  /** 전용 60~85㎡ 중앙값 (없으면 0) */
+  medianMid: number;
+  /** 매매가 분위수 (5% 간격) */
+  q: number[];
+}
+
+export function districtOverview(code: string, trades: Trade[]): DistrictOverview {
+  const s = summarizeTrades(trades, 0);
+  return {
+    code,
+    count: s.count,
+    medianPerPyeong: Math.round(s.medianPerPyeong),
+    medianMid: Math.round(s.bands.mid.median),
+    q: quantiles(trades.map((t) => t.price)).map(Math.round),
+  };
+}
