@@ -25,7 +25,7 @@ import {
 import { Help, MoneyInput, NumberInput, Select, districtOptions, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
 import { QuickStart } from './QuickStart';
-import { MarketPanel, PriceHint } from './MarketPanel';
+import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState } from './panels2';
@@ -226,9 +226,9 @@ export default function Calculator() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(''), undoState ? 7000 : 2600);
+    const t = setTimeout(() => setToast(''), undoState || toastAction ? 7000 : 2600);
     return () => clearTimeout(t);
-  }, [toast, undoState]);
+  }, [toast, undoState, toastAction]);
 
   const { input: rawInput, mode, scenario2027, province, district, sale } = state;
   // 오늘 날짜의 규칙 (미리 그린 화면과 맞추려고 처음엔 2026년 하반기, 화면이 뜬 뒤 오늘 기준으로 바꾼다)
@@ -456,7 +456,14 @@ export default function Calculator() {
                 심사 금리 {result.dsrRatePct.toFixed(2)}%(대출금리 + 스트레스 {result.stressAddPct.toFixed(2)}%p), {result.termYears}년 원리금균등 →{' '}
                 <b className="text-ink">{won(result.limits.dsr)}</b>
               </p>
-              <p>④ 최종: 셋 중 가장 낮은 값 <b className="text-ink">{won(result.loan)}</b>, 대출 후 DSR {result.dsrAfterPct.toFixed(1)}%</p>
+              {Number.isFinite(result.limits.budget) && (
+                <p>
+                  ④ 월 상환 상한: 매달 {won(input.maxMonthlyPayment ?? 0)} 이하, 금리 {input.ratePct}%·{result.termYears}년 원리금균등 → <b className="text-ink">{won(result.limits.budget)}</b>
+                </p>
+              )}
+              <p>
+                {Number.isFinite(result.limits.budget) ? '⑤ 최종: 넷 중' : '④ 최종: 셋 중'} 가장 낮은 값 <b className="text-ink">{won(result.loan)}</b>, 대출 후 DSR {result.dsrAfterPct.toFixed(1)}%
+              </p>
               <p>
                 취득세 {result.costs.acquisitionTax.ratePct}% 기준 {won(result.costs.acquisitionTax.total)}
                 {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
@@ -728,7 +735,7 @@ export default function Calculator() {
                 setRentPrefill((p) => ({ deposit: r.deposit, monthlyRent: r.monthlyRent, label, type, n: (p?.n ?? 0) + 1 }));
                 setTab('rent');
                 toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                setToast('전월세 vs 매수 탭으로 옮겨 비교했어요.', undefined, { label: '실거래가로', run: () => setTab('market') });
+                setToast('전월세 vs 매수 탭으로 옮겨 비교했어요.', undefined, { label: '실거래가로', run: () => { scrollToOpenComplexOnReturn(); setTab('market'); } });
               }}
             />
           )}

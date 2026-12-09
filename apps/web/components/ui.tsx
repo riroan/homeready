@@ -23,8 +23,11 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
     if (!t) return;
     const pad = 8;
     const vw = document.documentElement.clientWidth;
-    if (t.right > vw - pad) setShift(vw - pad - t.right);
-    else if (t.left < pad) setShift(pad - t.left);
+    // 이미 옮긴 만큼을 빼고 원래 자리 기준으로 다시 잰다
+    const left = t.left - shift;
+    const right = t.right - shift;
+    setShift(right > vw - pad ? vw - pad - right : left < pad ? pad - left : 0);
+    // shift는 결과값이라 의존성에 넣지 않는다
   }, [open, alignRight]);
   const show = () => {
     const r = ref.current?.getBoundingClientRect();

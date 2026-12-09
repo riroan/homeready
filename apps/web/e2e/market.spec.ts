@@ -445,3 +445,20 @@ test('실거래가: 설명 말풍선이 화면 밖으로 나가지 않는다', a
     await page.keyboard.press('Escape');
   }
 });
+
+test('실거래가: 단지를 연 뒤 기간을 바꿔도 화면이 단지로 튀지 않고, 같은 단지를 다시 누르면 다시 내려간다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const affordable = page.getByRole('list', { name: '예산 안의 단지' }).getByRole('button').first();
+  await affordable.click();
+  await expect(page.locator('#complex-card')).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole('button', { name: '1년', exact: true }).click();
+  await page.getByRole('heading', { name: /최근 1년/ }).waitFor();
+  await page.waitForTimeout(600);
+  await expect(page.locator('#complex-card')).not.toBeInViewport();
+  await affordable.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -400));
+  await affordable.click();
+  await expect(page.locator('#complex-card')).toBeInViewport();
+});

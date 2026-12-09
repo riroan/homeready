@@ -559,6 +559,12 @@ export type Evaluate = (price: number, areaM2: number) => { cashGap: number; mon
 
 /** 탭을 옮겨 MarketPanel이 사라져도 남는, 마지막으로 연 단지 */
 let lastFocus: { district: string; key: string } | null = null;
+/** 사용자가 단지를 열었을 때만 그 카드로 스크롤한다 (기간 바꾸기·탭 복귀로 다시 그릴 때는 그대로) */
+let pendingScroll = false;
+/** 다른 탭에서 실거래가로 돌아올 때 열어 둔 단지 카드로 내려가게 한다 */
+export function scrollToOpenComplexOnReturn() {
+  pendingScroll = true;
+}
 
 export function MarketPanel({ province, district, maxPrice, annualIncome, evaluate, onPickDistrict, onUsePrice, onUseRent }: {
   province: Province;
@@ -581,6 +587,17 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
     lastFocus = key ? { district: inDistrict, key } : null;
     setFocusRaw(key);
   };
+  // 목록·관심 단지·전체 찾기에서 연 경우: 같은 단지를 다시 눌러도 다시 열고 그 카드로 내려간다
+  const [openSeq, setOpenSeq] = useState(0);
+  const openComplex = (key: string, inDistrict = district) => {
+    setFocus(key, inDistrict);
+    pendingScroll = true;
+    setOpenSeq((n) => n + 1);
+  };
+  // 지도·지역 선택으로 구가 바뀌면 전에 연 단지는 닫는다
+  useEffect(() => {
+    if (lastFocus && lastFocus.district !== district) setFocus(null);
+  }, [district]); // 구가 바뀔 때만
   const [watch, setWatch] = useWatchlist();
   const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
   const [houseType, setHouseTypeState] = useState<HouseType>('apt');
@@ -923,7 +940,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
             if (!place) return;
             setArea(place[0]);
             onPickDistrict(place[0], place[1].name);
-            setFocus(complexId(h), place[1].name);
+            openComplex(complexId(h), place[1].name);
             // 자료가 이미 있으면 단지 카드가 스스로 내려가고, 아직 불러오는 중이면 상세 위치로 간다
             requestAnimationFrame(() => {
               if (!document.getElementById('complex-card')) document.getElementById('market-detail-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -939,7 +956,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           onOpen={(w) => {
             setHouseType(watchType(w));
             onPickDistrict(w.province, w.district);
-            setFocus(w.key, w.district);
+            openComplex(w.key, w.district);
           }}
           onRemove={(w) => setWatch(watch.filter((x) => x !== w))}
         />
@@ -961,9 +978,9 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         onUsePrice={onUsePrice}
         onUseRent={onUseRent && ((r, p) => onUseRent(r, p, houseType))}
         focus={focus}
-        onFocus={(key) => {
-          setFocus(key);
-        }}
+        openSeq={openSeq}
+        onFocus={(key) => openComplex(key)}
+        onPick={(key) => setFocus(key)}
         watch={watchHere}
         onToggleWatch={(c) => {
           if (!lawd) return;
@@ -980,7 +997,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   );
 }
 
-function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, onUseRent, focus, onFocus, watch, onToggleWatch }: {
+function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, onUseRent, focus, openSeq, onFocus, onPick, watch, onToggleWatch }: {
   name: string;
   province: Province;
   lawd: string | undefined;
@@ -995,6 +1012,9 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
   onUseRent?: (r: Rent, salePrice: number | null) => void;
   focus: string | null;
   onFocus: (key: string) => void;
+  openSeq: number;
+  /** 단지 찾기 안에서 고르거나 닫은 것 (스크롤 없이 기억만) */
+  onPick: (key: string | null) => void;
   watch: Watch[];
   onToggleWatch: (c: Complex) => void;
 }) {
@@ -1131,12 +1151,13 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
           {load.data.complexes && load.data.complexes.length > 0 && (
             <ComplexFinder
               unit={unit}
-              key={`${name}|${focus ?? ''}`}
+              key={`${name}|${openSeq}`}
               complexes={load.data.complexes}
               jeonse={j}
               maxPrice={maxPrice}
               onUsePrice={onUsePrice}
               initial={focus}
+              onPick={onPick}
               watched={(c) => watch.some((w) => sameComplex(w.key, c))}
               onToggleWatch={onToggleWatch}
             />
@@ -1206,7 +1227,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
   );
 }
 
-function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePrice, initial, watched, onToggleWatch }: {
+function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePrice, initial, onPick, watched, onToggleWatch }: {
   /** 아파트는 '단지', 빌라는 '건물' */
   unit?: string;
   complexes: Complex[];
@@ -1214,17 +1235,24 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
   initial: string | null;
+  onPick: (key: string | null) => void;
   watched: (c: Complex) => boolean;
   onToggleWatch: (c: Complex) => void;
 }) {
   const [q, setQ] = useState('');
-  const [picked, setPicked] = useState<Complex | null>(() => (initial ? complexes.find((c) => sameComplex(initial, c)) : undefined) ?? null);
+  const [picked, setPickedRaw] = useState<Complex | null>(() => (initial ? complexes.find((c) => sameComplex(initial, c)) : undefined) ?? null);
+  const setPicked = (c: Complex | null) => {
+    setPickedRaw(c);
+    onPick(c ? complexId(c) : null);
+  };
   const hits = complexes.filter((c) => matchComplex(c, q));
   const shown = hits.slice(0, 6);
   const cardRef = useRef<HTMLDivElement>(null);
   // 다른 곳(예산 안의 단지, 관심 단지, 전체 찾기)에서 열었으면 그 카드로 바로 내려간다
   useEffect(() => {
-    if (initial && cardRef.current) cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!pendingScroll || !initial) return;
+    pendingScroll = false;
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [initial]);
   return (
     <div className="mt-6">
