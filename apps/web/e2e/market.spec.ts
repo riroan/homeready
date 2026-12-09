@@ -55,3 +55,13 @@ test('실거래가: 단지 찾아서 면적별 시세로 계산', async ({ page 
   await page.getByRole('button', { name: /^이 값으로: 푸른숲마을 84㎡/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '푸른숲마을' })).toBeVisible();
 });
+
+test('실거래가: 역산 결과에서 바로 지도로', async ({ page }) => {
+  await mockMarket(page);
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
+  await page.getByRole('button', { name: '이 가격으로 살 수 있는 동네 보기' }).click();
+  await expect(page.getByRole('tab', { name: '실거래가' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('살 수 있는 비율이 높은 구')).toBeVisible();
+});
