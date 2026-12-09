@@ -259,3 +259,14 @@ test('전월세 vs 매수: 전세 쪽에도 중개보수가 들어간다', async
   await page.getByRole('tab', { name: '전월세 vs 매수' }).click();
   await expect(page.getByRole('row', { name: /^중개보수/ })).toBeVisible();
 });
+
+test('예시값으로 되돌리기는 알림에서 취소할 수 있다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#income').fill('12345');
+  await page.getByRole('button', { name: '예시값으로 되돌리기' }).click();
+  await expect(page.locator('#income')).not.toHaveValue('12345');
+  await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.locator('#income')).toHaveValue('12345');
+  await page.getByText(/^근거 자료 \d+개$/).click();
+  await expect(page.getByText(/10·15 가계대출/)).toBeVisible();
+});

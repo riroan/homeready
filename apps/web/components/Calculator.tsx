@@ -617,7 +617,7 @@ export default function Calculator() {
             </label>
           )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <button type="button" onClick={() => setState(DEFAULT_STATE)} className="min-h-11 rounded-lg border border-line px-4">
+            <button type="button" onClick={() => { setState(DEFAULT_STATE); setToast('예시값으로 되돌렸어요.', state); }} className="min-h-11 rounded-lg border border-line px-4">
               예시값으로 되돌리기
             </button>
           </div>
@@ -628,6 +628,14 @@ export default function Calculator() {
               {rules.verify.length > 0 && ' 일부 수치(금리 유형별 적용비율 등)는 금융위 원문 대조 전입니다.'}
             </Help>
           </p>
+          <details className="text-[13px] text-mute sm:col-span-2">
+            <summary className="flex min-h-11 cursor-pointer items-center">근거 자료 {rules.sources.length}개</summary>
+            <ul className="grid gap-1 pb-2 pl-4 list-disc">
+              {rules.sources.map((src) => (
+                <li key={src}>{src}</li>
+              ))}
+            </ul>
+          </details>
         </section>
       </div>
 
