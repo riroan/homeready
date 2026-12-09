@@ -258,8 +258,8 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
       <div>
         <p className="flex items-center gap-0.5 text-sm text-mute">집을 갖고 사는 데 드는 매달 돈<Help term="보유세 계산 기준">1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
           2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.</Help></p>
-        <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
-          {won(monthlyTotal)}원 <span className="text-[0.5em] font-bold text-mute">월소득의 {monthlyIncome > 0 ? ((monthlyTotal / monthlyIncome) * 100).toFixed(0) : 0}%</span>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
+          <span className="num">{won(monthlyTotal)}원</span> <span className="num text-[0.5em] font-bold text-mute">월소득의 {monthlyIncome > 0 ? ((monthlyTotal / monthlyIncome) * 100).toFixed(0) : 0}%</span>
         </p>
         <div className="my-3 flex h-6 overflow-hidden rounded-md" aria-hidden>
           {parts.map(([k, v, c]) => (
