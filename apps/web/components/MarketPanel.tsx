@@ -1070,14 +1070,13 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
         <ul className="mt-1 divide-y divide-line" aria-label="예산 안의 단지">
           {units.map((u) => (
             <li key={complexId(u.complex)}>
-              <button type="button" onClick={() => onOpen(complexId(u.complex))} className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left hover:bg-stone">
-                <span className="min-w-[9rem] flex-1">
-                  <span className="line-clamp-2 block text-[15px] font-bold">{u.complex.aptName}</span>
-                  <span className="block text-[13px] text-mute [font-variant-numeric:tabular-nums]">
-                    {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
-                  </span>
-                </span>
+              {/* 이름 | 가격 / 설명 | 현금·월 상환액 — 좁은 화면에서도 가격이 이름 옆에 붙어 있게 */}
+              <button type="button" onClick={() => onOpen(complexId(u.complex))} className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-2 text-left hover:bg-stone">
+                <span className="col-start-1 row-start-1 line-clamp-2 text-[15px] font-bold">{u.complex.aptName}</span>
                 <CashBadge price={u.median} areaM2={u.areaM2} evaluate={evaluate} />
+                <span className="col-start-1 row-start-2 text-[13px] text-mute [font-variant-numeric:tabular-nums]">
+                  {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
+                </span>
               </button>
             </li>
           ))}
@@ -1087,12 +1086,12 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
   );
 }
 
-/** 가격 + 그 값으로 샀을 때 현금 여유/부족과 월 상환액 */
+/** 가격 + 그 값으로 샀을 때 현금 여유/부족과 월 상환액 (부모 격자의 오른쪽 칸 두 줄) */
 function CashBadge({ price, areaM2, evaluate }: { price: number; areaM2: number; evaluate: Evaluate }) {
   const e = evaluate(price, areaM2);
   return (
-    <span className="ml-auto flex-none text-right">
-      <span className="num block text-[15px] font-bold">
+    <>
+      <span className="num col-start-2 row-start-1 text-right text-[15px] font-bold">
         {e.policy.length > 0 && (
           <span className="mr-1.5 rounded-full bg-brick-soft px-2 py-0.5 align-middle text-[11px] font-bold text-brick" title={e.policy.join(', ')}>
             {e.policy[0]!.replace(/ 대출$/, '')}{e.policy.length > 1 ? ` 외 ${e.policy.length - 1}` : ''}
@@ -1100,10 +1099,11 @@ function CashBadge({ price, areaM2, evaluate }: { price: number; areaM2: number;
         )}
         {won(price)}
       </span>
-      <span className={`num block text-[12px] ${e.cashGap < 0 ? 'text-brick' : 'text-mute'}`}>
-        {e.cashGap < 0 ? `현금 ${won(-e.cashGap)} 부족` : `현금 ${won(e.cashGap)} 남음`} · 월 {won(e.monthly)}
+      <span className={`col-start-2 row-start-2 flex flex-wrap justify-end gap-x-1 text-right text-[12px] [font-variant-numeric:tabular-nums] ${e.cashGap < 0 ? 'text-brick' : 'text-mute'}`}>
+        <span className="whitespace-nowrap">{e.cashGap < 0 ? `현금 ${won(-e.cashGap)} 부족` : `현금 ${won(e.cashGap)} 남음`}</span>
+        <span className="whitespace-nowrap">· 월 {won(e.monthly)}</span>
       </span>
-    </span>
+    </>
   );
 }
 

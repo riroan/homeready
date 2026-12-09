@@ -303,8 +303,12 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
         ) : (
           <div>
             <p className="text-sm text-mute">목표 달성 시점</p>
-            <p className="text-[clamp(28px,4vw,40px)] font-extrabold leading-tight">
-              {when(plan.months)} <span className="text-mute">· {Math.floor(plan.months / 12) > 0 ? `${Math.floor(plan.months / 12)}년 ` : ''}{plan.months % 12 > 0 ? `${plan.months % 12}개월` : ''} 뒤</span>
+            {/* 좁은 화면에서는 '· n년 m개월 뒤'가 통째로 다음 줄로 */}
+            <p className="flex flex-wrap gap-x-2 text-[clamp(28px,4vw,40px)] font-extrabold leading-tight">
+              <span className="whitespace-nowrap">{when(plan.months)}</span>
+              <span className="whitespace-nowrap text-mute">
+                · {plan.months === 0 ? '지금 바로' : `${[Math.floor(plan.months / 12) > 0 ? `${Math.floor(plan.months / 12)}년` : '', plan.months % 12 > 0 ? `${plan.months % 12}개월` : ''].filter(Boolean).join(' ')} 뒤`}
+              </span>
             </p>
             {plan.atGoal && (
               <p className="mt-1 text-sm text-mute tabular-nums">

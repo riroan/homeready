@@ -99,12 +99,13 @@ export function PolicyPanel({ input, result, household, onHousehold }: {
         <ul className="grid gap-3">
           {checks.map((c) => (
             <li key={c.product.id} className={`rounded-xl border p-3 ${c.eligible ? 'border-ok' : 'border-line'}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              {/* 상품 이름이 길어도 배지는 늘 오른쪽 위에 둔다 */}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                 <div>
                   <b>{c.product.name}</b> <span className="text-sm text-mute">{c.product.provider}</span>
                   <Help term={c.product.name}>{c.product.notes.join(' · ')} · 신청: {c.product.officialSite}</Help>
                 </div>
-                <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${c.eligible ? 'bg-ok/15 text-ok' : 'bg-line/60 text-mute'}`}>
+                <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-bold ${c.eligible ? 'bg-ok/15 text-ok' : 'bg-line/60 text-mute'}`}>
                   {c.eligible ? `최대 ${won(c.amount)}` : '해당 안 됨'}
                 </span>
               </div>

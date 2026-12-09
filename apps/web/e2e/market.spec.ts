@@ -170,7 +170,8 @@ test('실거래가: 예산 안의 단지에 필요 현금, 연소득 배수, 가
   await mockMarket(page);
   await openMarket(page);
   const list = page.getByRole('list', { name: '예산 안의 단지' });
-  await expect(list.getByText(/현금 .+ (부족|남음) · 월 /).first()).toBeVisible();
+  await expect(list.getByText(/^현금 .+ (부족|남음)$/).first()).toBeVisible();
+  await expect(list.getByText(/^· 월 \d/).first()).toBeVisible();
   await expect(page.getByText(/연소득 \d+\.\d년치/).first()).toBeVisible();
   await expect(page.getByText(/직전 3개월보다\s[+-]\d/)).toBeVisible();
 });
