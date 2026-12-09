@@ -144,7 +144,8 @@ function placeName(p: Province, d: string) {
 export default function Calculator() {
   const [state, setState] = useState<State>(DEFAULT_STATE);
   const [loaded, setLoaded] = useState(false);
-  const [firstVisit, setFirstVisit] = useState(false);
+  // 서버에서는 빠른 시작을 그려 두고, 돌아온 사람은 <head>의 스크립트가 그리기 전에 숨긴다 (늦게 끼어들어 화면이 밀리지 않게)
+  const [firstVisit, setFirstVisit] = useState(true);
   const [tab, setTab] = useState<Tab>('levers');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [toast, setToastRaw] = useState('');
@@ -186,16 +187,18 @@ export default function Calculator() {
   useEffect(() => {
     const hash = window.location.hash.match(/^#s=(.+)$/);
     let saved: Partial<State> | null = hash ? decodeState(hash[1]!) : null;
+    let first = false;
     if (hash && saved) setToast('공유받은 조건을 불러왔어요.');
     if (!saved) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         saved = raw ? (JSON.parse(raw) as Partial<State>) : null;
-        if (!raw) setFirstVisit(true);
+        first = !raw;
       } catch {
         saved = null;
       }
     }
+    setFirstVisit(first);
     setState(merge(saved));
     try {
       const raw = localStorage.getItem(SCENARIO_KEY);
@@ -325,6 +328,7 @@ export default function Calculator() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5" data-ready={loaded ? 'true' : undefined}>
       {loaded && <p className="hidden text-xs text-mute print:block">{new Date().toLocaleDateString('ko-KR')} 출력 · {rules.label} · 참고용 추정치</p>}
       {firstVisit && (
+        <div data-quickstart>
         <QuickStart
           onSkip={() => setFirstVisit(false)}
           onDone={(v) => {
@@ -340,6 +344,7 @@ export default function Calculator() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
+        </div>
       )}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* 입력 */}

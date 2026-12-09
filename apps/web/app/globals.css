@@ -54,3 +54,4 @@ input, select { font-size: 16px; }
   li, tr, .rounded-xl { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
 }
+.hr-returning [data-quickstart] { display: none; }

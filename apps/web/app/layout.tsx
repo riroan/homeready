@@ -28,7 +28,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko">
+    // hr-returning: 저장된 조건이나 공유 링크가 있으면 빠른 시작을 그리기 전에 숨긴다
+    <html lang="ko" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(location.hash.indexOf('#s=')===0||localStorage.getItem('homeready.calculator.v2'))document.documentElement.classList.add('hr-returning')}catch(e){}",
+          }}
+        />
+      </head>
       <body className="font-sans antialiased">
         {children}
         <RegisterSW />
