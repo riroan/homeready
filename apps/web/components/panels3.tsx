@@ -89,7 +89,7 @@ export function RateShockPanel({ input, result }: { input: PurchaseInput; result
           : s.resetYear === 0
             ? '변동형은 금리가 바뀌는 대로 월 상환액이 바로 바뀝니다.'
             : `${RATE_TYPE_NAME[input.rateType]}은 ${s.resetYear}년 뒤 남은 ${won(s.balanceAtReset)}에 새 금리가 붙습니다.`}</Help></h3>
-      <div className="mt-3 grid gap-2">
+      <div className="mt-3 grid max-w-3xl gap-2">
         {s.rows.map((r) => (
           <div key={r.deltaPct} className="grid grid-cols-[4.5em_minmax(0,1fr)_7.5em] items-center gap-3 text-sm">
             <span className={r.deltaPct === 0 ? 'font-bold' : ''}>

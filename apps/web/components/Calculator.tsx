@@ -323,6 +323,7 @@ export default function Calculator() {
   return (
     // data-ready: 저장된 조건을 불러온 뒤 (테스트가 입력 전에 기다린다)
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5" data-ready={loaded ? 'true' : undefined}>
+      {loaded && <p className="hidden text-xs text-mute print:block">{new Date().toLocaleDateString('ko-KR')} 출력 · {rules.label} · 참고용 추정치</p>}
       {firstVisit && (
         <QuickStart
           onSkip={() => setFirstVisit(false)}
@@ -341,151 +342,6 @@ export default function Calculator() {
         />
       )}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        {/* 결과: 모바일에서는 위로 */}
-        <section ref={resultRef} aria-live="polite" className={`${panel} order-first lg:order-last`}>
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-            <div>
-              <p className="text-sm text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</p>
-              <p className="num text-[clamp(40px,6vw,64px)] font-extrabold leading-none tracking-tight">
-                {won(mode === 'reverse' ? result.price : result.loan)}
-                <span className="ml-1 text-[0.42em] font-bold">원</span>
-              </p>
-              <p className="mt-2 text-sm text-mute">
-                {place} · {REGION_NAME[input.region]}
-                {mode === 'reverse' && ` · 이때 대출 ${won(result.loan)}`}
-              </p>
-              {mode === 'reverse' && result.price > 0 && (
-                <button
-                  type="button"
-                  onClick={() => { setTab('market'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-                  className="mt-1 min-h-9 text-sm font-bold text-brick underline underline-offset-4 print:hidden"
-                >
-                  이 가격으로 살 수 있는 동네 보기
-                </button>
-              )}
-            </div>
-            <span className="flex items-center gap-0.5">
-              <span className="rounded-full bg-brick-soft px-3 py-1 text-sm font-bold text-brick">
-                {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}
-              </span>
-              <Help term="한도 결정 요인">{why[result.binding]}</Help>
-            </span>
-          </div>
-
-          <div className="mt-4 grid gap-2.5">
-            {(Object.keys(result.limits) as LimitKind[]).filter((k) => k !== 'budget' || Number.isFinite(result.limits.budget)).map((k) => {
-              const v = result.limits[k];
-              const bind = k === result.binding;
-              const label = k === 'ltv' ? `LTV ${result.ltvPct}%` : k === 'dsr' ? `DSR ${result.dsrLimitPct}%` : k === 'budget' ? '월 상환 상한' : '총액 한도';
-              return (
-                <div key={k} className="grid grid-cols-[5.5em_minmax(0,1fr)_6.5em] items-center gap-3 text-sm sm:grid-cols-[7em_minmax(0,1fr)_7em]">
-                  <span className={bind ? 'font-extrabold text-brick' : ''}>{label}</span>
-                  <div className="h-5 overflow-hidden rounded bg-line/60">
-                    <div
-                      className={`h-full rounded transition-[width] duration-300 ${bind ? 'bg-brick' : 'bg-ink/30'}`}
-                      style={{ width: `${Number.isFinite(v) ? (v / maxLimit) * 100 : 0}%` }}
-                    />
-                  </div>
-                  <span className="num text-right">{Number.isFinite(v) ? won(Math.floor(v / 100) * 100) : '해당 없음'}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          <h2 className="mt-5 text-base font-bold">집값을 치르는 돈</h2>
-          <div className="my-2 flex h-7 overflow-hidden rounded-md" aria-hidden>
-            <div className="bg-brick transition-[flex-grow] duration-300" style={{ flexGrow: result.loan }} />
-            <div className="bg-ink transition-[flex-grow] duration-300" style={{ flexGrow: ownCash }} />
-            <div className="bg-ink/35 transition-[flex-grow] duration-300" style={{ flexGrow: result.costs.total }} />
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 돈으로 낼 몫 {won(ownCash)}</span>
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />{result.costs.moving > 0 ? '세금·중개·법무·이사' : '세금·중개·법무'} {won(result.costs.total)}</span>
-          </div>
-
-          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
-            {[
-              ['필요한 총 현금', won(result.cashNeeded)],
-              [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
-              ['월 상환액', won(result.monthlyPayment)],
-              ['금리 2%p 오르면', won(result.monthlyPaymentPlus2)],
-              ['월 상환 ÷ 월소득', `${burden.toFixed(0)}%`],
-              ['스트레스 가산', `+${result.stressAddPct.toFixed(2)}%p`],
-            ].map(([k, v]) => (
-              <div key={k} className="border-t-2 border-ink pt-1.5">
-                <b className="num block text-xl">{v}</b>
-                <span className="text-[13px] text-mute">{k}</span>
-              </div>
-            ))}
-          </div>
-
-          {notes.some((n) => n.tone === 'bad') && (
-            <div className="mt-3 grid gap-1.5">
-              {notes
-                .filter((n) => n.tone === 'bad')
-                .map((n) => (
-                  <p key={n.text} className="border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
-                    {n.text}
-                  </p>
-                ))}
-            </div>
-          )}
-          {notes.some((n) => n.tone === 'ok') && (
-            <p className="mt-2 flex items-center gap-0.5 text-[13px] text-mute">
-              계산에 반영한 조건 {notes.filter((n) => n.tone === 'ok').length}가지
-              <Help term="반영한 조건">
-                {notes
-                  .filter((n) => n.tone === 'ok')
-                  .map((n) => (
-                    <span key={n.text} className="block py-0.5">
-                      · {n.text}
-                    </span>
-                  ))}
-              </Help>
-            </p>
-          )}
-
-          <details className="mt-3 text-sm">
-            <summary className="flex min-h-11 cursor-pointer items-center font-bold">계산 과정 보기</summary>
-            <div className="space-y-2 text-mute">
-              <p>① LTV: {won(result.price)} × {result.ltvPct}% = <b className="text-ink">{won(result.limits.ltv)}</b></p>
-              <p>② 총액 한도: {Number.isFinite(result.limits.cap) ? <b className="text-ink">{won(result.limits.cap)}</b> : '지방은 없음'}</p>
-              <p>
-                ③ DSR: 연소득 {won(input.annualIncome)} × {result.dsrLimitPct}% − 기존 대출 연 원리금 {won(result.existingAnnualDebt)} = 상환 여력 {won(result.annualRoom)}.
-                심사 금리 {result.dsrRatePct.toFixed(2)}%(대출금리 + 스트레스 {result.stressAddPct.toFixed(2)}%p), {result.termYears}년 원리금균등 →{' '}
-                <b className="text-ink">{won(result.limits.dsr)}</b>
-              </p>
-              {Number.isFinite(result.limits.budget) && (
-                <p>
-                  ④ 월 상환 상한: 매달 {won(input.maxMonthlyPayment ?? 0)} 이하, 금리 {input.ratePct}%·{result.termYears}년 원리금균등 → <b className="text-ink">{won(result.limits.budget)}</b>
-                </p>
-              )}
-              <p>
-                {Number.isFinite(result.limits.budget) ? '⑤ 최종: 넷 중' : '④ 최종: 셋 중'} 가장 낮은 값 <b className="text-ink">{won(result.loan)}</b>, 대출 후 DSR {result.dsrAfterPct.toFixed(1)}%
-              </p>
-              <p>
-                취득세 {result.costs.acquisitionTax.ratePct}% 기준 {won(result.costs.acquisitionTax.total)}
-                {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
-                {won(result.costs.brokerage)} · 법무·기타 추정 {won(result.costs.misc)}
-                {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
-              </p>
-            </div>
-          </details>
-
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3 print:hidden">
-            <button type="button" onClick={share} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
-              조건 링크 복사
-            </button>
-            <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm disabled:opacity-40">
-              비교에 추가
-            </button>
-            <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm">
-              인쇄·PDF 저장
-            </button>
-          </div>
-        </section>
-
         {/* 입력 */}
         <section className={`${panel} grid grid-cols-1 content-start gap-x-3.5 gap-y-3 sm:grid-cols-2`}>
           <div className="sm:col-span-2">
@@ -624,7 +480,7 @@ export default function Calculator() {
             </label>
           )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <button type="button" onClick={() => { setState(DEFAULT_STATE); setToast('예시값으로 되돌렸어요.', state); }} className="min-h-11 rounded-lg border border-line px-4">
+            <button type="button" onClick={() => { setState(DEFAULT_STATE); setToast('예시값으로 되돌렸어요.', state); }} className="min-h-11 rounded-lg border border-line px-4 hover:border-ink print:hidden">
               예시값으로 되돌리기
             </button>
           </div>
@@ -643,6 +499,151 @@ export default function Calculator() {
               ))}
             </ul>
           </details>
+        </section>
+
+        {/* 결과: 모바일에서는 위로, 넓은 화면에서는 오른쪽에 붙어 따라온다. 키보드 순서는 입력 → 결과 */}
+        <section ref={resultRef} aria-live="polite" className={`${panel} order-first lg:order-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto print:static print:max-h-none print:overflow-visible`}>
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
+            <div>
+              <p className="text-sm text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</p>
+              <p className="num text-[clamp(40px,6vw,64px)] font-extrabold leading-none tracking-tight">
+                {won(mode === 'reverse' ? result.price : result.loan)}
+                <span className="ml-1 text-[0.42em] font-bold">원</span>
+              </p>
+              <p className="mt-2 text-sm text-mute">
+                {place} · {REGION_NAME[input.region]}
+                {mode === 'reverse' && ` · 이때 대출 ${won(result.loan)}`}
+              </p>
+              {mode === 'reverse' && result.price > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setTab('market'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                  className="mt-1 min-h-9 text-sm font-bold text-brick underline underline-offset-4 print:hidden"
+                >
+                  이 가격으로 살 수 있는 동네 보기
+                </button>
+              )}
+            </div>
+            <span className="flex items-center gap-0.5">
+              <span className="rounded-full bg-brick-soft px-3 py-1 text-sm font-bold text-brick">
+                {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}
+              </span>
+              <Help term="한도 결정 요인">{why[result.binding]}</Help>
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-2.5">
+            {(Object.keys(result.limits) as LimitKind[]).filter((k) => k !== 'budget' || Number.isFinite(result.limits.budget)).map((k) => {
+              const v = result.limits[k];
+              const bind = k === result.binding;
+              const label = k === 'ltv' ? `LTV ${result.ltvPct}%` : k === 'dsr' ? `DSR ${result.dsrLimitPct}%` : k === 'budget' ? '월 상환 상한' : '총액 한도';
+              return (
+                <div key={k} className="grid grid-cols-[5.5em_minmax(0,1fr)_6.5em] items-center gap-3 text-sm sm:grid-cols-[7em_minmax(0,1fr)_7em]">
+                  <span className={bind ? 'font-extrabold text-brick' : ''}>{label}</span>
+                  <div className="h-5 overflow-hidden rounded bg-line/60">
+                    <div
+                      className={`h-full rounded transition-[width] duration-300 ${bind ? 'bg-brick' : 'bg-ink/30'}`}
+                      style={{ width: `${Number.isFinite(v) ? (v / maxLimit) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <span className="num text-right">{Number.isFinite(v) ? won(Math.floor(v / 100) * 100) : '해당 없음'}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <h2 className="mt-5 text-base font-bold">집값을 치르는 돈</h2>
+          <div className="my-2 flex h-7 overflow-hidden rounded-md" aria-hidden>
+            <div className="bg-brick transition-[flex-grow] duration-300" style={{ flexGrow: result.loan }} />
+            <div className="bg-ink transition-[flex-grow] duration-300" style={{ flexGrow: ownCash }} />
+            <div className="bg-ink/35 transition-[flex-grow] duration-300" style={{ flexGrow: result.costs.total }} />
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 돈으로 낼 몫 {won(ownCash)}</span>
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />{result.costs.moving > 0 ? '세금·중개·법무·이사' : '세금·중개·법무'} {won(result.costs.total)}</span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
+            {[
+              ['필요한 총 현금', won(result.cashNeeded)],
+              [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
+              ['월 상환액', won(result.monthlyPayment)],
+              ['금리 2%p 오르면', won(result.monthlyPaymentPlus2)],
+              ['월 상환 ÷ 월소득', `${burden.toFixed(0)}%`],
+              ['스트레스 가산', `+${result.stressAddPct.toFixed(2)}%p`],
+            ].map(([k, v]) => (
+              <div key={k} className="border-t-2 border-ink pt-1.5">
+                <b className="num block text-xl">{v}</b>
+                <span className="text-[13px] text-mute">{k}</span>
+              </div>
+            ))}
+          </div>
+
+          {notes.some((n) => n.tone === 'bad') && (
+            <div className="mt-3 grid gap-1.5">
+              {notes
+                .filter((n) => n.tone === 'bad')
+                .map((n) => (
+                  <p key={n.text} className="border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
+                    {n.text}
+                  </p>
+                ))}
+            </div>
+          )}
+          {notes.some((n) => n.tone === 'ok') && (
+            <p className="mt-2 flex items-center gap-0.5 text-[13px] text-mute">
+              계산에 반영한 조건 {notes.filter((n) => n.tone === 'ok').length}가지
+              <Help term="반영한 조건">
+                {notes
+                  .filter((n) => n.tone === 'ok')
+                  .map((n) => (
+                    <span key={n.text} className="block py-0.5">
+                      · {n.text}
+                    </span>
+                  ))}
+              </Help>
+            </p>
+          )}
+
+          <details className="mt-3 text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center font-bold">계산 과정 보기</summary>
+            <div className="space-y-2 text-mute">
+              <p>① LTV: {won(result.price)} × {result.ltvPct}% = <b className="text-ink">{won(result.limits.ltv)}</b></p>
+              <p>② 총액 한도: {Number.isFinite(result.limits.cap) ? <b className="text-ink">{won(result.limits.cap)}</b> : '지방은 없음'}</p>
+              <p>
+                ③ DSR: 연소득 {won(input.annualIncome)} × {result.dsrLimitPct}% − 기존 대출 연 원리금 {won(result.existingAnnualDebt)} = 상환 여력 {won(result.annualRoom)}.
+                심사 금리 {result.dsrRatePct.toFixed(2)}%(대출금리 + 스트레스 {result.stressAddPct.toFixed(2)}%p), {result.termYears}년 원리금균등 →{' '}
+                <b className="text-ink">{won(result.limits.dsr)}</b>
+              </p>
+              {Number.isFinite(result.limits.budget) && (
+                <p>
+                  ④ 월 상환 상한: 매달 {won(input.maxMonthlyPayment ?? 0)} 이하, 금리 {input.ratePct}%·{result.termYears}년 원리금균등 → <b className="text-ink">{won(result.limits.budget)}</b>
+                </p>
+              )}
+              <p>
+                {Number.isFinite(result.limits.budget) ? '⑤ 최종: 넷 중' : '④ 최종: 셋 중'} 가장 낮은 값 <b className="text-ink">{won(result.loan)}</b>, 대출 후 DSR {result.dsrAfterPct.toFixed(1)}%
+              </p>
+              <p>
+                취득세 {result.costs.acquisitionTax.ratePct}% 기준 {won(result.costs.acquisitionTax.total)}
+                {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
+                {won(result.costs.brokerage)} · 법무·기타 추정 {won(result.costs.misc)}
+                {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
+              </p>
+            </div>
+          </details>
+
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3 print:hidden">
+            <button type="button" onClick={share} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
+              조건 링크 복사
+            </button>
+            <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink disabled:opacity-40">
+              비교에 추가
+            </button>
+            <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
+              인쇄·PDF 저장
+            </button>
+          </div>
         </section>
       </div>
 

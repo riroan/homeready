@@ -33,6 +33,7 @@
 /* 레이어 밖에 두면 Tailwind 유틸리티(min-w-*, whitespace-*)보다 우선해 버리므로 레이어 안에 둔다 */
 @layer base {
   html { color-scheme: light dark; }
+  button:not(:disabled), summary, [role='tab'] { cursor: pointer; }
   *, ::before, ::after { min-width: 0; }
   body { background: var(--color-stone); color: var(--color-ink); word-break: keep-all; }
 }
@@ -49,5 +50,7 @@ input, select { font-size: 16px; }
   }
   html { color-scheme: light; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  section { break-inside: avoid-page; }
+  /* 긴 구역까지 한 쪽에 몰면 빈 쪽이 생긴다: 작은 카드와 줄만 쪼개지 않는다 */
+  li, tr, .rounded-xl { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
 }

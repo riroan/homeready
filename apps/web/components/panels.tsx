@@ -95,7 +95,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
               </div>
             </div>
             {patchOf[l.id] && (
-              <button type="button" onClick={() => onApply(patchOf[l.id]!)} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
+              <button type="button" onClick={() => onApply(patchOf[l.id]!)} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone print:hidden">
                 적용해 보기
               </button>
             )}
@@ -235,7 +235,7 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
           </div>
         )}
       </div>
-      <div className="mt-3">
+      <div className="mt-3 max-w-4xl">
         {view === 'loan' ? (
           <LineChart
             xLabels={xs}

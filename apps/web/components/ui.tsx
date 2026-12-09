@@ -109,7 +109,7 @@ export function MoneyInput(props: {
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">만원</span>
       </div>
-      <div className="mt-1 flex flex-wrap justify-end gap-1">
+      <div className="mt-1 flex flex-wrap justify-end gap-1 print:hidden">
         {[
           { d: -steps[0]!, t: `−${formatManwon(steps[0]!)}` },
           { d: steps[0]!, t: `+${formatManwon(steps[0]!)}` },
@@ -119,7 +119,7 @@ export function MoneyInput(props: {
             key={b.t}
             type="button"
             onClick={() => props.onChange(Math.max(0, props.value + b.d))}
-            className="min-h-8 rounded-md border border-line px-2 text-xs text-mute hover:text-ink"
+            className="min-h-10 min-w-10 rounded-md border border-line px-2.5 text-[13px] text-mute hover:border-ink hover:text-ink"
             aria-label={`${props.label} ${b.t}`}
           >
             {b.t}
