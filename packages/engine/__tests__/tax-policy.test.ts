@@ -65,8 +65,10 @@ describe('보유세 (1세대 1주택)', () => {
     const r = holdingTax(250_000);
     expect(r.property.special).toBe(false);
     expect(r.comprehensive.base).toBeCloseTo(31_500, 6);
-    expect(r.comprehensive.tax).toBeCloseTo(160.5, 6);
-    expect(r.comprehensive.rural).toBeCloseTo(32.1, 6);
+    // 산출세액 160.5에서 재산세 중복분 31,500 × 45% × 0.4% = 56.7을 뺀다
+    expect(r.comprehensive.propertyCredit).toBeCloseTo(56.7, 6);
+    expect(r.comprehensive.tax).toBeCloseTo(103.8, 6);
+    expect(r.comprehensive.rural).toBeCloseTo(20.76, 6);
   });
   test('공시가격 비율을 바꿀 수 있음', () => {
     expect(holdingTax(90_000, 80).assessed).toBeCloseTo(72_000, 6);

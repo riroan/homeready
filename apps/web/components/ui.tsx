@@ -48,7 +48,7 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
     };
   }, [open]);
   return (
-    <span ref={ref} className="relative inline-flex shrink-0 align-middle" onMouseEnter={show} onMouseLeave={() => setOpen(false)}>
+    <span ref={ref} className="relative inline-flex shrink-0 align-middle" onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}>
       <button
         type="button"
         aria-label={`${term} 설명`}

@@ -107,7 +107,7 @@ export function capitalGainsOnSale(s: SaleInput, rules: TaxRules = TAX_2026): Sa
 export interface HoldingTaxResult {
   assessed: number;
   property: { fairRatioPct: number; base: number; tax: number; city: number; edu: number; special: boolean; total: number };
-  comprehensive: { deduction: number; base: number; gross: number; creditPct: number; tax: number; rural: number; total: number };
+  comprehensive: { deduction: number; base: number; /** 재산세 중복분 공제 */ propertyCredit: number; /** 산출세액 − 재산세 중복분 공제 */ gross: number; creditPct: number; tax: number; rural: number; total: number };
   total: number;
 }
 
@@ -124,7 +124,7 @@ const stepPct = (v: number | undefined, table: Array<[number, number]>) =>
   v === undefined ? 0 : table.reduce((acc, [from, pct]) => (v >= from ? pct : acc), 0);
 
 /**
- * 1세대 1주택 보유세 추정. 세부담 상한과 종부세의 재산세 중복분 공제는 반영하지 않는다(실제보다 조금 높게 나올 수 있음).
+ * 1세대 1주택 보유세 추정. 종부세에서 재산세 중복분을 빼고, 세부담 상한은 반영하지 않는다(첫해 기준).
  * @param price 시세
  * @param assessedRatioPct 공시가격 ÷ 시세 (%)
  */
@@ -143,7 +143,11 @@ export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxR
   const c = rules.comprehensive;
   const deduction = opts.resident ? (c.residentDeduction ?? c.deduction) : c.deduction;
   const cBase = Math.max(0, ((assessed - deduction) * c.fairRatioPct) / 100);
-  const gross = progressive(cBase, c.brackets);
+  // 재산세 중복분 공제 (종부세법 시행령 4조의2): 재산세 × (종부세 과표 × 재산세 공정시장가액비율 × 재산세 표준세율) ÷ 표준세율 재산세.
+  // 종부세가 붙는 공시 12억 초과는 특례세율이 없어 재산세가 곧 표준세율 재산세이고, 과표가 맨 위 구간이라 그 세율을 쓴다.
+  const topRate = p.standard[p.standard.length - 1]!.ratePct;
+  const propertyCredit = Math.min(tax, (cBase * fairRatioPct * topRate) / 10_000);
+  const gross = Math.max(0, progressive(cBase, c.brackets) - propertyCredit);
   const creditPct = Math.min(c.creditMaxPct, stepPct(opts.age, c.seniorCredit) + stepPct(opts.holdYears, c.longHoldCredit));
   const cTax = (gross * (100 - creditPct)) / 100;
   const rural = (cTax * c.ruralPct) / 100;
@@ -151,7 +155,7 @@ export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxR
   return {
     assessed,
     property: { fairRatioPct, base, tax, city, edu, special, total: propertyTotal },
-    comprehensive: { deduction, base: cBase, gross, creditPct, tax: cTax, rural, total: cTax + rural },
+    comprehensive: { deduction, base: cBase, propertyCredit: cBase > 0 ? propertyCredit : 0, gross, creditPct, tax: cTax, rural, total: cTax + rural },
     total: propertyTotal + cTax + rural,
   };
 }
