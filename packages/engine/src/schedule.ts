@@ -40,8 +40,9 @@ export interface PurchaseSchedule {
 /**
  * 매매 대금 일정. 주담대는 잔금일에 실행된다고 본다.
  * 취득세는 잔금일로부터 60일 안에 내야 하지만 보통 잔금일에 등기와 함께 낸다.
+ * @param lateCash cash 중 잔금일에야 들어오는 돈 (돌려받을 전세 보증금 등). 계약금·중도금에는 쓸 수 없다.
  */
-export function purchaseSchedule(r: PurchaseResult, cash: number, opts: ScheduleOptions = DEFAULT_SCHEDULE): PurchaseSchedule {
+export function purchaseSchedule(r: PurchaseResult, cash: number, opts: ScheduleOptions = DEFAULT_SCHEDULE, lateCash = 0): PurchaseSchedule {
   const deposit = (r.price * opts.depositPct) / 100;
   const middle = (r.price * opts.middlePct) / 100;
   const balance = Math.max(0, r.price - deposit - middle);
@@ -76,6 +77,7 @@ export function purchaseSchedule(r: PurchaseResult, cash: number, opts: Schedule
     note: '취득세 신고·납부 기한은 잔금일로부터 60일이에요. 대출로는 낼 수 없어요.',
   });
 
-  const firstShortfall = steps.find((s) => s.cashUsedToDate > cash + 1e-6)?.id ?? null;
+  const early = cash - Math.max(0, lateCash);
+  const firstShortfall = steps.find((s) => s.cashUsedToDate > (s.id === 'deposit' || s.id === 'middle' ? early : cash) + 1e-6)?.id ?? null;
   return { steps, cashBeforeLoan: deposit + middle, firstShortfall };
 }

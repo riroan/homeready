@@ -210,7 +210,7 @@ test('매수 절차의 계약일을 돈 내는 일정도 쓰고, 주말이면 �
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
   await expect(page.getByText('1/9(토) (계약일)')).toBeVisible();
   await expect(page.getByText('3/10(수) (D+60)').first()).toBeVisible();
-  await expect(page.getByText('주말 · 은행 영업일로')).toHaveCount(1);
+  await expect(page.getByText('주말이에요. 앞뒤 평일로 옮기세요.')).toHaveCount(1);
 });
 
 test('정책대출: 집값만 걸리면 상한 가격으로 계산해 보고 되돌릴 수 있다', async ({ page }) => {
@@ -269,4 +269,15 @@ test('예시값으로 되돌리기는 알림에서 취소할 수 있다', async 
   await expect(page.locator('#income')).toHaveValue('12345');
   await page.getByText(/^근거 자료 \d+개$/).click();
   await expect(page.getByText(/10·15 가계대출/)).toBeVisible();
+});
+
+test('돌려받을 전세 보증금은 잔금에 보태고 계약금에는 못 쓴다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#cash').fill('5000');
+  await page.locator('#leaseDeposit').fill('60000');
+  await expect(page.getByText('합계 6억 5,000만원으로 계산 중')).toBeVisible();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await expect(page.getByText('이날 돌려받는 전세 보증금 6억을 보태요.')).toBeVisible();
+  await expect(page.getByText('여기서 현금이 4,000만 모자라요. 전세 보증금은 잔금일에야')).toBeVisible();
 });

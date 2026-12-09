@@ -43,9 +43,12 @@ interface State {
   sale: SaleState;
   /** 정책대출 가구 조건 */
   household: Household;
+  /** 잔금일에 돌려받을 지금 집 전세 보증금 */
+  leaseDeposit: number;
 }
 
 const DEFAULT_STATE: State = {
+  leaseDeposit: 0,
   input: {
     region: 'regulated',
     owner: 'firstTime',
@@ -242,7 +245,8 @@ export default function Calculator() {
   const saleResult = useMemo(() => capitalGainsOnSale(sale), [sale]);
   const saleCash = switching && sale.include ? Math.max(0, saleResult.netProceeds) : 0;
   // 갈아타기면 기존 집을 팔고 남는 돈을 보유 현금에 더해 계산한다
-  const input = useMemo<PurchaseInput>(() => (saleCash > 0 ? { ...rawInput, cash: rawInput.cash + saleCash } : rawInput), [rawInput, saleCash]);
+  const leaseDeposit = Math.max(0, state.leaseDeposit ?? 0);
+  const input = useMemo<PurchaseInput>(() => (saleCash + leaseDeposit > 0 ? { ...rawInput, cash: rawInput.cash + saleCash + leaseDeposit } : rawInput), [rawInput, saleCash, leaseDeposit]);
   const result = useMemo(() => {
     if (mode === 'reverse') {
       const { price: _ignored, ...rest } = input;
@@ -285,7 +289,7 @@ export default function Calculator() {
     ltv:
       result.ltvPct === 0
         ? '이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아요.'
-        : '집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나 LTV가 높은 조건(생애최초, 비규제지역)을 검토해 보세요.',
+        : `집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나${input.owner !== 'firstTime' ? ' 생애최초 우대(LTV 70~80%) 대상인지,' : ''}${input.region !== 'local' ? ' 비규제지역(지방은 LTV 70%)도' : ' 집값을 낮춘 대안을'} 검토해 보세요.`,
     cap: '수도권·규제지역의 시가 구간별 총액 한도가 막고 있어요. 소득이 늘어도 한도는 더 늘지 않아요.',
     dsr: '소득 대비 상환액(DSR)이 막고 있어요. 아래 "한도 늘리기"에서 방법별로 얼마나 늘어나는지 확인해 보세요.',
     budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽이에요.',
@@ -419,10 +423,24 @@ export default function Calculator() {
             </div>
           )}
           <div>
-            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
+            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 지금 사는 집의 전세 보증금은 아래 칸에 따로 넣으세요.</Help>} />
             {saleCash > 0 && (
               <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
-                + 기존 집 팔고 남는 돈 {won(saleCash)}원, 합계 {won(input.cash)}원으로 계산 중
+                + 기존 집 팔고 남는 돈 {won(saleCash)}원{leaseDeposit > 0 ? '' : `, 합계 ${won(input.cash)}원으로 계산 중`}
+              </button>
+            )}
+          </div>
+          <div>
+            <MoneyInput
+              id="leaseDeposit"
+              label="돌려받을 전세 보증금"
+              value={leaseDeposit}
+              onChange={(v) => setState((st) => ({ ...st, leaseDeposit: Math.max(0, v) }))}
+              help={<Help term="전세 보증금">선택 사항. 지금 전세로 살고 있다면 보증금을 넣으세요. 새 집 잔금일에 돌려받아 잔금에 보탠다고 보고, 계약금·중도금은 보유 현금으로 내야 해요. 전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</Help>}
+            />
+            {leaseDeposit > 0 && (
+              <button type="button" onClick={() => setTab('schedule')} className="mt-1 text-left text-[13px] text-ok underline">
+                합계 {won(input.cash)}원으로 계산 중 · 돈 내는 일정 보기
               </button>
             )}
           </div>
@@ -749,7 +767,7 @@ export default function Calculator() {
             />
           )}
           {activeTab === 'rent' && <RentVsBuyPanel key={rentPrefill?.n ?? 0} input={effectiveInput} result={result} district={district} prefill={rentPrefill ?? undefined} />}
-          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
+          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} lateCash={leaseDeposit} />}
           {activeTab === 'repay' && (
             <div className="grid gap-8">
               <RepaymentPanel input={effectiveInput} result={result} />
@@ -784,7 +802,8 @@ export default function Calculator() {
               current={{ name: `${place} ${won(effectiveInput.price)}` }}
               onSave={saveScenario}
               onLoad={(s) => {
-                setState((st) => ({ ...st, sale: { ...st.sale, include: false }, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
+                // 저장된 현금에 매도 대금·보증금이 이미 들어 있어 따로 더하지 않는다
+                setState((st) => ({ ...st, sale: { ...st.sale, include: false }, leaseDeposit: 0, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
                 setToast(`"${s.name}" 조건을 불러왔어요.`, state);
               }}
               onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}

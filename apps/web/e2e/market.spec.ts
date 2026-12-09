@@ -42,7 +42,7 @@ test('실거래가: 거래 가격으로 다시 계산', async ({ page }) => {
 test('실거래가: 키가 없으면 지도로 지역만 고른다', async ({ page }) => {
   await mockMarket(page, { noKey: true });
   await openMarket(page);
-  await expect(page.getByText('실거래가 연결 전이라')).toBeVisible();
+  await expect(page.getByText('실거래가를 아직 불러올 수 없어요')).toBeVisible();
   await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: '송파구' }).click();
   await expect(page.locator('#district')).toContainText('송파구');
 });

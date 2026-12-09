@@ -75,6 +75,13 @@ describe('대금 일정', () => {
     expect(purchaseSchedule(r, 5_000).firstShortfall).toBe('deposit');
     expect(purchaseSchedule(r, 100_000).firstShortfall).toBeNull();
   });
+  test('잔금일에 돌려받는 보증금은 계약금에 못 씀', () => {
+    const r = calcPurchase(seoul, rules);
+    const deposit = r.price * 0.1;
+    // 현금이 넉넉해도 그중 계약금보다 많은 몫이 잔금일에야 들어오면 계약금에서 모자란다
+    expect(purchaseSchedule(r, 100_000, undefined, 100_000 - deposit + 1).firstShortfall).toBe('deposit');
+    expect(purchaseSchedule(r, 100_000, undefined, 100_000 - deposit - 1).firstShortfall).toBeNull();
+  });
   test('중도금을 넣으면 대출 전 현금이 늘어남', () => {
     const r = calcPurchase(seoul, rules);
     const s = purchaseSchedule(r, seoul.cash, { depositPct: 10, middlePct: 30, middleDays: 30, balanceDays: 60 });

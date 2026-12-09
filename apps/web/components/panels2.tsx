@@ -92,6 +92,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
         <p className="flex items-center gap-0.5 mb-2 text-sm text-mute">가구 조건<Help term="정책대출 기준">정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봐요. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.</Help></p>
         <Check id="nw" label="혼인 7년 이내 신혼부부" checked={newlywed} onChange={(v) => set({ newlywed: v })} />
         <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={(v) => set({ newborn: v })} />
+        <p className="-mt-1 mb-1 pl-8 text-[13px] text-mute">출산 예정이면 아이가 태어난 뒤에 신청할 수 있어요. 잔금일을 출산 뒤로 잡을 수 있는지 확인하세요.</p>
         <Check id="di" label="맞벌이" checked={dualIncome} onChange={(v) => set({ dualIncome: v })} />
         <div className="mt-2">
           <MoneyInput
@@ -99,7 +100,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
             label="가구 순자산"
             value={netAssets}
             onChange={(v) => set({ netAssets: Math.max(0, v) })}
-            help={<Help term="순자산">부부의 부동산·예금·주식·자동차 등 자산에서 부채를 뺀 금액이에요. 디딤돌은 상한이 있어요.</Help>}
+            help={<Help term="순자산">부부의 부동산·예금·전세 보증금·주식·자동차 등 자산에서 부채를 뺀 금액이에요. 디딤돌은 상한이 있어요.</Help>}
           />
         </div>
       </div>
@@ -111,7 +112,10 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
               {best.amount > result.loan ? ` 일반 주담대 한도(${won(result.loan)})보다 ${won(best.amount - result.loan)} 많아요.` : ` 일반 주담대 한도는 ${won(result.loan)}이에요.`}
             </>
           ) : (
-            '지금 조건으로는 받을 수 있는 정책대출이 없어요. 아래에서 이유를 확인해 보세요.'
+            <>
+              지금 조건으로는 받을 수 있는 정책대출이 없어요.
+              {!newlywed && !newborn && !dualIncome ? ' 신혼부부·출산 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요.'}
+            </>
           )}
         </p>
         <ul className="grid gap-3">

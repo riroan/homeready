@@ -21,6 +21,9 @@ import {
 import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
 import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
+// 보유세는 6월 1일 소유자에게 매긴다: 5월 중순~6월 1일 잔금이면 알려 준다
+const nearJune1 = (d: Date) => (d.getMonth() === 4 && d.getDate() >= 15) || (d.getMonth() === 5 && d.getDate() === 1);
+
 const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR', budget: '내 월 상환 상한' } as const;
 
 /* ───────── 한도 늘리는 방법 ───────── */
@@ -107,7 +110,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
 }
 
 /* ───────── 대금 일정 ───────── */
-export function SchedulePanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+export function SchedulePanel({ input, result, lateCash = 0 }: { input: PurchaseInput; result: PurchaseResult; /** 잔금일에 돌려받는 전세 보증금 */ lateCash?: number }) {
   const [depositPct, setDeposit] = useState(10);
   const [middlePct, setMiddle] = useState(0);
   const [balanceDays, setBalanceDaysRaw] = useState(60);
@@ -125,8 +128,8 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
     saveDealDates({ balanceDays: v });
   };
   const s = useMemo(
-    () => purchaseSchedule(result, input.cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }),
-    [result, input.cash, depositPct, middlePct, balanceDays],
+    () => purchaseSchedule(result, input.cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, lateCash),
+    [result, input.cash, depositPct, middlePct, balanceDays, lateCash],
   );
   const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
   return (
@@ -153,16 +156,25 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
                 <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ${short ? 'bg-brick' : 'bg-ink'}`} />
                 <div className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-sm text-mute tabular-nums">{dateOf(st.day)}{st.day > 0 ? ` (D+${st.day})` : ' (계약일)'}</span>
-                  {contract && st.id !== 'tax' && isWeekend(addDealDays(contract, st.day)) && <span className="text-[13px] font-bold text-brick">주말 · 은행 영업일로</span>}
                   <b className="text-lg">{st.label}</b>
                   {st.note && <Help term={st.label}>{st.note}</Help>}
                   <span className="num font-bold">{won(st.amount)}</span>
                 </div>
+                {contract && st.id !== 'tax' && isWeekend(addDealDays(contract, st.day)) && <p className="text-[13px] font-bold text-brick">주말이에요. 앞뒤 평일로 옮기세요.</p>}
+                {contract && st.id === 'balance' && nearJune1(addDealDays(contract, st.day)) && (
+                  <p className="text-[13px] text-warn">6월 1일까지 잔금을 치르면 올해 재산세·종부세를 내가 내요. 6월 2일 이후로 잡으면 매도인 몫이에요.</p>
+                )}
                 <p className="mt-0.5 text-sm tabular-nums">
                   내 현금 {won(st.fromCash)}
                   {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
                 </p>
-                {short && <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">여기서 현금이 {won(st.cashUsedToDate - input.cash)} 모자라요.</p>}
+                {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 전세 보증금 {won(lateCash)}을 보태요.</p>}
+                {short && (
+                  <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
+                    여기서 현금이 {won(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? input.cash - lateCash : input.cash))} 모자라요.
+                    {lateCash > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 전세 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
+                  </p>
+                )}
               </li>
             );
           })}
