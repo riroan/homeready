@@ -254,3 +254,20 @@ test('실거래가: 월세 시세와 최근 전월세 거래', async ({ page }) 
   await page.getByRole('button', { name: /^푸른숲마을 연습동/ }).first().click();
   await expect(page.getByText(/^월세 .+\/110만$/)).toBeVisible();
 });
+
+test('실거래가 지도: 전세 중앙값·전세가율로 색칠', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.locator('#market-color').click();
+  await page.getByRole('option', { name: '전세가율' }).click();
+  await expect(page.getByText(/^전세가율이 높은 구$/)).toBeVisible();
+  await expect(page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^강남구, 전세가율 \d+%$/ })).toBeVisible();
+  await page.locator('#market-color').click();
+  await page.getByRole('option', { name: '전세 중앙값' }).click();
+  await expect(page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^강남구, 전세 중앙값 .+, 전세 100건$/ })).toBeVisible();
+  // 전세 자료가 없는 경기로 바꾸면 살 수 있는 비율로 돌아간다
+  await page.getByRole('button', { name: '경기 규제지역' }).click();
+  await expect(page.locator('#market-color')).toContainText('살 수 있는 비율');
+  await page.locator('#market-color').click();
+  await expect(page.getByRole('option', { name: '전세 중앙값' })).toHaveCount(0);
+});

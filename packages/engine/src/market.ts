@@ -206,9 +206,11 @@ export interface DistrictOverview {
   q: number[];
   /** 면적대별 같은 요약 (지도에서 면적을 골랐을 때) */
   bands?: Record<AreaBand, { count: number; medianPerPyeong: number; q: number[] }>;
+  /** 전세 (전월세 자료를 받았을 때만) */
+  jeonse?: { count: number; median: number; bands: Record<AreaBand, { count: number; median: number }>; ratio: number; pairs: number };
 }
 
-export function districtOverview(code: string, trades: Trade[]): DistrictOverview {
+export function districtOverview(code: string, trades: Trade[], rents?: Rent[] | null): DistrictOverview {
   const s = summarizeTrades(trades, 0);
   const band = (b: AreaBand) => {
     const ts = trades.filter((t) => bandOf(t.areaM2) === b);
@@ -221,7 +223,14 @@ export function districtOverview(code: string, trades: Trade[]): DistrictOvervie
     medianMid: Math.round(s.bands.mid.median),
     q: quantiles(trades.map((t) => t.price)).map(Math.round),
     bands: { small: band('small'), mid: band('mid'), large: band('large') },
+    ...(rents ? { jeonse: jeonseOverview(rents, trades) } : {}),
   };
+}
+
+function jeonseOverview(rents: Rent[], trades: Trade[]): NonNullable<DistrictOverview['jeonse']> {
+  const j = summarizeJeonse(rents, trades, 0);
+  const deposits = rents.filter((r) => r.monthlyRent === 0).map((r) => r.deposit);
+  return { count: j.count, median: Math.round(median(deposits)), bands: j.bands, ratio: j.ratio, pairs: j.pairs };
 }
 
 /** 단지 하나의 거래 (가벼운 형태: [날짜, 전용㎡, 층, 금액]) */

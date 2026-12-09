@@ -35,6 +35,18 @@ export function overview(region = 'seoul') {
             { count: 60, medianPerPyeong: Math.round(4_000 * lv * (1 + k * 0.05)), q: Array.from({ length: 21 }, (_, i) => Math.round(base * (0.35 + k * 0.35 + i * 0.04))) },
           ]),
         ),
+        // 서울만 전세 자료가 있다 (경기는 전월세 API 실패 상황)
+        ...(region === 'seoul'
+          ? {
+              jeonse: {
+                count: 100,
+                median: Math.round(base * 0.55),
+                bands: { small: { count: 40, median: Math.round(base * 0.4) }, mid: { count: 50, median: Math.round(base * 0.6) }, large: { count: 10, median: Math.round(base * 0.8) } },
+                ratio: 0.5 + (i % 5) * 0.03,
+                pairs: 20,
+              },
+            }
+          : {}),
       };
     }),
   };

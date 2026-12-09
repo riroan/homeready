@@ -197,7 +197,8 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
   );
 }
 
-type ColorBy = 'share' | 'perPyeong';
+type ColorBy = 'share' | 'perPyeong' | 'jeonse' | 'jeonseRatio';
+const RANK_TITLE: Record<ColorBy, string> = { share: '살 수 있는 비율이 높은 ', perPyeong: '평당 가격이 높은 ', jeonse: '전세가 높은 ', jeonseRatio: '전세가율이 높은 ' };
 type DetailData = { months: number; asOf?: string | null; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
 /** 지도 라벨: '강남구' → '강남', '성남시 분당구' → '분당', '중구'는 그대로 */
@@ -341,7 +342,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
   onUsePrice: (t: Trade) => void;
 }) {
-  const [colorBy, setColorBy] = useState<ColorBy>('share');
+  const [colorByPicked, setColorBy] = useState<ColorBy>('share');
   const [mapBand, setMapBand] = useState<AreaBand | 'all'>('all');
   const [months, setMonths] = useState<6 | 12>(6);
   const [focus, setFocus] = useState<string | null>(null);
@@ -364,9 +365,22 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
     [overview],
   );
 
+  // 전월세 자료가 없는 지역으로 바꾸면 전세 색칠은 '살 수 있는 비율'로 돌린다
+  const hasJeonse = [...byCode.values()].some((d) => d.jeonse && d.jeonse.count > 0);
+  const colorBy: ColorBy = !hasJeonse && colorByPicked.startsWith('jeonse') ? 'share' : colorByPicked;
   const values = useMemo(() => {
     const out = new Map<string, number>();
     for (const [code, d] of byCode) {
+      if (colorBy === 'jeonse') {
+        const j = mapBand === 'all' ? d.jeonse : d.jeonse?.bands[mapBand];
+        if (j && j.count > 0) out.set(code, j.median);
+        continue;
+      }
+      if (colorBy === 'jeonseRatio') {
+        // 전세가율은 같은 단지·면적 짝으로 구해 면적대와 상관없이 지역 전체 값
+        if (d.jeonse && d.jeonse.pairs >= 3) out.set(code, d.jeonse.ratio);
+        continue;
+      }
       const x = mapBand === 'all' ? d : d.bands?.[mapBand];
       if (!x || x.count === 0) continue;
       out.set(code, colorBy === 'share' ? shareAtOrBelow(x.q, maxPrice) : x.medianPerPyeong);
@@ -380,11 +394,12 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
     return q.slice(1, BINS);
   }, [colorBy, values]);
   const binOf = (v: number) => cuts.filter((c) => v >= c).length;
-  const fillVar = colorBy === 'share' ? 'var(--color-ok)' : 'var(--color-brick)';
+  const fillVar = colorBy === 'share' ? 'var(--color-ok)' : colorBy === 'perPyeong' ? 'var(--color-brick)' : 'var(--color-warn)';
+  const fmt = (v: number) => (colorBy === 'share' || colorBy === 'jeonseRatio' ? pct(v) : won(v));
   const legend = cuts.length
     ? colorBy === 'share'
       ? ['20% 미만', '20~40%', '40~60%', '60~80%', '80% 이상']
-      : [`${won(cuts[0]!)} 미만`, ...cuts.slice(0, -1).map((c, i) => `${won(c)}~${won(cuts[i + 1]!)}`), `${won(cuts[cuts.length - 1]!)} 이상`]
+      : [`${fmt(cuts[0]!)} 미만`, ...cuts.slice(0, -1).map((c, i) => `${fmt(c)}~${fmt(cuts[i + 1]!)}`), `${fmt(cuts[cuts.length - 1]!)} 이상`]
     : [];
 
   const [allRanks, setAllRanks] = useState(false);
@@ -434,7 +449,11 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 id="market-color"
                 label="색으로 보기"
                 value={colorBy}
-                options={[['share', '살 수 있는 비율'], ['perPyeong', '평당 가격']]}
+                options={[
+                  ['share', '살 수 있는 비율'],
+                  ['perPyeong', '평당 가격'],
+                  ...(hasJeonse ? ([['jeonse', '전세 중앙값'], ['jeonseRatio', '전세가율']] as Array<[ColorBy, string]>) : []),
+                ]}
                 onChange={setColorBy}
               />
             </div>
@@ -478,7 +497,11 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 ? d.name
                 : colorBy === 'share'
                   ? `${d.name}, 살 수 있는 거래 ${pct(v)}, 거래 ${o.count}건`
-                  : `${d.name}, 평당 ${won(v)}, 거래 ${o.count}건`;
+                  : colorBy === 'perPyeong'
+                    ? `${d.name}, 평당 ${won(v)}, 거래 ${o.count}건`
+                    : colorBy === 'jeonse'
+                      ? `${d.name}, 전세 중앙값 ${won(v)}, 전세 ${o.jeonse?.count ?? 0}건`
+                      : `${d.name}, 전세가율 ${pct(v)}`;
             return (
               <g
                 key={d.code}
@@ -545,7 +568,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         </div>
         {ranking.length > 0 && (
           <div>
-            <p className="text-sm font-bold">{colorBy === 'share' ? '살 수 있는 비율이 높은 ' : '평당 가격이 높은 '}{area === 'seoul' ? '구' : '곳'}</p>
+            <p className="text-sm font-bold">{RANK_TITLE[colorBy]}{area === 'seoul' ? '구' : '곳'}</p>
             <ol className="mt-1">
               {(allRanks || area === 'gyeonggi' ? ranking : ranking.slice(0, 8)).map(({ d, v }, i) => (
                 <li key={d.code}>
@@ -560,7 +583,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
                       <span className="block h-full rounded-full" style={{ width: `${(v / rankMax) * 100}%`, background: fillVar }} />
                     </span>
-                    <span className="num w-[72px] text-right text-[13px]">{colorBy === 'share' ? pct(v) : won(v)}</span>
+                    <span className="num w-[72px] text-right text-[13px]">{fmt(v)}</span>
                   </button>
                 </li>
               ))}

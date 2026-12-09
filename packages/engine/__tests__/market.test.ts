@@ -175,3 +175,12 @@ test('월세 요약과 최근 전월세', () => {
   expect(j.wolse!.byComplexArea['동|가|84']).toEqual({ count: 2, deposit: 15_000, monthly: 125 });
   expect(j.recent!.map((r) => r.date)).toEqual(['2026-10-05', '2026-10-03', '2026-10-01']);
 });
+
+test('개요에 전세 요약', () => {
+  const t = { aptName: '가', dong: '동', jibun: '', areaM2: 84.9, floor: 3, price: 100_000, date: '2026-10-01', buildYear: 2000 };
+  const r = { aptName: '가', dong: '동', areaM2: 84.9, floor: 3, deposit: 60_000, monthlyRent: 0, date: '2026-10-02', buildYear: 2000 };
+  const o = districtOverview('11110', [t], [r, { ...r, deposit: 10_000, monthlyRent: 100 }]);
+  expect(o.jeonse).toMatchObject({ count: 1, median: 60_000, ratio: 0.6, pairs: 1 });
+  expect(o.jeonse!.bands.mid).toEqual({ count: 1, median: 60_000 });
+  expect(districtOverview('11110', [t]).jeonse).toBeUndefined();
+});

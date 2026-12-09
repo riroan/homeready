@@ -1,7 +1,7 @@
 import { districtOverview } from '@homeready/engine';
 import { SEOUL_DISTRICTS } from '@/lib/seoulMap';
 import { GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
-import { clampMonths, errorResponse, fetchTrades, hasKey, pool } from '@/lib/molit';
+import { clampMonths, errorResponse, fetchRentsOrNull, fetchTrades, hasKey, pool } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,9 @@ export async function GET(req: Request) {
     let firstError: unknown;
     const all = await pool(places, 4, async (d) => {
       try {
-        return districtOverview(d.code, await fetchTrades(d.code, months));
+        // 전월세는 실패해도 매매 개요는 보여 준다 (전세 색칠만 빠진다)
+        const [trades, rents] = await Promise.all([fetchTrades(d.code, months), fetchRentsOrNull(d.code, months)]);
+        return districtOverview(d.code, trades, rents);
       } catch (e) {
         failed++;
         firstError ??= e;
