@@ -656,7 +656,13 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         {overview?.state === 'ok' && overview.data.partial && (
           <p className="mt-2 text-sm text-warn" role="status">일부 지역 자료를 받지 못해 빈칸으로 보여요. 잠시 뒤 다시 열면 채워져요.</p>
         )}
-        {overview?.state === 'error' && <p className="mt-2 text-sm text-warn" role="status">실거래가를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
+        {overview?.state === 'error' && (
+          <p className="mt-2 text-sm text-warn" role="status">
+            {houseType === 'villa'
+              ? '빌라 실거래가를 불러오지 못했어요. 연립다세대 실거래가 API 활용 신청이 안 됐거나 잠시 막힌 것일 수 있어요.'
+              : '실거래가를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.'}
+          </p>
+        )}
       </div>
 
       {watch.length > 0 && (

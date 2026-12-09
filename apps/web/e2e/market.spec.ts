@@ -314,3 +314,11 @@ test('실거래가: 빌라로 바꿔 보고 관심 단지로 담기', async ({ p
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('homeready.watch.v1') ?? '[]'));
   expect(saved[0].type).toBe('villa');
 });
+
+test('실거래가: 빌라 API가 막히면 신청 안내', async ({ page }) => {
+  await mockMarket(page);
+  await page.route(/type=villa/, (route) => route.fulfill({ status: 502, json: { error: 'upstream' } }));
+  await openMarket(page);
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
+  await expect(page.getByText('연립다세대 실거래가 API 활용 신청')).toBeVisible();
+});
