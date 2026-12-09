@@ -104,7 +104,7 @@ export function readiness(input: PurchaseInput, r: PurchaseResult, opts: Readine
     next = '조금 남았습니다. 정책대출 자격, 한도 늘리기, 집값을 낮춘 대안을 비교해 보세요.';
   } else if (!ok('buffer') || !ok('burden') || !ok('shock')) {
     stage = 4;
-    next = '살 수는 있지만 여유가 빠듯합니다. 비상금을 더 모으거나 대출을 줄이는 쪽을 검토하세요.';
+    next = '다만 여유가 빠듯합니다. 비상금을 더 모으거나 대출을 줄이는 쪽을 검토하세요.';
   } else {
     stage = 5;
     next = '숫자로는 준비됐습니다. "매수 절차"에서 계약 전 확인할 것을 챙기세요.';

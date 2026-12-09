@@ -8,6 +8,7 @@ import {
   findLevers,
   formatManwon as won,
   getRuleSetById,
+  maxAffordablePrice,
   purchaseSchedule,
   readiness,
   savingsPlan,
@@ -40,6 +41,17 @@ export function LeversPanel({ input, rules, result, onApply }: {
     incomeUp: { annualIncome: Math.round(input.annualIncome * 1.1) },
   };
   const maxGain = Math.max(1, ...levers.map((l) => l.gain));
+  // 한도가 늘면 살 수 있는 최대 집값이 얼마나 오르는지 (현금이 드는 방법은 그만큼 빼고 계산)
+  const priceGain = useMemo(() => {
+    const { price: _p, ...rest } = input;
+    const base = maxAffordablePrice(rest, rules).price;
+    const out: Record<string, number> = {};
+    for (const l of levers) {
+      const patch = patchOf[l.id];
+      if (patch) out[l.id] = maxAffordablePrice({ ...rest, ...patch }, rules).price - base;
+    }
+    return out;
+  }, [input, rules, levers]); // patchOf는 input·rules로만 정해진다
 
   if (result.ltvPct === 0) {
     return <p className="text-mute">이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아 늘릴 방법이 없습니다. 기존 주택을 처분하는 조건으로 바꾸거나 비규제 지역을 검토해 보세요.</p>;
@@ -69,6 +81,9 @@ export function LeversPanel({ input, rules, result, onApply }: {
                 <span className="num font-bold text-brick">+{won(l.gain)}</span>
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>
               </div>
+              {(priceGain[l.id] ?? 0) > 0 && (
+                <p className="num mt-0.5 text-sm">살 수 있는 집 <b>+{won(priceGain[l.id]!)}</b></p>
+              )}
               <div className="mt-1.5 h-2 overflow-hidden rounded bg-line/60">
                 <div className="h-full rounded bg-brick" style={{ width: `${(l.gain / maxGain) * 100}%` }} />
               </div>

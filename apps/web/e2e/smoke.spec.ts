@@ -220,3 +220,10 @@ test('정책대출: 집값만 걸리면 상한 가격으로 계산해 보고 되
   await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
   await expect(page.locator('#price')).toHaveValue(before);
 });
+
+test('한도 늘리기: 늘어나는 한도와 함께 살 수 있는 집값 변화도 보인다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '대출' }).click();
+  await page.getByRole('tab', { name: '한도 늘리기' }).click();
+  await expect(page.getByText(/^살 수 있는 집 \+/).first()).toBeVisible();
+});

@@ -56,7 +56,7 @@ export function ReadinessStrip({ r, onGo }: { r: Readiness; onGo: (tab: 'savings
         )}
       </div>
       <details className="mt-1 text-sm">
-        <summary className="flex min-h-11 cursor-pointer items-center font-bold">점검 항목 {r.checks.filter((c) => c.ok).length}/{r.checks.length}</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">준비 점검 {r.checks.length}가지 중 {r.checks.filter((c) => c.ok).length}가지 통과</summary>
         <ul className="grid gap-1.5 sm:grid-cols-2">
           {r.checks.map((c) => (
             <li key={c.id} className="flex gap-2">
