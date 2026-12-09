@@ -394,9 +394,6 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
         {gridVals.map((g) => (
           <g key={g}>
             <line x1={pad.l} x2={w - pad.r} y1={y(g)} y2={y(g)} stroke="var(--color-line)" strokeWidth={1} />
-            <text x={w - pad.r} y={y(g) - 4} textAnchor="end" fontSize={12} fill="var(--color-mute)" style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4 }}>
-              {format(g)}
-            </text>
           </g>
         ))}
         {series.map((s) => {
@@ -411,6 +408,12 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
             </g>
           );
         })}
+        {/* 눈금 글자는 선 위에 그려 가려지지 않게 */}
+        {gridVals.map((g) => (
+          <text key={g} x={w - pad.r} y={y(g) - 4} textAnchor="end" fontSize={12} fill="var(--color-mute)" style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4 }}>
+            {format(g)}
+          </text>
+        ))}
         {marker && (
           <g>
             <line x1={x(marker.at)} x2={x(marker.at)} y1={pad.t} y2={H - pad.b} stroke="var(--color-brick)" strokeWidth={1.5} />

@@ -22,6 +22,8 @@ import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui'
 import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
 // 보유세는 6월 1일 소유자에게 매긴다: 5월 중순~6월 1일 잔금이면 알려 준다
+// 몇 년 뒤 추정치는 100만 원 단위로
+const r100 = (v: number) => Math.round(v / 100) * 100;
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nearJune1 = (d: Date) => (d.getMonth() === 4 && d.getDate() >= 15) || (d.getMonth() === 5 && d.getDate() === 1);
 
@@ -394,7 +396,7 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
             </p>
             {plan.atGoal && (
               <p className="mt-1 text-sm text-mute tabular-nums">
-                그때 집값 {won(plan.atGoal.price)} · 대출 {won(plan.atGoal.loan)} · 필요 현금 {won(plan.atGoal.cashNeeded)}
+                그때 집값 {won(r100(plan.atGoal.price))} · 대출 {won(r100(plan.atGoal.loan))} · 필요 현금 {won(r100(plan.atGoal.cashNeeded))}
               </p>
             )}
           </div>
