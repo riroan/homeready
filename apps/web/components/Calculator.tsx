@@ -1,5 +1,6 @@
 'use client';
 
+import { PanelBoundary } from './ErrorBoundary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   calcPurchase,
@@ -636,6 +637,7 @@ export default function Calculator() {
           ))}
         </div>
         <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+          <PanelBoundary key={activeTab}>
           {activeTab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, p.cash - saleCash) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.'); }} />}
           {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
@@ -702,6 +704,7 @@ export default function Calculator() {
               onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}
             />
           )}
+          </PanelBoundary>
         </div>
       </section>
 

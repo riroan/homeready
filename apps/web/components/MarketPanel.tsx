@@ -26,6 +26,21 @@ import { Help, LineChart, Select, field, labelCls } from './ui';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'no_key' } | { state: 'error' };
 
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+/** 서버가 (예전 버전이거나 고장으로) 다른 모양을 주면 화면이 깨지지 않게 오류로 본다 */
+export function looksValid(url: string, d: unknown): boolean {
+  if (!isObj(d)) return false;
+  const path = new URL(url, 'http://x').pathname;
+  if (path.endsWith('/status')) return typeof d.available === 'boolean';
+  if (path.endsWith('/overview')) return Array.isArray(d.districts) && d.districts.every((x) => isObj(x) && typeof x.code === 'string');
+  const s = d.summary;
+  return (
+    isObj(s) && typeof s.count === 'number' && isObj(s.bands) && Array.isArray(s.monthly) && Array.isArray(s.recent) &&
+    (d.complexes === undefined || Array.isArray(d.complexes)) &&
+    (d.jeonse === undefined || d.jeonse === null || (isObj(d.jeonse) && isObj(d.jeonse.bands)))
+  );
+}
+
 /** 같은 주소는 한 번만 받는다 (탭을 오가도 다시 부르지 않게) */
 const memo = new Map<string, Promise<Load<unknown>>>();
 function getJson<T>(url: string): Promise<Load<T>> {
@@ -33,7 +48,10 @@ function getJson<T>(url: string): Promise<Load<T>> {
   if (!p) {
     p = fetch(url)
       .then(async (r): Promise<Load<unknown>> => {
-        if (r.ok) return { state: 'ok', data: await r.json() };
+        if (r.ok) {
+          const data: unknown = await r.json();
+          return looksValid(url, data) ? { state: 'ok', data } : { state: 'error' };
+        }
         const body = (await r.json().catch(() => ({}))) as { error?: string };
         return body.error === 'no_key' ? { state: 'no_key' } : { state: 'error' };
       })

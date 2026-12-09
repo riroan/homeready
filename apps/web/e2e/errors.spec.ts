@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test';
+import { mockMarket } from './fixtures/market';
+
+test('없는 주소는 404 안내', async ({ page }) => {
+  const res = await page.goto('/no-such-page');
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: '찾는 페이지가 없어요' })).toBeVisible();
+  await page.getByRole('link', { name: '계산기로 가기' }).click();
+  await expect(page.getByRole('heading', { name: '이 집, 내가 살 수 있을까' })).toBeVisible();
+});
+
+test('깨진 시세 자료는 오류로 보여 주고 화면은 멀쩡하다', async ({ page }) => {
+  await mockMarket(page);
+  // 상세 자료를 깨진 모양으로 돌려준다
+  await page.route(/\/api\/market\/\d{5}/, (route) => route.fulfill({ json: { months: 6, summary: { count: 3 }, complexes: 'x' } }));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await expect(page.getByText('노원구 실거래가를 불러오지 못했어요.')).toBeVisible();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '대출' }).click();
+  await page.getByRole('tab', { name: '정책대출' }).click();
+  await expect(page.getByRole('tabpanel')).toBeVisible();
+  expect(errors).toEqual([]);
+});
