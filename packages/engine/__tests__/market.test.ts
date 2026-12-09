@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, highJeonseUnits, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -164,6 +164,15 @@ test('같은 단지·면적 기준 가격 변화', () => {
   expect(c.pairs).toBe(2);
   expect(c.pct).toBeCloseTo((0.04 + 0.02) / 2, 6);
   expect(pairedChange([mk('가', '2026-09-05', 1), mk('가', '2026-09-20', 2)])).toBeUndefined();
+});
+
+test('전세가율 높은 단지·면적', () => {
+  const t = (name: string, areaM2: number, price: number) => ({ aptName: name, dong: '동', jibun: '', areaM2, floor: 3, price, date: '2026-10-01', buildYear: 2000 });
+  const cs = groupByComplex([t('가', 59.9, 30_000), t('가', 59.9, 30_000), t('가', 84.9, 50_000), t('가', 84.9, 50_000), t('나', 59.9, 40_000)]);
+  const by = { '동|가|59': 27_000, '동|가|84': 30_000, '동|나|59': 39_000 };
+  const r = highJeonseUnits(cs, by);
+  // 가 59㎡: 90% (주의), 가 84㎡: 60% (빠짐), 나: 매매 1건이라 빠짐
+  expect(r.map((u) => [u.complex.aptName, u.areaM2, Math.round(u.ratio * 100)])).toEqual([['가', 59, 90]]);
 });
 
 test('매매가 분포', () => {

@@ -9,6 +9,7 @@ import {
   matchComplex,
   vsComplexMedian,
   isPeriodHigh,
+  highJeonseUnits,
   type PriceHistogram,
   type Complex,
   type JeonseSummary,
@@ -355,6 +356,50 @@ function VolumeBars({ monthly: given, months }: { monthly: MarketSummary['monthl
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/** 전세 중앙값이 매매 중앙값의 80% 이상인 단지·면적 (전세로 들어갈 때 조심할 곳) */
+function JeonseRisk({ complexes, byComplexArea, unit, onOpen }: {
+  complexes: Complex[];
+  byComplexArea: Record<string, number>;
+  unit: string;
+  onOpen: (key: string) => void;
+}) {
+  const units = useMemo(() => highJeonseUnits(complexes, byComplexArea), [complexes, byComplexArea]);
+  const [more, setMore] = useState(false);
+  if (units.length === 0) return null;
+  const shown = more ? units : units.slice(0, 5);
+  return (
+    <div className="mt-6">
+      <p className="flex items-center gap-0.5 text-sm font-bold">
+        전세가율 80% 넘는 {unit} {units.length}곳
+        <Help term="전세가율 높은 곳">
+          {`같은 ${unit}·같은 면적의 전세 중앙값이 매매 중앙값의 80% 이상인 곳이에요. 집값이 조금만 내려도 집을 팔아 보증금을 돌려주기 어려워질 수 있어요(깡통전세). 이런 곳에 전세로 들어간다면 등기부의 선순위 채권, 전세보증보험 가입 가능 여부를 꼭 확인하세요.`}
+        </Help>
+      </p>
+      <ul className="mt-1 divide-y divide-line" aria-label={`전세가율 높은 ${unit}`}>
+        {shown.map((u) => (
+          <li key={`${complexId(u.complex)}|${u.areaM2}`}>
+            <button
+              type="button"
+              onClick={() => onOpen(complexId(u.complex))}
+              className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-2 text-left hover:bg-stone"
+            >
+              <span className="line-clamp-2 text-[15px] font-bold">{u.complex.aptName}</span>
+              <span className={`num text-right text-[15px] font-bold ${u.ratio >= 0.9 ? 'text-brick' : 'text-warn'}`}>{pct(u.ratio)}</span>
+              <span className="text-[13px] text-mute [font-variant-numeric:tabular-nums]">{u.complex.dong} · 전용 {u.areaM2}㎡</span>
+              <span className="num text-right text-[12px] text-mute">전세 {won(u.jeonse)} / 매매 {won(u.sale)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!more && units.length > shown.length && (
+        <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4">
+          {units.length - shown.length}곳 더 보기
+        </button>
+      )}
     </div>
   );
 }
@@ -1070,6 +1115,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             </button>
           )}
           {j?.recent && j.recent.length > 0 && <RecentRents rents={j.recent} onUse={onUseRent && ((r) => onUseRent(r, saleMedianFor(r, load.data.complexes)))} />}
+          {j && load.data.complexes && <JeonseRisk complexes={load.data.complexes} byComplexArea={j.byComplexArea} unit={unit} onOpen={onFocus} />}
         </>
       )}
     </section>

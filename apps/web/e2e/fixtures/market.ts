@@ -129,7 +129,8 @@ export function detail(lawd: string) {
         // 네 번째는 매매 자료가 있는 푸른숲마을 59㎡
         ...(i === 3 ? { aptName: '푸른숲마을', dong: '연습동', areaM2: 59.92, buildYear: 1995 } : {}),
       })),
-      byComplexArea: { '연습동|푸른숲마을|59': Math.round(lv * 38_000), '연습동|푸른숲마을|84': Math.round(lv * 53_000) },
+      // 테스트단지2 59㎡는 전세가율 약 88% (깡통전세 주의 목록용)
+      byComplexArea: { '연습동|푸른숲마을|59': Math.round(lv * 38_000), '연습동|푸른숲마을|84': Math.round(lv * 53_000), '연습동|테스트단지2|59': Math.round(lv * 62_000) },
     },
     complexes: Array.from({ length: 9 }, (_, k) => ({
       aptName: k === 0 ? '푸른숲마을' : `테스트단지${k}`,

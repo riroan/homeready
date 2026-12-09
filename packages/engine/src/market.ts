@@ -537,3 +537,31 @@ export function isPeriodHigh(t: Trade, complexes: Complex[], minPrior = 3): bool
   const prior = c.trades.filter((x) => Math.floor(x[1]) === Math.floor(t.areaM2) && x[0] < t.date).map((x) => x[3]);
   return prior.length >= minPrior && t.price > Math.max(...prior);
 }
+
+export interface JeonseRiskUnit {
+  complex: Complex;
+  areaM2: number;
+  /** 같은 면적 매매 중앙값 */
+  sale: number;
+  /** 같은 면적 전세 중앙값 */
+  jeonse: number;
+  ratio: number;
+}
+
+/**
+ * 전세 중앙값이 매매 중앙값의 minRatio 이상인 단지·면적 (깡통전세 주의). 전세가율 높은 순.
+ * 매매는 같은 면적 minSale건 이상일 때만 본다.
+ */
+export function highJeonseUnits(complexes: Complex[], byComplexArea: Record<string, number>, minRatio = 0.8, minSale = 2): JeonseRiskUnit[] {
+  const out: JeonseRiskUnit[] = [];
+  for (const c of complexes) {
+    for (const a of complexAreas(c)) {
+      if (a.count < minSale || a.median <= 0) continue;
+      const jeonse = byComplexArea[complexKey({ dong: c.dong, aptName: c.aptName, areaM2: a.areaM2 })];
+      if (!jeonse) continue;
+      const ratio = jeonse / a.median;
+      if (ratio >= minRatio) out.push({ complex: c, areaM2: a.areaM2, sale: a.median, jeonse, ratio });
+    }
+  }
+  return out.sort((x, y) => y.ratio - x.ratio);
+}

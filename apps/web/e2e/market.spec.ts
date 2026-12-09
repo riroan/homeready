@@ -378,3 +378,14 @@ test('실거래가 지도: 최근 가격 변화로 색칠', async ({ page }) => 
   await expect(map.getByRole('button', { name: /같은 단지·면적 가격 변화 \+4\.0%/ }).first()).toBeAttached();
   await expect(map.getByRole('button', { name: /같은 단지·면적 가격 변화 −4\.0%/ }).first()).toBeAttached();
 });
+
+test('실거래가: 전세가율 80% 넘는 단지 주의 목록', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const list = page.getByRole('list', { name: '전세가율 높은 단지' });
+  await expect(list.getByRole('button', { name: /테스트단지2.*8\d%/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /푸른숲마을/ })).toHaveCount(0);
+  await list.getByRole('button', { name: /테스트단지2/ }).click();
+  await expect(page.getByRole('button', { name: '☆ 관심 단지' })).toBeVisible();
+  await expect(page.locator('#complex-q').locator('xpath=ancestor::section[1]')).toContainText('테스트단지2');
+});
