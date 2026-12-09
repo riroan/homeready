@@ -296,7 +296,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         {Math.abs(other.total - t.total) >= 1 && (
           <p className="text-[13px] text-mute">
             {y2027 ? '2026년 기준' : '2027년 기준(실거주)'}이면 1년 {won(other.total)} ({other.total > t.total ? '+' : '−'}
-            {won(Math.abs(other.total - t.total))})
+            {won(Math.abs(other.total - t.total))}){!y2027 && ' · 2027년부터 실거주 공제 14억, 과표 6억 초과 세율 인상'}
           </p>
         )}
         {t.comprehensive.creditPct > 0 && <p className="text-[13px] text-ok">종부세 세액공제 {t.comprehensive.creditPct}% 적용 (−{won(t.comprehensive.gross - t.comprehensive.tax)})</p>}

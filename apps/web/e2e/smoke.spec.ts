@@ -316,3 +316,17 @@ test('첫 방문: 갈아타기면 기존 집 시세와 남은 대출을 묻고 �
   await expect(page.getByText('+ 기존 집 팔고 남는 돈')).toBeVisible();
   await expect(page.getByText('기존 집 대출(1억)을 새 대출 전에 갚지 않으면')).toBeVisible();
 });
+
+test('돈 내는 일정: 갈아타기에서 먼저 사면 판 돈을 빼고 본다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: '1채 있음, 팔고 갈아타기' }).click();
+  await page.locator('#qs-cash').fill('10000');
+  await page.locator('#qs-sale').fill('120000');
+  await page.locator('#qs-saleLoan').fill('10000');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await page.getByLabel(/먼저 사고 나중에 팔기/).check();
+  await expect(page.getByText('먼저 사면 판 돈이 아직 없으니')).toBeVisible();
+});

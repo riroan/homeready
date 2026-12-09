@@ -777,7 +777,7 @@ export default function Calculator() {
             />
           )}
           {activeTab === 'rent' && <RentVsBuyPanel key={rentPrefill?.n ?? 0} input={effectiveInput} result={result} district={district} prefill={rentPrefill ?? undefined} />}
-          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} lateCash={leaseDeposit} />}
+          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} lateCash={leaseDeposit} saleCash={saleCash} />}
           {activeTab === 'repay' && (
             <div className="grid gap-8">
               <RepaymentPanel input={effectiveInput} result={result} />

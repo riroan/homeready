@@ -170,6 +170,7 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
             <span className="num">{Math.floor(saved / 12)}년 {saved % 12}개월</span> 빨리,{' '}
             <span className="num text-brick">{won(Math.max(0, x.netSaving))}원</span> 덜 내요
           </p>
+          {x.fees > 0 && <p className="text-[13px] text-mute">아낀 이자에서 중도상환수수료를 뺀 금액이에요.</p>}
           <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
             {[
               ['다 갚는 시점', `${Math.floor(x.months / 12)}년 ${x.months % 12}개월`],

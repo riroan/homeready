@@ -116,7 +116,16 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
 }
 
 /* ───────── 대금 일정 ───────── */
-export function SchedulePanel({ input, result, lateCash = 0 }: { input: PurchaseInput; result: PurchaseResult; /** 잔금일에 돌려받는 전세 보증금 */ lateCash?: number }) {
+export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0 }: {
+  input: PurchaseInput;
+  result: PurchaseResult;
+  /** 잔금일에 돌려받는 전세 보증금 */
+  lateCash?: number;
+  /** 보유 현금에 더한 기존 집 판 돈 (먼저 사면 잔금에 못 쓴다) */
+  saleCash?: number;
+}) {
+  const [buyFirst, setBuyFirst] = useState(false);
+  const cash = input.cash - (buyFirst ? saleCash : 0);
   const [depositPct, setDeposit] = useState(10);
   const [middlePct, setMiddle] = useState(0);
   const [balanceDays, setBalanceDaysRaw] = useState(60);
@@ -134,14 +143,20 @@ export function SchedulePanel({ input, result, lateCash = 0 }: { input: Purchase
     saveDealDates({ balanceDays: v });
   };
   const s = useMemo(
-    () => purchaseSchedule(result, input.cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, lateCash),
-    [result, input.cash, depositPct, middlePct, balanceDays, lateCash],
+    () => purchaseSchedule(result, cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, lateCash),
+    [result, cash, depositPct, middlePct, balanceDays, lateCash],
   );
   const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
         <NumberInput id="dep" label="계약금 비율" unit="%" value={depositPct} step={1} onChange={(v) => setDeposit(Math.min(100, v))} />
+        {saleCash > 0 && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+            <input type="checkbox" checked={buyFirst} onChange={(e) => setBuyFirst(e.target.checked)} className="h-5 w-5 shrink-0 accent-ink" />
+            <span className="min-w-0">먼저 사고 나중에 팔기 (판 돈 {won(saleCash)} 빼고 보기)</span>
+          </label>
+        )}
         <NumberInput id="mid" label="중도금 비율" unit="%" value={middlePct} step={5} onChange={(v) => setMiddle(Math.min(90, v))} />
         <NumberInput
           id="bal"
@@ -177,15 +192,16 @@ export function SchedulePanel({ input, result, lateCash = 0 }: { input: Purchase
                 {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 전세 보증금 {won(lateCash)}을 보태요.</p>}
                 {short && (
                   <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
-                    여기서 현금이 {won(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? input.cash - lateCash : input.cash))} 모자라요.
+                    여기서 현금이 {won(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cash - lateCash : cash))} 모자라요.
                     {lateCash > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 전세 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
+                    {buyFirst && ' 먼저 사면 판 돈이 아직 없으니 기존 집 잔금일을 새 집 잔금 전으로 맞추거나 따로 마련해야 해요.'}
                   </p>
                 )}
               </li>
             );
           })}
         </ol>
-        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(input.cash - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
+        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(cash - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
       </div>
     </div>
   );
