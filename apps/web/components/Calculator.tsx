@@ -20,7 +20,7 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
-import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip } from './panels3';
+import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
@@ -240,6 +240,7 @@ export default function Calculator() {
   if (result.termYears < input.termYears) notes.push({ tone: 'bad', text: `이 지역 주담대는 만기를 ${result.termYears}년까지만 인정해서 ${result.termYears}년으로 계산했어요.` });
   if (input.owner === 'firstTime' && input.region !== 'local') notes.push({ tone: 'ok', text: '생애최초 우대 LTV 70%를 적용했어요. 수도권·규제지역은 6개월 안에 전입해야 합니다.' });
   if (input.owner === 'oneHomeDispose') notes.push({ tone: 'ok', text: '기존 주택을 정해진 기한(보통 6개월) 안에 판다는 조건으로 계산했어요.' });
+  if (input.region === 'local' && input.termYears < 40 && result.binding === 'dsr') notes.push({ tone: 'ok', text: '지방 주담대는 만기 40년까지 인정돼요. 만기를 늘리면 DSR 한도가 커집니다.' });
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: '신용대출이 1억을 넘어 신용대출에도 스트레스 금리 1.5%를 더했어요.' });
   if (input.region === 'local' && !scenario2027) notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
@@ -357,12 +358,15 @@ export default function Calculator() {
             </div>
           </details>
 
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3 print:hidden">
             <button type="button" onClick={share} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
               조건 링크 복사
             </button>
             <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm disabled:opacity-40">
               비교에 추가
+            </button>
+            <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm">
+              인쇄·PDF 저장
             </button>
           </div>
         </section>
@@ -494,7 +498,7 @@ export default function Calculator() {
 
       {/* 계획 도구 */}
       <section ref={toolsRef} className={`${panel} scroll-mt-4`}>
-        <div role="tablist" aria-label="계획 도구" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3">
+        <div role="tablist" aria-label="계획 도구" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3 print:hidden">
           {visibleTabs.map(([t, label]) => (
             <button
               key={t}
@@ -527,6 +531,7 @@ export default function Calculator() {
           )}
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} />}
           {activeTab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}
+          {activeTab === 'compare' && <RegionComparePanel input={input} rules={rules} />}
           {activeTab === 'compare' && (
             <ComparePanel
               scenarios={scenarios}
@@ -546,7 +551,7 @@ export default function Calculator() {
         <button
           type="button"
           onClick={() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className="fixed inset-x-0 bottom-0 z-10 flex items-center justify-between gap-3 border-t border-line bg-panel/95 px-4 py-3 text-left backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 print:hidden flex items-center justify-between gap-3 border-t border-line bg-panel/95 px-4 py-3 text-left backdrop-blur lg:hidden"
           style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
         >
           <span>
@@ -561,7 +566,7 @@ export default function Calculator() {
       )}
 
       {toast && (
-        <div role="status" className="fixed inset-x-4 bottom-20 z-20 lg:bottom-4 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm text-stone shadow-lg">
+        <div role="status" className="print:hidden fixed inset-x-4 bottom-20 z-20 lg:bottom-4 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm text-stone shadow-lg">
           {toast}
         </div>
       )}

@@ -80,3 +80,26 @@ describe('중도상환', () => {
     expect(free.fees).toBeCloseTo((2_000 * 1.2 * 24) / 36 / 100, 6);
   });
 });
+
+import { affordableByRegion, equityPath, maxAffordablePrice } from '../src';
+
+describe('지역별 최대 매매가', () => {
+  test('지역마다 maxAffordablePrice와 같고, 지방은 총액 한도가 없음', () => {
+    const { price: _p, region: _r, ...rest } = seoul;
+    const xs = affordableByRegion(rest, rules);
+    expect(xs.map((x) => x.region)).toEqual(['regulated', 'metro', 'local']);
+    for (const x of xs) expect(x.price).toBe(maxAffordablePrice({ ...rest, region: x.region }, rules).price);
+    expect(xs[2]!.binding).not.toBe('cap');
+  });
+});
+
+describe('순자산 추이', () => {
+  test('0년은 매매가 − 대출, 상승률 0이면 집값 그대로', () => {
+    const a = amortize(30_000, 4, 30, 'equalPayment');
+    const pts = equityPath(90_000, 30_000, a, 0);
+    expect(pts[0]!.equity).toBe(60_000);
+    expect(pts).toHaveLength(31);
+    expect(pts[30]!.value).toBe(90_000);
+    expect(pts[30]!.equity).toBeCloseTo(90_000, 4);
+  });
+});

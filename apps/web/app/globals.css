@@ -33,3 +33,12 @@ body { background: var(--color-stone); color: var(--color-ink); word-break: keep
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 input, select { font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print {
+  :root {
+    --color-stone: #fff; --color-ink: #141210; --color-mute: #5d5750; --color-line: #cfc9c1;
+    --color-panel: #fff; --color-brick: #c8371e; --color-brick-soft: #f6d9d2; --color-ok: #2f6b3a;
+  }
+  html { color-scheme: light; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section { break-inside: avoid-page; }
+}

@@ -31,3 +31,4 @@ export { rentVsBuy, type RentVsBuyInput, type RentVsBuyResult } from './rentVsBu
 export { readiness, READINESS_STAGES, type Readiness, type ReadinessCheck, type ReadinessStage, type ReadinessOptions } from './readiness';
 export { rateShock, RATE_RESET_YEARS, type RateShock, type RateShockRow } from './rateShock';
 export { prepay, type PrepayInput, type PrepayResult } from './prepay';
+export { affordableByRegion, equityPath, type RegionAffordability, type EquityPoint } from './regionCompare';

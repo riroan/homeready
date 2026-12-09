@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  affordableByRegion,
   DEFAULT_SCHEDULE,
   formatManwon as won,
   prepay,
@@ -11,6 +12,7 @@ import {
   type PurchaseResult,
   type Readiness,
   type ReadinessStage,
+  type RuleSet,
 } from '@homeready/engine';
 import { Help, LineChart, MoneyInput, NumberInput } from './ui';
 
@@ -329,6 +331,43 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/* ───────── 지역별로 얼마까지 ───────── */
+const REGION_LABEL = { regulated: '규제지역', metro: '수도권 비규제', local: '지방' } as const;
+const REGION_EG = { regulated: '서울, 과천·분당 등', metro: '인천, 그 외 경기', local: '비수도권' } as const;
+const BIND_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' } as const;
+
+export function RegionComparePanel({ input, rules }: { input: PurchaseInput; rules: RuleSet }) {
+  const xs = useMemo(() => {
+    const { price: _p, region: _r, ...rest } = input;
+    return affordableByRegion(rest, rules);
+  }, [input, rules]);
+  const max = Math.max(1, ...xs.map((x) => x.price));
+  return (
+    <div className="mb-6 border-b border-line pb-6">
+      <h3 className="text-base font-bold">같은 조건이면 어디서 얼마까지</h3>
+      <p className="mt-1 text-sm text-mute">지금 현금·소득·대출 조건 그대로 지역 유형만 바꿨을 때 살 수 있는 최대 매매가입니다.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {xs.map((x) => (
+          <div key={x.region} className={`rounded-xl border p-3 ${x.region === input.region ? 'border-ink' : 'border-line'}`}>
+            <p className="flex items-baseline justify-between gap-2 text-sm">
+              <b>{REGION_LABEL[x.region]}</b>
+              {x.region === input.region && <span className="text-[12px] text-brick">지금 선택</span>}
+            </p>
+            <p className="text-[12px] text-mute">{REGION_EG[x.region]}</p>
+            <p className="num mt-2 text-2xl font-extrabold">{won(x.price)}</p>
+            <div className="my-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+              <div className="h-full rounded-full bg-brick" style={{ width: `${(x.price / max) * 100}%` }} />
+            </div>
+            <p className="text-[13px] text-mute">
+              대출 {won(x.loan)} · LTV {x.ltvPct}% · {BIND_NAME[x.binding]}이 결정 · 만기 {x.termYears}년
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

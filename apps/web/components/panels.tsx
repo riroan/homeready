@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   amortize,
   calcPurchase,
+  equityPath,
   findLevers,
   formatManwon as won,
   getRuleSetById,
@@ -138,7 +139,11 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
   const eq = useMemo(() => amortize(result.loan, input.ratePct, result.termYears, 'equalPayment'), [result.loan, input.ratePct, result.termYears]);
   const pr = useMemo(() => amortize(result.loan, input.ratePct, result.termYears, 'equalPrincipal'), [result.loan, input.ratePct, result.termYears]);
   const a = method === 'equalPayment' ? eq : pr;
+  const [growth, setGrowth] = useState(2);
+  const [view, setView] = useState<'loan' | 'equity'>('loan');
+  const eqPath = useMemo(() => equityPath(result.price, result.loan, a, growth), [result.price, result.loan, a, growth]);
   if (result.loan <= 0) return <p className="text-mute">대출이 없어 상환 계획이 없습니다.</p>;
+  const at10 = eqPath[Math.min(10, eqPath.length - 1)]!;
   const xs = ['0', ...a.years.map((y) => `${y.year}년`)];
   const monthlyIncome = input.annualIncome / 12;
   return (
@@ -172,15 +177,52 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
         원금균등은 총이자가 {won(eq.totalInterest - pr.totalInterest)} 적지만 첫 달 부담이 {won(pr.firstMonthly - eq.firstMonthly)} 큽니다.
         DSR 한도는 원리금균등 기준으로 계산했습니다.
       </p>
-      <div className="mt-4">
-        <LineChart
-          xLabels={xs}
-          format={(v) => won(v)}
-          series={[
-            { label: '대출 잔액', values: [result.loan, ...a.years.map((y) => y.balance)], color: 'var(--color-brick)', area: true },
-            { label: '낸 이자 누계', values: [0, ...a.years.map((_, i) => a.years.slice(0, i + 1).reduce((s, y) => s + y.interest, 0))], color: 'var(--color-ink)', dashed: true },
-          ]}
-        />
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex gap-1.5">
+          {(
+            [
+              ['loan', '대출 잔액'],
+              ['equity', '내 순자산'],
+            ] as const
+          ).map(([v, t]) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-11 rounded-full border px-4 text-sm ${view === v ? 'border-ink bg-ink text-stone' : 'border-line'}`}>
+              {t}
+            </button>
+          ))}
+        </div>
+        {view === 'equity' && (
+          <div className="w-40">
+            <NumberInput id="eq-growth" label="집값 연 상승률" unit="%" value={growth} step={0.5} onChange={setGrowth} />
+          </div>
+        )}
+      </div>
+      <div className="mt-3">
+        {view === 'loan' ? (
+          <LineChart
+            xLabels={xs}
+            format={(v) => won(v)}
+            series={[
+              { label: '대출 잔액', values: [result.loan, ...a.years.map((y) => y.balance)], color: 'var(--color-brick)', area: true },
+              { label: '낸 이자 누계', values: [0, ...a.years.map((_, i) => a.years.slice(0, i + 1).reduce((s, y) => s + y.interest, 0))], color: 'var(--color-ink)', dashed: true },
+            ]}
+          />
+        ) : (
+          <>
+            <p className="mb-2 text-[15px]">
+              {at10.year}년 뒤 집값 <b className="num">{won(at10.value)}</b>, 남은 대출 <b className="num">{won(at10.balance)}</b> → 내 몫 <b className="num text-brick">{won(at10.equity)}</b>
+              <span className="text-mute"> (지금 {won(eqPath[0]!.equity)})</span>
+            </p>
+            <LineChart
+              xLabels={xs}
+              format={(v) => won(v)}
+              series={[
+                { label: '내 순자산 (집값 − 대출)', values: eqPath.map((p) => p.equity), color: 'var(--color-brick)', area: true },
+                { label: '집값', values: eqPath.map((p) => p.value), color: 'var(--color-ink)' },
+                { label: '대출 잔액', values: eqPath.map((p) => p.balance), color: 'var(--color-ink)', dashed: true },
+              ]}
+            />
+          </>
+        )}
       </div>
       <details className="mt-3 text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center font-bold">연도별 표 보기</summary>
