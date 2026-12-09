@@ -37,18 +37,13 @@ const H2_2026: RuleSet = {
     metro: { ratePct: 3.0, basePct: 100 },
     local: { ratePct: 1.5, basePct: 50 },
   },
+  // 3단계(2025.7) 금융위 보도자료: 혼합형 60→80%, 주기형 30→40% (고정·주기 기간이 가장 짧은 구간, 길수록 더 낮다)
   rateTypeRatioPct: { variable: 100, mixed: 80, periodic: 40, fixed: 0 },
   creditLoan: { stressThreshold: 10_000, stressRatePct: 1.5, dsrTermYears: 5 },
   // 2028.12.31까지 연장. 인구감소지역은 2026.1.1부터 300만
   firstTimeTaxRelief: { maxPrice: 120_000, maxRelief: 200, maxReliefDepopulated: 300 },
-  verify: [
-    'rateTypeRatioPct.mixed',
-    'rateTypeRatioPct.periodic',
-    'ltv.local.oneHomeKeep',
-    'ltv.local.multiHome',
-    'ltv.metro.oneHomeKeep',
-    'firstTimeTaxRelief',
-  ],
+  // 화면에 노출하지 않는 다주택 LTV와 감면 연장은 원문 대조 전
+  verify: ['ltv.local.oneHomeKeep', 'ltv.local.multiHome', 'firstTimeTaxRelief'],
 };
 
 /**

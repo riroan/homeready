@@ -281,7 +281,7 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
     { id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: '전세라면 집주인에게 미리 알려 잔금일에 보증금을 돌려받도록 합니다.' },
     { id: 'balance', when: '잔금일', day: B, title: '잔금, 대출 실행, 소유권 이전 등기', detail: '법무사가 등기와 취득세 납부를 같이 처리하는 경우가 많습니다. 관리비·공과금을 정산합니다.' },
     { id: 'move', when: '잔금 후 14일 안', day: B + 14, title: '전입신고', detail: '이사 후 14일 안에 주민센터나 정부24에서 합니다.' },
-    { id: 'tax', when: '잔금 후 60일 안', day: B + 60, title: '취득세 신고·납부', detail: '등기 때 냈다면 끝입니다. 생애최초 감면은 3개월 안에 전입하고 3년 이상 살아야 유지됩니다.' },
+    { id: 'tax', when: '잔금 후 60일 안', day: B + 60, title: '취득세 신고·납부', detail: '등기 때 냈다면 끝입니다. 생애최초 감면을 받았다면 3년 안에 팔거나 임대하면 감면분을 추징당할 수 있어요. 전입 기한 등 세부 요건은 신고할 때 구청에서 확인하세요.' },
     ...(input.owner === 'firstTime' && input.region !== 'local'
       ? [{ id: 'firstMove', when: '잔금 후 6개월 안', day: B + 182, title: '생애최초 대출 전입 의무', detail: '수도권·규제지역 생애최초 LTV 우대를 받았다면 6개월 안에 전입해야 합니다.' }]
       : []),

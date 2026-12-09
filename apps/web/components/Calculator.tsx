@@ -632,7 +632,7 @@ export default function Calculator() {
             {rules.label} 기준{rules.provisional ? ' (발표 전 가정)' : ''}
             <Help term="계산 기준">
               참고용 추정치입니다. 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라집니다.
-              {rules.verify.length > 0 && ' 일부 수치(금리 유형별 적용비율 등)는 금융위 원문 대조 전입니다.'}
+              {rules.verify.length > 0 && ' 일부 수치(생애최초 취득세 감면 등)는 법령 원문 대조 전입니다.'}
             </Help>
           </p>
           <details className="text-[13px] text-mute sm:col-span-2">
