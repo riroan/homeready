@@ -58,6 +58,17 @@ export function detail(lawd: string) {
       monthly: months.map((month, i) => ({ month, count: 30, medianPerPyeong: Math.round(4_000 * lv * (0.96 + i * 0.012)) })),
       recent,
     },
+    jeonse: {
+      count: 120,
+      bands: {
+        small: { count: 50, median: Math.round(lv * 36_000) },
+        mid: { count: 60, median: Math.round(lv * 52_000) },
+        large: { count: 10, median: Math.round(lv * 70_000) },
+      },
+      ratio: 0.55,
+      pairs: 40,
+      byComplexArea: { '연습동|푸른숲마을|59': Math.round(lv * 38_000), '연습동|푸른숲마을|84': Math.round(lv * 53_000) },
+    },
     complexes: Array.from({ length: 9 }, (_, k) => ({
       aptName: k === 0 ? '푸른숲마을' : `테스트단지${k}`,
       dong: k % 2 ? '시험동' : '연습동',

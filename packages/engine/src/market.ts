@@ -233,3 +233,98 @@ export function matchComplex(c: Complex, q: string): boolean {
   const n = norm(q);
   return n === '' || norm(c.aptName).includes(n) || norm(c.dong).includes(n);
 }
+
+/** 아파트 전월세 실거래 (RTMSDataSvcAptRent) */
+export interface Rent {
+  aptName: string;
+  dong: string;
+  areaM2: number;
+  floor: number;
+  /** 보증금 (만원) */
+  deposit: number;
+  /** 월세 (만원, 전세는 0) */
+  monthlyRent: number;
+  date: string;
+  buildYear: number;
+}
+
+export function parseRentsXml(xml: string): { ok: boolean; error?: string; totalCount: number; rents: Rent[] } {
+  const code = tag(xml, 'resultCode');
+  if (code && code !== '00' && code !== '000') return { ok: false, error: `${code} ${tag(xml, 'resultMsg')}`.trim(), totalCount: 0, rents: [] };
+  const gw = tag(xml, 'returnAuthMsg');
+  if (gw) return { ok: false, error: gw, totalCount: 0, rents: [] };
+  const rents: Rent[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const it = m[1]!;
+    const deposit = Number(tag(it, 'deposit').replace(/,/g, ''));
+    const monthlyRent = Number(tag(it, 'monthlyRent').replace(/,/g, '') || '0');
+    const areaM2 = Number(tag(it, 'excluUseAr'));
+    if (!Number.isFinite(deposit) || deposit <= 0 || !Number.isFinite(areaM2) || areaM2 <= 0 || !Number.isFinite(monthlyRent)) continue;
+    rents.push({
+      aptName: tag(it, 'aptNm'),
+      dong: tag(it, 'umdNm'),
+      areaM2,
+      floor: Number(tag(it, 'floor')) || 0,
+      deposit,
+      monthlyRent,
+      date: `${tag(it, 'dealYear')}-${tag(it, 'dealMonth').padStart(2, '0')}-${tag(it, 'dealDay').padStart(2, '0')}`,
+      buildYear: Number(tag(it, 'buildYear')) || 0,
+    });
+  }
+  return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || rents.length, rents };
+}
+
+const complexKey = (x: { dong: string; aptName: string; areaM2: number }) => `${x.dong}|${x.aptName}|${Math.floor(x.areaM2)}`;
+
+export interface JeonseSummary {
+  /** 전세 거래 수 (월세 제외) */
+  count: number;
+  bands: Record<AreaBand, { count: number; median: number }>;
+  /**
+   * 전세가율: 같은 단지·같은 전용면적에서 전세 중앙값 ÷ 매매 중앙값, 그 비율들의 중앙값.
+   * 짝이 하나도 없으면 0
+   */
+  ratio: number;
+  pairs: number;
+  /** 단지·면적별 전세 중앙값 (키: 동|단지명|전용㎡ 버림) */
+  byComplexArea: Record<string, number>;
+}
+
+export function summarizeJeonse(rents: Rent[], trades: Trade[]): JeonseSummary {
+  const jeonse = rents.filter((r) => r.monthlyRent === 0);
+  const bands = { small: [] as number[], mid: [] as number[], large: [] as number[] };
+  const byKey = new Map<string, number[]>();
+  for (const r of jeonse) {
+    bands[bandOf(r.areaM2)].push(r.deposit);
+    const k = complexKey(r);
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k)!.push(r.deposit);
+  }
+  const saleByKey = new Map<string, number[]>();
+  for (const t of trades) {
+    const k = complexKey(t);
+    if (!saleByKey.has(k)) saleByKey.set(k, []);
+    saleByKey.get(k)!.push(t.price);
+  }
+  const ratios: number[] = [];
+  const byComplexArea: Record<string, number> = {};
+  for (const [k, ds] of byKey) {
+    const med = median(ds);
+    byComplexArea[k] = med;
+    const sale = saleByKey.get(k);
+    if (sale?.length) ratios.push(med / median(sale));
+  }
+  return {
+    count: jeonse.length,
+    bands: {
+      small: { count: bands.small.length, median: median(bands.small) },
+      mid: { count: bands.mid.length, median: median(bands.mid) },
+      large: { count: bands.large.length, median: median(bands.large) },
+    },
+    ratio: median(ratios),
+    pairs: ratios.length,
+    byComplexArea,
+  };
+}
+
+export const jeonseKey = complexKey;

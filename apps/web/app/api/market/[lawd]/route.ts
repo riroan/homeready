@@ -1,5 +1,5 @@
-import { LAWD_CODES, groupByComplex, summarizeTrades } from '@homeready/engine';
-import { VALID_LAWD, clampMonths, errorResponse, fetchTrades } from '@/lib/molit';
+import { LAWD_CODES, groupByComplex, summarizeJeonse, summarizeTrades } from '@homeready/engine';
+import { VALID_LAWD, clampMonths, errorResponse, fetchRentsOrNull, fetchTrades } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,12 +11,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
   if (!VALID_LAWD.test(lawd) || !KNOWN.has(lawd)) return Response.json({ error: 'bad_lawd' }, { status: 400 });
   const months = clampMonths(new URL(req.url).searchParams.get('months'), 6);
   try {
-    const trades = await fetchTrades(lawd, months);
+    const [trades, rents] = await Promise.all([fetchTrades(lawd, months), fetchRentsOrNull(lawd, months)]);
     return Response.json(
       {
         lawd,
         months,
         summary: summarizeTrades(trades, 30),
+        jeonse: rents ? summarizeJeonse(rents, trades) : null,
         // 단지 찾기용. 단지마다 최근 40건까지만
         complexes: groupByComplex(trades).map((c) => ({ ...c, trades: c.trades.slice(0, 40) })),
       },

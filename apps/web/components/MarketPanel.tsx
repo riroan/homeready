@@ -7,6 +7,8 @@ import {
   complexAreas,
   matchComplex,
   type Complex,
+  type JeonseSummary,
+  jeonseKey,
   formatManwon as won,
   shareAtOrBelow,
   quantiles,
@@ -55,7 +57,7 @@ function useJson<T>(url: string | null): Load<T> | null {
 }
 
 type ColorBy = 'share' | 'perPyeong';
-type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[] };
+type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
 const shortName = (n: string) => (n.length > 2 ? n.replace(/구$/, '') : n);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -289,6 +291,7 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
   if (load.state === 'error') return <p className="border-t border-line pt-5 text-sm text-warn" role="status">{name} 실거래가를 불러오지 못했어요.</p>;
 
   const s = load.data.summary;
+  const j = load.data.jeonse ?? null;
   const recent = s.recent.filter((t) => band === 'all' || (t.areaM2 > AREA_BANDS[band].min && t.areaM2 <= AREA_BANDS[band].max));
   const shown = more ? recent : recent.slice(0, 8);
   const affordable = s.recent.length ? s.recent.filter((t) => t.price <= maxPrice).length / s.recent.length : 0;
@@ -311,11 +314,20 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
                 <dt className="text-[13px] text-mute">{AREA_BANDS[b].short}</dt>
                 <dd className="num mt-1 text-base font-extrabold sm:text-lg">{s.bands[b].count ? won(s.bands[b].median) : '–'}</dd>
                 <dd className="num text-[12px] text-mute">{s.bands[b].count}건</dd>
+                {j && j.bands[b].count > 0 && <dd className="num mt-1 text-[12px] text-mute">전세 {won(j.bands[b].median)}</dd>}
               </div>
             ))}
           </dl>
           <p className="mt-3 text-sm text-mute">
             거래 <b className="num text-ink">{s.count}</b>건 · 평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b>
+            {j && j.pairs > 0 && (
+              <>
+                {' '}· 전세가율 <b className="num text-ink">{pct(j.ratio)}</b>
+                <Help term="전세가율">
+                  {`같은 단지·같은 면적의 전세 중앙값을 매매 중앙값으로 나눈 값이에요 (${j.pairs}쌍). 높을수록 매매가와 전세가 차이가 작아요.`}
+                </Help>
+              </>
+            )}
           </p>
 
           {s.monthly.length >= 2 && (
@@ -334,7 +346,7 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
-            <ComplexFinder key={name} complexes={load.data.complexes} maxPrice={maxPrice} onUsePrice={onUsePrice} />
+            <ComplexFinder key={name} complexes={load.data.complexes} jeonse={j} maxPrice={maxPrice} onUsePrice={onUsePrice} />
           )}
 
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
@@ -390,7 +402,12 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
   );
 }
 
-function ComplexFinder({ complexes, maxPrice, onUsePrice }: { complexes: Complex[]; maxPrice: number; onUsePrice: (t: Trade) => void }) {
+function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice }: {
+  complexes: Complex[];
+  jeonse: JeonseSummary | null;
+  maxPrice: number;
+  onUsePrice: (t: Trade) => void;
+}) {
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Complex | null>(null);
   const hits = complexes.filter((c) => matchComplex(c, q));
@@ -443,7 +460,7 @@ function ComplexFinder({ complexes, maxPrice, onUsePrice }: { complexes: Complex
             <thead>
               <tr className="text-left text-[12px] text-mute">
                 <th className="py-1 font-normal">전용</th>
-                <th className="py-1 text-right font-normal">중앙값</th>
+                <th className="py-1 text-right font-normal">매매 중앙값</th>
                 <th className="py-1 text-right font-normal">최근</th>
                 <th className="py-1"><span className="sr-only">계산</span></th>
               </tr>
@@ -454,7 +471,14 @@ function ComplexFinder({ complexes, maxPrice, onUsePrice }: { complexes: Complex
                 return (
                   <tr key={a.areaM2}>
                     <td className="num py-2">{a.areaM2}㎡ <span className="text-[12px] text-mute">{a.count}건</span></td>
-                    <td className={`num py-2 text-right font-bold ${a.median > maxPrice ? 'text-mute' : ''}`}>{won(a.median)}</td>
+                    <td className="num py-2 text-right">
+                      <b className={a.median > maxPrice ? 'text-mute' : ''}>{won(a.median)}</b>
+                      {jeonse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })] !== undefined && (
+                        <span className="block text-[12px] text-mute">
+                          전세 {won(jeonse.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })]!)}
+                        </span>
+                      )}
+                    </td>
                     <td className="num py-2 text-right text-[13px] text-mute">{won(price)}<br />{date.slice(2).replace(/-/g, '.')} · {floor}층</td>
                     <td className="py-2 pl-2 text-right">
                       <button

@@ -1,11 +1,16 @@
-import { parseTradesXml, recentDealMonths, type Trade } from '@homeready/engine';
+import { parseRentsXml, parseTradesXml, recentDealMonths, type Rent, type Trade } from '@homeready/engine';
 
 /**
  * 국토교통부 아파트 매매 실거래가 (공공데이터포털).
  * 키는 MOLIT_SERVICE_KEY 환경 변수로 받는다 (인코딩/디코딩 키 모두 가능).
  * 같은 구·월 조회는 메모리에 12시간 둔다. 지난달 이전 자료는 거의 안 바뀌므로 더 오래 둔다.
  */
-const ENDPOINT = 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade';
+const ENDPOINTS = {
+  trade: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade',
+  rent: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent',
+} as const;
+type Kind = keyof typeof ENDPOINTS;
+type Row<K extends Kind> = K extends 'trade' ? Trade : Rent;
 const ROWS = 1000;
 const MAX_PAGES = 5;
 const TTL_CURRENT = 12 * 3600_000;
@@ -26,28 +31,29 @@ function keyParam(): string {
   return key.includes('%') ? key : encodeURIComponent(key);
 }
 
-const cache = new Map<string, { at: number; ttl: number; value: Promise<Trade[]> }>();
+const cache = new Map<string, { at: number; ttl: number; value: Promise<unknown[]> }>();
 
-async function fetchMonthUncached(lawd: string, ymd: string): Promise<Trade[]> {
-  const out: Trade[] = [];
+async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<Row<K>[]> {
+  const out: Row<K>[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const url = `${ENDPOINT}?serviceKey=${keyParam()}&LAWD_CD=${lawd}&DEAL_YMD=${ymd}&numOfRows=${ROWS}&pageNo=${page}`;
+    const url = `${ENDPOINTS[kind]}?serviceKey=${keyParam()}&LAWD_CD=${lawd}&DEAL_YMD=${ymd}&numOfRows=${ROWS}&pageNo=${page}`;
     const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) throw new MarketError('upstream', `실거래가 API ${res.status}`);
-    const parsed = parseTradesXml(await res.text());
-    if (!parsed.ok) throw new MarketError('upstream', `실거래가 API 오류: ${parsed.error}`);
-    out.push(...parsed.trades);
+    if (!res.ok) throw new MarketError('upstream', `${kind} API ${res.status}`);
+    const text = await res.text();
+    const parsed = kind === 'trade' ? parseTradesXml(text) : parseRentsXml(text);
+    if (!parsed.ok) throw new MarketError('upstream', `${kind} API 오류: ${parsed.error}`);
+    out.push(...((kind === 'trade' ? (parsed as ReturnType<typeof parseTradesXml>).trades : (parsed as ReturnType<typeof parseRentsXml>).rents) as Row<K>[]));
     if (page * ROWS >= parsed.totalCount) break;
   }
   return out;
 }
 
-export function fetchMonth(lawd: string, ymd: string, now = Date.now()): Promise<Trade[]> {
-  const k = `${lawd}:${ymd}`;
+export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, now = Date.now()): Promise<Row<K>[]> {
+  const k = `${kind}:${lawd}:${ymd}`;
   const hit = cache.get(k);
-  if (hit && now - hit.at < hit.ttl) return hit.value;
+  if (hit && now - hit.at < hit.ttl) return hit.value as Promise<Row<K>[]>;
   const current = ymd >= recentDealMonths(2)[0]!; // 이번 달·지난달은 신고가 계속 들어온다
-  const value = fetchMonthUncached(lawd, ymd);
+  const value = fetchMonthUncached(kind, lawd, ymd);
   cache.set(k, { at: now, ttl: current ? TTL_CURRENT : TTL_PAST, value });
   // 실패한 조회는 캐시에 남기지 않는다
   value.catch(() => cache.delete(k));
@@ -71,8 +77,19 @@ export async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>
 }
 
 export async function fetchTrades(lawd: string, months: number): Promise<Trade[]> {
-  const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth(lawd, ymd));
+  const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth('trade', lawd, ymd));
   return list.flat();
+}
+
+/** 전월세. 활용 신청을 따로 해야 하는 API라 실패하면 null (매매 시세는 그대로 보여 준다) */
+export async function fetchRentsOrNull(lawd: string, months: number): Promise<Rent[] | null> {
+  try {
+    const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth('rent', lawd, ymd));
+    return list.flat();
+  } catch (e) {
+    console.warn('[market] 전월세 조회 실패', e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 export const VALID_LAWD = /^\d{5}$/;

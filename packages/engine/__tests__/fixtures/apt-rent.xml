@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items>
+<item><aptNm>테스트아파트A</aptNm><buildYear>1990</buildYear><contractTerm>26.12~28.12</contractTerm><contractType>신규</contractType><dealDay>5</dealDay><dealMonth>11</dealMonth><dealYear>2026</dealYear><deposit>45,000</deposit><excluUseAr>59.99</excluUseAr><floor>4</floor><jibun>100</jibun><monthlyRent>0</monthlyRent><sggCd>11350</sggCd><umdNm>상계동</umdNm></item>
+<item><aptNm>테스트아파트A</aptNm><buildYear>1990</buildYear><dealDay>9</dealDay><dealMonth>11</dealMonth><dealYear>2026</dealYear><deposit>10,000</deposit><excluUseAr>59.99</excluUseAr><floor>9</floor><jibun>100</jibun><monthlyRent>120</monthlyRent><umdNm>상계동</umdNm></item>
+<item><aptNm>테스트아파트B</aptNm><buildYear>2005</buildYear><dealDay>12</dealDay><dealMonth>10</dealMonth><dealYear>2026</dealYear><deposit>66,000</deposit><excluUseAr>84.97</excluUseAr><floor>8</floor><jibun>200-1</jibun><monthlyRent>0</monthlyRent><umdNm>중계동</umdNm></item>
+<item><aptNm>테스트아파트E</aptNm><buildYear>2015</buildYear><dealDay>1</dealDay><dealMonth>10</dealMonth><dealYear>2026</dealYear><deposit>70,000</deposit><excluUseAr>99.5</excluUseAr><floor>8</floor><jibun>500</jibun><monthlyRent>0</monthlyRent><umdNm>하계동</umdNm></item>
+</items><totalCount>4</totalCount></body></response>

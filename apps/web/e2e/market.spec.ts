@@ -51,6 +51,7 @@ test('실거래가: 단지 찾아서 면적별 시세로 계산', async ({ page 
   await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른 숲');
   await page.getByRole('button', { name: /푸른숲마을/ }).click();
   await expect(page.getByRole('cell', { name: /^59㎡/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /전세/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /^이 값으로: 푸른숲마을 84㎡/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '푸른숲마을' })).toBeVisible();
 });

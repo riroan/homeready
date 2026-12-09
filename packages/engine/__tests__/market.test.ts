@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, complexAreas, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -84,5 +84,23 @@ describe('단지별 묶기', () => {
     expect(matchComplex(cs[0]!, '테스트 아파트a')).toBe(true);
     expect(matchComplex(cs[0]!, '상계')).toBe(true);
     expect(matchComplex(cs[0]!, '중계')).toBe(false);
+  });
+});
+
+describe('전세', () => {
+  const rentXml = readFileSync(join(__dirname, 'fixtures/apt-rent.xml'), 'utf8');
+  const rents = parseRentsXml(rentXml);
+  test('전월세 해석', () => {
+    expect(rents.ok).toBe(true);
+    expect(rents.rents).toHaveLength(4);
+    expect(rents.rents[1]).toMatchObject({ deposit: 10_000, monthlyRent: 120, date: '2026-11-09' });
+  });
+  test('전세가율은 같은 단지·면적 짝의 중앙값, 월세는 뺀다', () => {
+    const j = summarizeJeonse(rents.rents, parseTradesXml(xml).trades);
+    expect(j.count).toBe(3);
+    expect(j.pairs).toBe(2); // A 59㎡, B 84㎡ (E는 매매가 없음)
+    expect(j.ratio).toBeCloseTo((45_000 / 82_500 + 66_000 / 110_000) / 2, 6);
+    expect(j.byComplexArea[jeonseKey({ dong: '상계동', aptName: '테스트아파트A', areaM2: 59.99 })]).toBe(45_000);
+    expect(j.bands.large).toEqual({ count: 1, median: 70_000 });
   });
 });

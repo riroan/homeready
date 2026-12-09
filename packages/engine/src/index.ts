@@ -39,6 +39,7 @@ export { refinance, type RefinanceInput, type RefinanceResult } from './refinanc
 export {
   LAWD_CODES, parseTradesXml, summarizeTrades, recentDealMonths, median, bandOf, AREA_BANDS, PYEONG_M2,
   quantiles, shareAtOrBelow, districtOverview, groupByComplex, complexAreas, matchComplex,
-  type DistrictOverview, type Complex, type ComplexTrade,
+  parseRentsXml, summarizeJeonse, jeonseKey,
+  type DistrictOverview, type Complex, type ComplexTrade, type Rent, type JeonseSummary,
   type Trade, type ParsedTrades, type MarketSummary, type AreaBand,
 } from './market';
