@@ -19,10 +19,10 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
-import { DEFAULT_SALE, HoldingPanel, PolicyPanel, SalePanel, type SaleState } from './panels2';
+import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
-type Tab = 'levers' | 'policy' | 'sale' | 'schedule' | 'repay' | 'holding' | 'savings' | 'compare';
+type Tab = 'levers' | 'policy' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'compare';
 
 interface State {
   input: PurchaseInput;
@@ -79,6 +79,7 @@ const TABS: Array<[Tab, string]> = [
   ['schedule', '돈 내는 일정'],
   ['repay', '상환 계획'],
   ['holding', '보유 비용'],
+  ['rent', '전세 vs 매수'],
   ['savings', '저축 로드맵'],
   ['compare', '조건 비교'],
 ];
@@ -508,6 +509,7 @@ export default function Calculator() {
           {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
+          {activeTab === 'rent' && <RentVsBuyPanel input={effectiveInput} result={result} />}
           {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
           {activeTab === 'repay' && <RepaymentPanel input={effectiveInput} result={result} />}
           {activeTab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}

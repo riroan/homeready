@@ -27,3 +27,4 @@ export { TAX_2026, type TaxRules, type Bracket } from './rules/tax';
 export { POLICY_PRODUCTS, POLICY_VERIFY, type PolicyProduct } from './rules/policy';
 export { checkPolicyLoans, type HouseholdInput, type PolicyCheck } from './policy';
 export { progressive, capitalGainsOnSale, holdingTax, type SaleInput, type SaleResult, type HoldingTaxResult } from './tax';
+export { rentVsBuy, type RentVsBuyInput, type RentVsBuyResult } from './rentVsBuy';

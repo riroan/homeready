@@ -5,6 +5,7 @@ import {
   checkPolicyLoans,
   formatManwon as won,
   holdingTax,
+  rentVsBuy,
   TAX_2026,
   type PurchaseInput,
   type PurchaseResult,
@@ -260,6 +261,100 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         <p className="mt-3 text-[13px] text-mute">
           1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(TAX_2026.comprehensive.deduction)}). 세부담 상한과 고령자·장기보유 세액공제는 빼서 실제보다 조금 높게 나올 수 있어요.
           2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function RentVsBuyPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const [years, setYears] = useState(5);
+  const [growth, setGrowth] = useState(2);
+  const [opp, setOpp] = useState(3);
+  const [deposit, setDeposit] = useState(() => Math.round((result.price * 0.55) / 1000) * 1000);
+  const [jeonseRate, setJeonseRate] = useState(4);
+  const tax = useMemo(() => holdingTax(result.price).total, [result.price]);
+  const x = useMemo(
+    () =>
+      rentVsBuy(result, {
+        years, priceGrowthPct: growth, opportunityPct: opp, deposit, jeonseLoanRatePct: jeonseRate,
+        cash: input.cash, annualHoldingTax: tax, extraMonthlyCost: 0, ratePct: input.ratePct,
+      }),
+    [result, years, growth, opp, deposit, jeonseRate, input.cash, input.ratePct, tax],
+  );
+  const buyWins = x.buyAdvantage >= 0;
+  const buyRows: Array<[string, number]> = [
+    ['대출 이자', x.buy.interest],
+    ['보유세', x.buy.holdingTax],
+    ['취득세·중개보수 등', x.buy.oneTime],
+    ['내 돈 기회비용', x.buy.opportunity],
+    ['집값 상승분 (−)', -x.buy.appreciation],
+  ];
+  const rentRows: Array<[string, number]> = [
+    ['전세대출 이자', x.rent.loanInterest],
+    ['보증금 기회비용', x.rent.opportunity],
+  ];
+  const Table = ({ title, rows, total }: { title: string; rows: Array<[string, number]>; total: number }) => (
+    <table className="w-full border-collapse text-sm">
+      <thead>
+        <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
+          <th className="py-1.5">{title}</th>
+          <th className="py-1.5 text-right">{years}년 합계</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([k, v]) => (
+          <tr key={k} className="border-b border-line">
+            <td className="py-1.5">{k}</td>
+            <td className="num py-1.5 text-right">{v < 0 ? '−' : ''}{won(Math.abs(v))}</td>
+          </tr>
+        ))}
+        <tr className="font-bold">
+          <td className="py-1.5">순비용</td>
+          <td className="num py-1.5 text-right">{total < 0 ? '−' : ''}{won(Math.abs(total))}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <MoneyInput id="rvb-deposit" label="같은 집 전세 보증금" value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
+        <NumberInput id="rvb-years" label="살 기간" unit="년" value={years} step={1} onChange={(v) => setYears(Math.max(1, Math.min(30, Math.round(v))))} />
+        <NumberInput
+          id="rvb-growth"
+          label="집값 연 상승률"
+          unit="%"
+          value={growth}
+          step={0.5}
+          onChange={setGrowth}
+          help={<Help term="집값 상승률">아무도 모르는 값입니다. 아래 손익분기 상승률과 비교해 &lsquo;이 정도는 오를까&rsquo;로 판단해 보세요.</Help>}
+        />
+        <NumberInput
+          id="rvb-opp"
+          label="내 돈 굴렸을 때 수익률"
+          unit="%"
+          value={opp}
+          step={0.5}
+          onChange={setOpp}
+          help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈입니다. 예금 금리 정도로 두면 보수적입니다.</Help>}
+        />
+        <NumberInput id="rvb-jrate" label="전세대출 금리" unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
+      </div>
+      <div>
+        <p className="text-sm text-mute">{years}년 살면</p>
+        <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
+          {buyWins ? '사는 쪽이' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 듭니다
+        </p>
+        <p className="mt-2 text-[15px]">
+          집값이 매년 <b className="num">{x.breakEvenGrowthPct.toFixed(1)}%</b> 넘게 오르면 사는 쪽이 유리합니다.
+        </p>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />
+          <Table title="전세로 살 때" rows={rentRows} total={x.rent.net} />
+        </div>
+        <p className="mt-3 text-[13px] text-mute">
+          관리비는 양쪽이 같다고 보고 뺐습니다. 팔 때 드는 중개보수·양도세, 전세 보증금 떼일 위험, 이사 비용은 넣지 않은 간이 비교입니다.
         </p>
       </div>
     </div>
