@@ -89,7 +89,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-1">
-        <p className="flex items-center gap-0.5 mb-2 text-sm text-mute">가구 조건<Help term="정책대출 기준">정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봅니다. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.</Help></p>
+        <p className="flex items-center gap-0.5 mb-2 text-sm text-mute">가구 조건<Help term="정책대출 기준">정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봐요. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.</Help></p>
         <Check id="nw" label="혼인 7년 이내 신혼부부" checked={newlywed} onChange={(v) => set({ newlywed: v })} />
         <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={(v) => set({ newborn: v })} />
         <Check id="di" label="맞벌이" checked={dualIncome} onChange={(v) => set({ dualIncome: v })} />
@@ -99,7 +99,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
             label="가구 순자산"
             value={netAssets}
             onChange={(v) => set({ netAssets: Math.max(0, v) })}
-            help={<Help term="순자산">부부의 부동산·예금·주식·자동차 등 자산에서 부채를 뺀 금액입니다. 디딤돌은 상한이 있습니다.</Help>}
+            help={<Help term="순자산">부부의 부동산·예금·주식·자동차 등 자산에서 부채를 뺀 금액이에요. 디딤돌은 상한이 있어요.</Help>}
           />
         </div>
       </div>
@@ -108,7 +108,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           {best ? (
             <>
               <b>{best.product.name}</b>로 최대 <b className="num text-brick">{won(best.amount)}</b>까지 빌릴 수 있어요.
-              {best.amount > result.loan ? ` 일반 주담대 한도(${won(result.loan)})보다 ${won(best.amount - result.loan)} 많습니다.` : ` 일반 주담대 한도는 ${won(result.loan)}입니다.`}
+              {best.amount > result.loan ? ` 일반 주담대 한도(${won(result.loan)})보다 ${won(best.amount - result.loan)} 많아요.` : ` 일반 주담대 한도는 ${won(result.loan)}이에요.`}
             </>
           ) : (
             '지금 조건으로는 받을 수 있는 정책대출이 없어요. 아래에서 이유를 확인해 보세요.'
@@ -178,7 +178,7 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
           label="취득가 + 필요경비"
           value={sale.acquisitionCost}
           onChange={(v) => set('acquisitionCost', v)}
-          help={<Help term="필요경비">살 때 낸 취득세, 중개보수, 법무비와 새시·확장 같은 공사비입니다. 도배·장판 같은 수리비는 빠집니다.</Help>}
+          help={<Help term="필요경비">살 때 낸 취득세, 중개보수, 법무비와 새시·확장 같은 공사비예요. 도배·장판 같은 수리비는 빠져요.</Help>}
         />
         <MoneyInput id="loanBal" label="기존 집 대출 잔액" value={sale.loanBalance} onChange={(v) => set('loanBalance', v)} />
         <div className="grid grid-cols-2 gap-3">
@@ -188,17 +188,17 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         <Check id="adj" label="살 때 조정대상지역이었음" checked={sale.adjustedAtPurchase} onChange={(v) => set('adjustedAtPurchase', v)} />
       </div>
       <div>
-        <p className="flex items-center gap-0.5 text-sm text-mute">팔고 손에 쥐는 돈<Help term="매도 계산 기준">처분조건부 대출은 새 집 잔금 후 정해진 기한(보통 6개월) 안에 기존 집을 팔아야 합니다. 기존 집 잔금이 새 집 잔금보다 늦으면 그 사이 돈이 비니 일정을 맞추세요.
-          세금은 2026년 현행 세법 기준 추정이며, 정부가 장기보유특별공제를 거주 중심으로 바꾸는 개편을 추진 중이라 바뀔 수 있습니다.</Help></p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">팔고 손에 쥐는 돈<Help term="매도 계산 기준">처분조건부 대출은 새 집 잔금 후 정해진 기한(보통 6개월) 안에 기존 집을 팔아야 해요. 기존 집 잔금이 새 집 잔금보다 늦으면 그 사이 돈이 비니 일정을 맞추세요.
+          세금은 2026년 현행 세법 기준 추정이며, 정부가 장기보유특별공제를 거주 중심으로 바꾸는 개편을 추진 중이라 바뀔 수 있어요.</Help></p>
         <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">{won(result.netProceeds)}원</p>
         <p className={`mt-2 border-l-[3px] px-3 py-1.5 text-sm ${result.totalTax === 0 ? 'border-ok bg-ok/10' : 'border-brick bg-brick-soft'}`}>
           {result.exempt
-            ? `1세대 1주택 비과세예요. 양도가액 ${won(cg.exemptPriceLimit)} 이하라 양도세가 없습니다.`
+            ? `1세대 1주택 비과세예요. 양도가액 ${won(cg.exemptPriceLimit)} 이하라 양도세가 없어요.`
             : result.exemptFailReason
-              ? `${result.exemptFailReason}. 양도세 ${won(result.totalTax)}을 냅니다.`
+              ? `${result.exemptFailReason}. 양도세 ${won(result.totalTax)}을 내요.`
               : result.totalTax > 0
-                ? `${won(cg.exemptPriceLimit)}을 넘는 부분만 과세돼요. 장기보유특별공제 ${result.ltdPct}%를 반영해 양도세 ${won(result.totalTax)}입니다.`
-                : '양도차익이 없어 양도세가 없습니다.'}
+                ? `${won(cg.exemptPriceLimit)}을 넘는 부분만 과세돼요. 장기보유특별공제 ${result.ltdPct}%를 반영해 양도세 ${won(result.totalTax)}이에요.`
+                : '양도차익이 없어 양도세가 없어요.'}
         </p>
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
           <Stat k="양도차익" v={won(result.gain)} />
@@ -252,7 +252,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
           value={ratio}
           step={1}
           onChange={(v) => setRatio(Math.min(100, v))}
-          help={<Help term="공시가격">보유세는 시세가 아니라 정부가 정한 공시가격으로 매깁니다. 아파트 공시가격은 보통 시세의 70% 안팎입니다. 실제 공시가격을 알면 비율을 맞춰 주세요.</Help>}
+          help={<Help term="공시가격">보유세는 시세가 아니라 정부가 정한 공시가격으로 매겨요. 아파트 공시가격은 보통 시세의 70% 안팎이에요. 실제 공시가격을 알면 비율을 맞춰 주세요.</Help>}
         />
         <MoneyInput id="mgmt" label="월 관리비" value={mgmt} onChange={setMgmt} steps={[5, 10]} />
         {t.comprehensive.gross > 0 && (
@@ -265,7 +265,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
               value={hold}
               step={1}
               onChange={(v) => setHold(Math.max(0, Math.round(v)))}
-              help={<Help term="종부세 세액공제">1세대 1주택자는 만 60세 이상이면 20~40%, 5년 이상 보유하면 20~50%를 종부세에서 빼 줍니다. 둘을 합쳐 최대 80%입니다.</Help>}
+              help={<Help term="종부세 세액공제">1세대 1주택자는 만 60세 이상이면 20~40%, 5년 이상 보유하면 20~50%를 종부세에서 빼 줘요. 둘을 합쳐 최대 80%예요.</Help>}
             />
           </div>
         )}
@@ -281,8 +281,8 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         <p className="text-[13px] text-mute">추정 공시가격 {won(t.assessed)}</p>
       </div>
       <div>
-        <p className="flex items-center gap-0.5 text-sm text-mute">집을 갖고 사는 데 드는 매달 돈<Help term="보유세 계산 기준">1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
-          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.</Help></p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">집을 갖고 사는 데 매달 드는 돈<Help term="보유세 계산 기준">1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
+          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀌어요.</Help></p>
         <p className="flex flex-wrap items-baseline gap-x-2 text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
           <span className="num">{won(monthlyTotal)}원</span> <span className="num text-[0.5em] font-bold text-mute">월소득의 {monthlyIncome > 0 ? ((monthlyTotal / monthlyIncome) * 100).toFixed(0) : 0}%</span>
         </p>
@@ -437,7 +437,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           value={growth}
           step={0.5}
           onChange={setGrowth}
-          help={<Help term="집값 상승률">아무도 모르는 값입니다. 아래 손익분기 상승률과 비교해 &lsquo;이 정도는 오를까&rsquo;로 판단해 보세요.</Help>}
+          help={<Help term="집값 상승률">아무도 모르는 값이에요. 아래 손익분기 상승률과 비교해 &lsquo;이 정도는 오를까&rsquo;로 판단해 보세요.</Help>}
         />
         <NumberInput
           id="rvb-opp"
@@ -446,7 +446,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           value={opp}
           step={0.5}
           onChange={setOpp}
-          help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈입니다. 예금 금리 정도로 두면 보수적입니다.</Help>}
+          help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈이에요. 예금 금리 정도로 두면 보수적이에요.</Help>}
         />
         <NumberInput id="rvb-jrate" label="전세대출 금리" unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
         <div className="flex items-center gap-0.5 sm:col-span-2">
@@ -455,12 +455,12 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
         </div>
       </div>
       <div>
-        <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비와 이사 비용은 양쪽이 같다고 보고 뺐습니다. 전월세 중개보수는 4년(2년 + 계약갱신 2년)마다 새로 낸다고 봤어요. 팔 때 드는 중개보수·양도세, 보증금 떼일 위험은 넣지 않은 간이 비교입니다.</Help></p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비와 이사 비용은 양쪽이 같다고 보고 뺐어요. 전월세 중개보수는 4년(2년 + 계약갱신 2년)마다 새로 낸다고 봤어요. 팔 때 드는 중개보수·양도세, 보증금 떼일 위험은 넣지 않은 간이 비교예요.</Help></p>
         <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
-          {buyWins ? '사는 쪽이' : wolse ? '월세가' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 듭니다
+          {buyWins ? '사는 쪽이' : wolse ? '월세가' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 들어요
         </p>
         <p className="mt-2 text-[15px]">
-          집값이 매년 <b className="num">{x.breakEvenGrowthPct.toFixed(1)}%</b> 넘게 오르면 사는 쪽이 유리합니다.
+          집값이 매년 <b className="num">{x.breakEvenGrowthPct.toFixed(1)}%</b> 넘게 오르면 사는 쪽이 유리해요.
         </p>
         <div className="mt-4 grid items-start gap-5 sm:grid-cols-2">
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />

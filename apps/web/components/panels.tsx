@@ -59,14 +59,14 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
   }, [input, rules, levers]); // patchOf는 input·rules로만 정해진다
 
   if (result.ltvPct === 0) {
-    return <p className="text-mute">이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아 늘릴 방법이 없습니다. 기존 주택을 처분하는 조건으로 바꾸거나 비규제 지역을 검토해 보세요.</p>;
+    return <p className="text-mute">이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아 늘릴 방법이 없어요. 기존 주택을 처분하는 조건으로 바꾸거나 비규제 지역을 검토해 보세요.</p>;
   }
   if (levers.length === 0) {
     return (
       <p className="text-mute">
-        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>{result.binding === 'dsr' || result.binding === 'budget' ? '이' : '가'} 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않습니다.
-        {result.binding === 'cap' && ' 시가 구간별 총액 한도는 소득과 상관없이 고정입니다.'}
-        {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법입니다.'}
+        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>{result.binding === 'dsr' || result.binding === 'budget' ? '이' : '가'} 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않아요.
+        {result.binding === 'cap' && ' 시가 구간별 총액 한도는 소득과 상관없이 고정이에요.'}
+        {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법이에요.'}
         {result.binding === 'budget' && ' 직접 정한 월 상환 상한을 높이거나 비워 두면 규제 한도까지 볼 수 있어요.'}
       </p>
     );
@@ -82,7 +82,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
                 <b>{l.label}</b>
                 <Help term={l.label}>
                   {l.caveat}
-                  {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' || l.binding === 'budget' ? '이' : '가'} 한도를 결정합니다.
+                  {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 들어요.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' || l.binding === 'budget' ? '이' : '가'} 한도를 결정해요.
                 </Help>
                 <span className="num font-bold text-brick">+{won(l.gain)}</span>
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>
@@ -141,7 +141,7 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
           value={balanceDays}
           step={10}
           onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))}
-          help={<Help term="일정">계약일은 '매수 절차' 탭에서 바꿀 수 있어요(처음엔 2주 뒤). 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 합니다.</Help>}
+          help={<Help term="일정">계약일은 '매수 절차' 탭에서 바꿀 수 있어요(처음엔 2주 뒤). 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 해요.</Help>}
         />
       </div>
       <div>
@@ -162,12 +162,12 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
                   내 현금 {won(st.fromCash)}
                   {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
                 </p>
-                {short && <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">여기서 현금이 {won(st.cashUsedToDate - input.cash)} 모자랍니다.</p>}
+                {short && <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">여기서 현금이 {won(st.cashUsedToDate - input.cash)} 모자라요.</p>}
               </li>
             );
           })}
         </ol>
-        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(input.cash - s.steps.at(-1)!.cashUsedToDate)}이 남습니다.</p>}
+        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(input.cash - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
       </div>
     </div>
   );
@@ -182,7 +182,7 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
   const [growth, setGrowth] = useState(2);
   const [view, setView] = useState<'loan' | 'equity'>('loan');
   const eqPath = useMemo(() => equityPath(result.price, result.loan, a, growth), [result.price, result.loan, a, growth]);
-  if (result.loan <= 0) return <p className="text-mute">대출이 없어 상환 계획이 없습니다.</p>;
+  if (result.loan <= 0) return <p className="text-mute">대출이 없어 상환 계획이 없어요.</p>;
   const at10 = eqPath[Math.min(10, eqPath.length - 1)]!;
   const xs = ['0', ...a.years.map((y) => `${y.year}년`)];
   const monthlyIncome = input.annualIncome / 12;
@@ -321,7 +321,7 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
           value={incomeGrowth}
           step={0.5}
           onChange={setIncomeGrowth}
-          help={<Help term="로드맵 계산">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산합니다. 규제는 지금 기준으로 고정했어요.</Help>}
+          help={<Help term="로드맵 계산">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산해요. 규제는 지금 기준으로 고정했어요.</Help>}
         />
       </div>
       <div>
@@ -329,8 +329,8 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
           <p className="text-2xl font-extrabold"><span className="num">{won(input.price)}</span> 집은 지금 바로 살 수 있어요.</p>
         ) : plan.months === null ? (
           <div>
-            <p className="text-2xl font-extrabold">30년 안에는 어렵습니다.</p>
-            <p className="mt-1 text-mute">집값 상승 속도가 저축 속도보다 빠릅니다. 월 저축을 늘리거나 목표 집값을 낮춰 보세요.</p>
+            <p className="text-2xl font-extrabold">30년 안에는 어려워요.</p>
+            <p className="mt-1 text-mute">집값 상승 속도가 저축 속도보다 빨라요. 월 저축을 늘리거나 목표 집값을 낮춰 보세요.</p>
           </div>
         ) : (
           <div>
@@ -420,9 +420,9 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
           비교에 추가
         </button>
       </form>
-      {scenarios.length >= 6 && <p className="mb-3 text-sm text-mute">최대 6개까지 저장할 수 있어요. 하나를 지우면 다시 추가할 수 있습니다.</p>}
+      {scenarios.length >= 6 && <p className="mb-3 text-sm text-mute">최대 6개까지 저장할 수 있어요. 하나를 지우면 다시 추가할 수 있어요.</p>}
       {rows.length === 0 ? (
-        <p className="text-mute">조건을 바꿔 가며 저장하면 여기에 나란히 비교됩니다.</p>
+        <p className="text-mute">조건을 바꿔 가며 저장하면 여기에 나란히 비교돼요.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-sm">

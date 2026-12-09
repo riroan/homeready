@@ -3,7 +3,7 @@ import './fonts.css';
 import './globals.css';
 import { RegisterSW } from '@/components/RegisterSW';
 
-const DESCRIPTION = 'LTV, 시가별 주담대 한도, 스트레스 DSR로 실제 대출 한도와 필요한 현금을 계산하고, 서울·경기 실거래가로 살 수 있는 동네를 찾습니다.';
+const DESCRIPTION = 'LTV, 시가별 주담대 한도, 스트레스 DSR로 실제 대출 한도와 필요한 현금을 계산하고, 서울·경기 실거래가로 살 수 있는 동네를 찾아요.';
 
 export const metadata: Metadata = {
   // 공유 미리보기 이미지의 절대 주소용. 이미지 빌드 때 SITE_URL(예: https://homeready.example.com)을 넘긴다

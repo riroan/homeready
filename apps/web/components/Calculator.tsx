@@ -281,26 +281,26 @@ export default function Calculator() {
   const why: Record<LimitKind, string> = {
     ltv:
       result.ltvPct === 0
-        ? '이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않습니다.'
+        ? '이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아요.'
         : '집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나 LTV가 높은 조건(생애최초, 비규제지역)을 검토해 보세요.',
-    cap: '수도권·규제지역의 시가 구간별 총액 한도가 막고 있어요. 소득이 늘어도 한도는 더 늘지 않습니다.',
+    cap: '수도권·규제지역의 시가 구간별 총액 한도가 막고 있어요. 소득이 늘어도 한도는 더 늘지 않아요.',
     dsr: '소득 대비 상환액(DSR)이 막고 있어요. 아래 "한도 늘리기"에서 방법별로 얼마나 늘어나는지 확인해 보세요.',
-    budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽입니다.',
+    budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽이에요.',
   };
 
   const notes: Array<{ tone: 'ok' | 'bad'; text: string }> = [];
   if (mode === 'forward') {
     notes.push(
       result.cashGap >= 0
-        ? { tone: 'ok', text: `현금으로 살 수 있어요. 잔금 후 ${won(result.cashGap)}이 남습니다. 월 상환액 6개월치(${won(result.monthlyPayment * 6)}) 이상은 비상금으로 남겨 두세요.` }
-        : { tone: 'bad', text: `현금이 ${won(-result.cashGap)} 부족합니다. "저축 로드맵"에서 언제 살 수 있는지 확인해 보세요.` },
+        ? { tone: 'ok', text: `현금으로 살 수 있어요. 잔금 후 ${won(result.cashGap)}이 남아요. 월 상환액 6개월치(${won(result.monthlyPayment * 6)}) 이상은 비상금으로 남겨 두세요.` }
+        : { tone: 'bad', text: `현금이 ${won(-result.cashGap)} 부족해요. "저축 로드맵"에서 언제 살 수 있는지 확인해 보세요.` },
     );
   }
-  if (burden > 40) notes.push({ tone: 'bad', text: '월 상환액이 월소득의 40%를 넘습니다. 금리가 오르면 부담이 커져요.' });
+  if (burden > 40) notes.push({ tone: 'bad', text: '월 상환액이 월소득의 40%를 넘어요. 금리가 오르면 부담이 커져요.' });
   if (result.termYears < input.termYears) notes.push({ tone: 'bad', text: `이 지역 주담대는 만기를 ${result.termYears}년까지만 인정해서 ${result.termYears}년으로 계산했어요.` });
-  if (input.owner === 'firstTime' && input.region !== 'local') notes.push({ tone: 'ok', text: '생애최초 우대 LTV 70%를 적용했어요. 수도권·규제지역은 6개월 안에 전입해야 합니다.' });
+  if (input.owner === 'firstTime' && input.region !== 'local') notes.push({ tone: 'ok', text: '생애최초 우대 LTV 70%를 적용했어요. 수도권·규제지역은 6개월 안에 전입해야 해요.' });
   if (input.owner === 'oneHomeDispose') notes.push({ tone: 'ok', text: '기존 주택을 정해진 기한(보통 6개월) 안에 판다는 조건으로 계산했어요.' });
-  if (input.region === 'local' && input.termYears < 40 && result.binding === 'dsr') notes.push({ tone: 'ok', text: '지방 주담대는 만기 40년까지 인정돼요. 만기를 늘리면 DSR 한도가 커집니다.' });
+  if (input.region === 'local' && input.termYears < 40 && result.binding === 'dsr') notes.push({ tone: 'ok', text: '지방 주담대는 만기 40년까지 인정돼요. 만기를 늘리면 DSR 한도가 커져요.' });
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: '신용대출이 1억을 넘어 신용대출에도 스트레스 금리 1.5%를 더했어요.' });
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
@@ -376,13 +376,13 @@ export default function Calculator() {
               onChange={(d) => setPlace(province, d)}
             />
           ) : (
-            <div className="flex items-end pb-2 text-sm text-mute">{province === 'incheon' ? '인천은 전역 비규제입니다.' : '비수도권은 비규제(지방) 기준입니다.'}</div>
+            <div className="flex items-end pb-2 text-sm text-mute">{province === 'incheon' ? '인천은 전역 비규제예요.' : '비수도권은 비규제(지방) 기준이에요.'}</div>
           )}
           <div className="sm:col-span-2 -mt-1 flex flex-wrap items-center gap-2 text-sm">
             <span className={`rounded-full px-2.5 py-0.5 font-bold ${input.region === 'regulated' ? 'bg-brick-soft text-brick' : 'bg-ok/15 text-ok'}`}>{REGION_NAME[input.region]}</span>
             <Help term={REGION_NAME[input.region]}>
-              {input.region === 'regulated' && '투기과열지구·조정대상지역. 토지거래허가구역이면 실거주 의무로 전세 끼고 사기 어렵습니다.'}
-              {input.region === 'metro' && 'LTV 70%, 단 수도권이라 시가별 총액 한도가 적용됩니다.'}
+              {input.region === 'regulated' && '투기과열지구·조정대상지역. 토지거래허가구역이면 실거주 의무로 전세 끼고 사기 어려워요.'}
+              {input.region === 'metro' && 'LTV 70%, 단 수도권이라 시가별 총액 한도가 적용돼요.'}
               {input.region === 'local' && 'LTV 70%, 총액 한도 없음, 만기 40년까지 인정.'}
             </Help>
           </div>
@@ -396,8 +396,8 @@ export default function Calculator() {
             className="sm:col-span-2"
             help={
               <Help term="주택 보유 상태">
-                지금은 집을 산 뒤 1주택이 되는 경우만 계산합니다. 생애최초는 본인과 배우자 모두 주택을 가진 적이 없어야 하고, 상속·증여로 가졌던 적이 있어도 인정되지 않습니다.
-                갈아타기는 기존 집을 정해진 기한 안에 판다는 조건으로 대출을 받습니다.
+                지금은 집을 산 뒤 1주택이 되는 경우만 계산해요. 생애최초는 본인과 배우자 모두 주택을 가진 적이 없어야 하고, 상속·증여로 가졌던 적이 있어도 인정되지 않아요.
+                갈아타기는 기존 집을 정해진 기한 안에 판다는 조건으로 대출을 받아요.
               </Help>
             }
           />
@@ -414,7 +414,7 @@ export default function Calculator() {
             </div>
           )}
           <div>
-            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈입니다. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
+            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
             {saleCash > 0 && (
               <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
                 + 기존 집 팔고 남는 돈 {won(saleCash)}원, 합계 {won(input.cash)}원으로 계산 중
@@ -427,7 +427,7 @@ export default function Calculator() {
             value={input.annualIncome}
             onChange={(v) => set('annualIncome', v)}
             steps={[100, 1_000]}
-            help={<Help term="DSR">모든 대출의 1년 원리금 ÷ 연소득. 은행은 40%까지 허용합니다. 부부가 공동 차주면 합산 소득을 쓸 수 있습니다.</Help>}
+            help={<Help term="DSR">모든 대출의 1년 원리금 ÷ 연소득. 은행은 40%까지 허용해요. 부부가 공동 차주면 합산 소득을 쓸 수 있어요.</Help>}
           />
           <NumberInput id="rate" label="주담대 금리" unit="%" value={input.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} />
           <Select
@@ -443,11 +443,11 @@ export default function Calculator() {
             value={input.rateType}
             options={RATE_TYPES}
             onChange={(v) => set('rateType', v)}
-            help={<Help term="스트레스 DSR">한도를 계산할 때만 미래 금리 상승분을 더해 보는 제도입니다. 실제 이자에는 붙지 않습니다. 고정금리 기간이 길수록 덜 더합니다.</Help>}
+            help={<Help term="스트레스 DSR">한도를 계산할 때만 미래 금리 상승분을 더해 보는 제도예요. 실제 이자에는 붙지 않아요. 고정금리 기간이 길수록 덜 더해요.</Help>}
           />
           <MoneyInput id="credit" label="기존 신용대출 잔액" value={input.creditBalance} onChange={(v) => set('creditBalance', v)} steps={[500, 1_000]} />
           <NumberInput id="creditRate" label="신용대출 금리" unit="%" value={input.creditRatePct} step={0.1} onChange={(v) => set('creditRatePct', v)} />
-          <MoneyInput id="other" label="기타 대출 연 원리금" value={input.otherAnnualDebt} onChange={(v) => set('otherAnnualDebt', v)} steps={[100, 500]} help={<Help term="기타 대출">자동차 할부, 학자금 대출 등 1년 동안 갚는 원금과 이자의 합입니다.</Help>} />
+          <MoneyInput id="other" label="기타 대출 연 원리금" value={input.otherAnnualDebt} onChange={(v) => set('otherAnnualDebt', v)} steps={[100, 500]} help={<Help term="기타 대출">자동차 할부, 학자금 대출 등 1년 동안 갚는 원금과 이자의 합이에요.</Help>} />
           <Select
             id="lender"
             label="금융권"
@@ -455,8 +455,8 @@ export default function Calculator() {
             options={[['bank', '은행 (DSR 40%)'], ['nonBank', '2금융권 (DSR 50%)']] as const}
             onChange={(v) => set('lender', v)}
           />
-          <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 집값을 계산해요. 0이면 따지지 않아요.</Help>} />
-          <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 집값에 반영돼요.</Help>} />
+          <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 매매가를 계산해요. 0이면 따지지 않아요.</Help>} />
+          <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 매매가에 반영돼요.</Help>} />
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
@@ -464,7 +464,7 @@ export default function Calculator() {
           {input.owner === 'firstTime' && input.region !== 'regulated' && (
             <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={Boolean(input.depopulated)} onChange={(e) => set('depopulated', e.target.checked)} />
-              인구감소지역 주택 (생애최초 취득세 감면 300만까지)
+              인구감소지역 주택 (생애최초 취득세 감면 300만 원까지)
               <Help term="인구감소지역">행정안전부가 정한 인구감소지역(지방 시·군 대부분과 경기 가평·연천, 인천 강화·옹진 등)의 주택을 생애최초로 사면 2026년부터 취득세를 최대 300만 원까지 감면해요. 다른 곳은 200만 원까지예요.</Help>
             </label>
           )}
@@ -487,8 +487,8 @@ export default function Calculator() {
           <p className="flex items-center gap-0.5 text-[13px] text-mute sm:col-span-2">
             {rules.label} 기준{rules.provisional ? ' (발표 전 가정)' : ''}
             <Help term="계산 기준">
-              참고용 추정치입니다. 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라집니다.
-              {rules.verify.length > 0 && ' 일부 수치(생애최초 취득세 감면 등)는 법령 원문 대조 전입니다.'}
+              참고용 추정치예요. 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라져요.
+              {rules.verify.length > 0 && ' 일부 수치(생애최초 취득세 감면 등)는 법령 원문 대조 전이에요.'}
             </Help>
           </p>
           <details className="text-[13px] text-mute sm:col-span-2">
@@ -707,7 +707,7 @@ export default function Calculator() {
         </div>
         <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
           <PanelBoundary key={activeTab}>
-          {activeTab === 'levers' && <LeversPanel input={effectiveInput} ownCash={rawInput.cash} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, rawInput.cash + (p.cash - effectiveInput.cash)) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.', state); }} />}
+          {activeTab === 'levers' && <LeversPanel input={effectiveInput} ownCash={rawInput.cash} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, rawInput.cash + (p.cash - effectiveInput.cash)) } : p); setToast('적용했어요. 위 결과가 바뀌었어요.', state); }} />}
           {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} household={state.household} onHousehold={(h) => setState((st) => ({ ...st, household: h }))} onTryPrice={(price) => { setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price } })); setToast(`${won(price)}짜리 집을 살 수 있는지 계산했어요.`, state); }} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}

@@ -29,7 +29,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
   return (
     <section aria-labelledby="qs-h" className="rounded-2xl border-2 border-ink bg-panel p-5">
       <h2 id="qs-h" className="text-xl font-extrabold">처음이면 네 가지만 알려 주세요</h2>
-      <p className="mt-1 text-[15px] text-mute">얼마짜리 집까지 살 수 있는지 바로 계산합니다.</p>
+      <p className="mt-1 text-[15px] text-mute">얼마짜리 집까지 살 수 있는지 바로 계산해요.</p>
       <form
         className="mt-4 grid gap-3.5 sm:grid-cols-2"
         onSubmit={(e) => {

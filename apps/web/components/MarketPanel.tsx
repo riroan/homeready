@@ -378,7 +378,7 @@ function SearchAll({ houseType, maxPrice, onOpen }: { houseType: HouseType; maxP
     <section className="border-t border-line pt-5" aria-labelledby="search-all-h">
       <label id="search-all-h" htmlFor="search-all" className="flex items-center gap-0.5 text-base font-bold">
         서울·경기 전체에서 {unit} 찾기
-        <Help term={`전체에서 ${unit} 찾기`}>{`서울 25개 구와 경기 규제지역에서 최근 3개월에 거래된 ${unit}를 이름이나 동 이름으로 찾아요. 누르면 그 지역으로 옮겨 ${unit} 시세를 열어요.`}</Help>
+        <Help term={`전체에서 ${unit} 찾기`}>{`서울 25개 구와 경기 규제지역에서 최근 3개월에 거래된 ${unit}${unit === '건물' ? '을' : '를'} 이름이나 동 이름으로 찾아요. 누르면 그 지역으로 옮겨 ${unit} 시세를 열어요.`}</Help>
       </label>
       <input
         id="search-all"
@@ -488,7 +488,7 @@ function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number 
       <p className="flex items-center gap-0.5 text-sm font-bold">
         매매가 분포
         <Help term="매매가 분포">
-          {`이 기간 매매 ${total}건을 가격대별로 셌어요. 맨 앞·맨 뒤 칸은 그보다 싸거나 비싼 거래를 함께 셉니다. 초록 칸은 지금 최대 매매가(${won(maxPrice)}) 안에 드는 가격대, 세로선은 최대 매매가 자리예요.`}
+          {`이 기간 매매 ${total}건을 가격대별로 셌어요. 맨 앞·맨 뒤 칸은 그보다 싸거나 비싼 거래를 함께 세어요. 초록 칸은 지금 최대 매매가(${won(maxPrice)}) 안에 드는 가격대, 세로선은 최대 매매가 자리예요.`}
         </Help>
       </p>
       <p className="num mt-0.5 h-5 text-[13px] text-mute" aria-live="polite">
@@ -709,7 +709,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           <h3 className="flex items-center gap-0.5 text-base font-bold">
             실거래가 지도
             <Help term="실거래가 지도">
-              국토교통부 {houseLabel} 매매 실거래가(최근 3개월, 해제된 거래 제외)입니다. 구를 누르면 위 지역이 바뀌고 아래에 자세한 시세가 나옵니다. 빌라는 같은 건물 거래가 적어서 단지별 시세보다 지역 흐름을 보는 데 알맞아요.
+              국토교통부 {houseLabel} 매매 실거래가(최근 3개월, 해제된 거래 제외)예요. 구를 누르면 위 지역이 바뀌고 아래에 자세한 시세가 나와요. 빌라는 같은 건물 거래가 적어서 단지별 시세보다 지역 흐름을 보는 데 알맞아요.
             </Help>
           </h3>
           <div className="flex flex-wrap gap-2">
@@ -1049,7 +1049,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
       <h3 id="market-detail" className="flex items-center gap-0.5 text-base font-bold">
         {name} {houseLabel === '아파트' ? '' : '빌라 '}최근 {load.data.months === 12 ? '1년' : `${load.data.months}개월`}
         <Help term="시세 요약">
-          가격은 거래 금액의 중앙값이에요. 거래 신고 기한이 30일이라 이번 달은 거래가 덜 잡혀 있어요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도입니다. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나옵니다.
+          가격은 거래 금액의 중앙값이에요. 거래 신고 기한이 30일이라 이번 달은 거래가 덜 잡혀 있어요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도예요. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나와요.
         </Help>
       </h3>
       <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="기간">
@@ -1379,7 +1379,7 @@ function AffordableList({ unit = '단지', complexes, maxPrice, evaluate, onOpen
       <p className="flex items-center gap-0.5 text-sm font-bold">
         예산 안의 {unit}
         <Help term={`예산 안의 ${unit}`}>
-          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 ${unit}예요. 예산에 가까운 순이고, ${unit}마다 가장 넓은 면적 하나만 보여 줘요. 빨간 표시는 신혼·출산 우대 없이 지금 소득·현금으로 자격이 되는 정책대출이에요.`}
+          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 ${unit}${unit === '건물' ? '이에요' : '예요'}. 예산에 가까운 순이고, ${unit}마다 가장 넓은 면적 하나만 보여 줘요. 빨간 표시는 신혼·출산 우대 없이 지금 소득·현금으로 자격이 되는 정책대출이에요.`}
         </Help>
       </p>
       {units.length === 0 ? (

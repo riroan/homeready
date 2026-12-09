@@ -77,7 +77,7 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
           value={prior}
           onChange={setPrior}
           steps={[1_000, 5_000]}
-          help={<Help term="10년 합산">증여재산공제(성인 자녀 5천만)는 10년 동안 부모님 두 분이 준 돈을 합쳐서 한 번만 적용됩니다.</Help>}
+          help={<Help term="10년 합산">증여재산공제(성인 자녀 5천만)는 10년 동안 부모님 두 분이 준 돈을 합쳐서 한 번만 적용돼요.</Help>}
         />
         {loanPart > 0 && (
           <NumberInput
@@ -87,12 +87,12 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
             value={loanRate}
             step={0.5}
             onChange={(v) => setLoanRate(Math.max(0, v))}
-            help={<Help term="가족 간 차용">세법상 적정이자율 {GIFT_2026.loan.appropriateRatePct}%와 실제 이자의 차이가 1년에 1천만 원 미만이면 증여로 보지 않습니다. 차용증을 쓰고 이자를 실제로 계좌이체해야 인정받기 쉽습니다.</Help>}
+            help={<Help term="가족 간 차용">세법상 적정이자율 {GIFT_2026.loan.appropriateRatePct}%와 실제 이자의 차이가 1년에 1천만 원 미만이면 증여로 보지 않아요. 차용증을 쓰고 이자를 실제로 계좌이체해야 인정받기 쉬워요.</Help>}
           />
         )}
       </div>
       <div>
-        <p className="flex items-center gap-0.5 text-sm text-mute">세금 내고 손에 쥐는 돈<Help term="증여·차용 기준">가족에게 빌린 돈은 은행 DSR에 들어가지 않지만, 규제지역이나 6억 이상 주택은 자금조달계획서에 적고 증빙을 내야 합니다. 2026년 세법 기준 추정입니다. 증여 직후 주택을 사면 세무서가 자금 출처를 확인할 수 있으니 큰 금액이면 세무사와 상담하세요.</Help></p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">세금 내고 손에 쥐는 돈<Help term="증여·차용 기준">가족에게 빌린 돈은 은행 DSR에 들어가지 않지만, 규제지역이나 6억 이상 주택은 자금조달계획서에 적고 증빙을 내야 해요. 2026년 세법 기준 추정이에요. 증여 직후 주택을 사면 세무서가 자금 출처를 확인할 수 있으니 큰 금액이면 세무사와 상담하세요.</Help></p>
         <p className="flex flex-wrap items-baseline gap-x-2 text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
           <span className="num">{won(net)}원</span>
           <span className={`num text-[0.45em] font-bold ${gapAfter >= 0 ? 'text-ok' : 'text-brick'}`}>
@@ -109,15 +109,15 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
           {giftPart > 0 && (
             <p className={`border-l-[3px] px-3 py-1.5 ${g.total > 0 ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`}>
               {g.total > 0
-                ? `증여 ${won(giftPart)} 중 공제 후 ${won(g.base)}에 세금이 붙습니다. 증여일이 속한 달 말일부터 3개월 안에 신고하면 3% 깎아 줍니다.`
-                : `공제 ${won(deduction)} 안이라 증여세가 없습니다. 그래도 신고해 두면 나중에 자금 출처를 설명하기 쉽습니다.`}
+                ? `증여 ${won(giftPart)} 중 공제 후 ${won(g.base)}에 세금이 붙어요. 증여일이 속한 달 말일부터 3개월 안에 신고하면 3% 깎아 줘요.`
+                : `공제 ${won(deduction)} 안이라 증여세가 없어요. 그래도 신고해 두면 나중에 자금 출처를 설명하기 쉬워요.`}
             </p>
           )}
           {loanPart > 0 && (
             <p className={`border-l-[3px] px-3 py-1.5 ${over ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`}>
               {over
-                ? `이자율 ${loanRate}%로 ${won(loanPart)}을 빌리면 1년 이자 차이가 ${won(l.gap)}이라 그만큼 매년 증여로 봅니다. 이 이자율이면 ${won(loanInfo0.safeMax === Infinity ? loanPart : loanInfo0.safeMax)}까지가 안전합니다.`
-                : `1년 이자 차이 ${won(l.gap)}이 1천만 원 미만이라 증여로 보지 않습니다.${loanInfo0.safeMax !== Infinity ? ` 이 이자율이면 ${won(loanInfo0.safeMax)}까지 빌릴 수 있습니다.` : ''} 차용증, 이자 이체 기록, 원금 상환 계획을 남겨 두세요.`}
+                ? `이자율 ${loanRate}%로 ${won(loanPart)}을 빌리면 1년 이자 차이가 ${won(l.gap)}이라 그만큼 매년 증여로 봐요. 이 이자율이면 ${won(loanInfo0.safeMax === Infinity ? loanPart : loanInfo0.safeMax)}까지가 안전해요.`
+                : `1년 이자 차이 ${won(l.gap)}이 1천만 원 미만이라 증여로 보지 않아요.${loanInfo0.safeMax !== Infinity ? ` 이 이자율이면 ${won(loanInfo0.safeMax)}까지 빌릴 수 있어요.` : ''} 차용증, 이자 이체 기록, 원금 상환 계획을 남겨 두세요.`}
             </p>
           )}
         </div>
@@ -175,9 +175,9 @@ export function SubscriptionPanel() {
     ['청약통장', s.account + s.spouseBonus, 17, 'bg-ink/45'],
   ];
   const tips: string[] = [];
-  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 오릅니다 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정).`);
-  if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 오릅니다.');
-  if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해집니다.');
+  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정).`);
+  if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 올라요.');
+  if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해져요.');
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
@@ -191,7 +191,7 @@ export function SubscriptionPanel() {
           value={dependents}
           step={1}
           onChange={(x) => set('dependents', Math.max(0, Math.round(x)))}
-          help={<Help term="부양가족">배우자, 자녀, 3년 이상 같은 주민등록에 올라 있는 부모님 등이 해당합니다.</Help>}
+          help={<Help term="부양가족">배우자, 자녀, 3년 이상 같은 주민등록에 올라 있는 부모님 등이 해당해요.</Help>}
         />
         <NumberInput id="sub-acc" label="청약통장 가입 기간" unit="년" value={account} step={1} onChange={(x) => set('account', Math.max(0, x))} />
         {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간" unit="년" value={spouseAccount} step={1} onChange={(x) => set('spouseAccount', Math.max(0, x))} />}
@@ -202,7 +202,7 @@ export function SubscriptionPanel() {
             예시 값(만 35세, 결혼 3년, 부양가족 2명, 통장 7년)으로 계산했어요. 내 나이·가족·통장 기간으로 바꿔 보세요.
           </p>
         )}
-        <p className="flex items-center gap-0.5 text-sm text-mute">민영주택 청약 가점<Help term="청약 가점 기준">무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 셉니다. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑습니다. 실제 점수는 청약홈에서 확인하세요.</Help></p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">민영주택 청약 가점<Help term="청약 가점 기준">무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 세어요. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑아요. 실제 점수는 청약홈에서 확인하세요.</Help></p>
         <p className="text-[clamp(36px,5vw,56px)] font-extrabold leading-none">
           <span className="num">{s.total}</span>
           <span className="ml-1 text-[0.4em] font-bold text-mute">/ 84점</span>
@@ -250,7 +250,7 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
   const good = x.netSaving > 0;
   return (
     <div>
-      <h3 className="flex items-center gap-0.5 text-base font-bold">갈아타면<Help term="대환대출">지금 대출을 남은 기간 그대로 더 낮은 금리 대출로 바꿀 때입니다. 은행 앱의 대환대출 서비스로 비교할 수 있습니다.</Help></h3>
+      <h3 className="flex items-center gap-0.5 text-base font-bold">갈아타면<Help term="대환대출">지금 대출을 남은 기간 그대로 더 낮은 금리 대출로 바꿀 때예요. 은행 앱의 대환대출 서비스로 비교할 수 있어요.</Help></h3>
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
           <MoneyInput id="rf-bal" label="남은 대출" value={balance} onChange={setBalance} steps={[1_000, 5_000]} />
@@ -266,19 +266,19 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
             value={fee}
             step={0.1}
             onChange={(v) => setFee(Math.max(0, v))}
-            help={<Help term="수수료">대출 후 3년이 지났으면 보통 0입니다. 3년 안이면 약정 수수료율 × 남은 기간 비율을 넣으세요.</Help>}
+            help={<Help term="수수료">대출 후 3년이 지났으면 보통 0이에요. 3년 안이면 약정 수수료율 × 남은 기간 비율을 넣으세요.</Help>}
           />
-          <MoneyInput id="rf-cost" label="새 대출 부대비용" value={costs} onChange={setCosts} steps={[10, 50]} help={<Help term="부대비용">인지세(5천만 초과 시 절반 부담), 감정료, 설정 비용 등. 은행이 대신 내 주는 경우도 많습니다.</Help>} />
+          <MoneyInput id="rf-cost" label="새 대출 부대비용" value={costs} onChange={setCosts} steps={[10, 50]} help={<Help term="부대비용">인지세(5천만 초과 시 절반 부담), 감정료, 설정 비용 등. 은행이 대신 내 주는 경우도 많아요.</Help>} />
         </div>
         <div>
-          <p className="flex items-center gap-0.5 text-sm text-mute">남은 기간 동안<Help term="갈아타기 주의">갈아탈 때는 그 시점 규제로 DSR을 다시 심사합니다. 소득이 줄었거나 규제가 강해졌으면 같은 금액이 안 나올 수 있습니다.</Help></p>
+          <p className="flex items-center gap-0.5 text-sm text-mute">남은 기간 동안<Help term="갈아타기 주의">갈아탈 때는 그 시점 규제로 DSR을 다시 심사해요. 소득이 줄었거나 규제가 강해졌으면 같은 금액이 안 나올 수 있어요.</Help></p>
           <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
             {good ? (
               <>
-                <span className="num text-brick">{won(x.netSaving)}원</span> 아낍니다
+                <span className="num text-brick">{won(x.netSaving)}원</span> 아껴요
               </>
             ) : (
-              <>갈아타도 이득이 없습니다</>
+              <>갈아타도 이득이 없어요</>
             )}
           </p>
           <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
@@ -295,14 +295,14 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
 
 /* ───────── 알아 두면 좋은 것 ───────── */
 const GUIDE: Array<[string, string]> = [
-  ['대출 한도는 셋 중 가장 낮은 값', 'LTV(집값 대비), 총액 한도(수도권·규제지역 시가 구간별), DSR(소득 대비 원리금) 세 가지를 각각 계산해 가장 낮은 금액이 한도입니다. 무엇이 막는지에 따라 한도를 늘리는 방법이 다릅니다. LTV가 막으면 현금이, DSR이 막으면 소득이나 기존 대출 정리가 답입니다.'],
-  ['스트레스 DSR은 한도 계산에만 쓰는 가상의 금리', '앞으로 금리가 오를 수 있다고 보고 심사할 때만 금리를 더해 계산합니다. 실제로 내는 이자는 그대로입니다. 고정금리 기간이 긴 상품(주기형·고정형)일수록 덜 더해서 한도가 커집니다.'],
-  ['취득세는 집값 구간마다 달라요', '1주택이 되는 경우 6억 이하 1%, 6억~9억은 1%에서 3%까지 금액에 비례해 오르고, 9억 초과는 3%입니다. 여기에 지방교육세가 붙고, 전용 85㎡를 넘으면 농어촌특별세도 붙습니다. 생애최초는 12억 이하에서 최대 200만 원(비규제 인구감소지역은 300만 원) 감면됩니다.'],
-  ['잔금일은 6월 1일 뒤로 잡기', '재산세·종부세는 6월 1일에 집을 가진 사람이 그해 몫을 다 냅니다. 사는 쪽이라면 잔금을 6월 2일 이후로 잡으면 그해 보유세를 매도인이 냅니다.'],
-  ['계약서 특약에 "대출이 안 나오면 해제"', '계약 후 대출이 생각보다 적게 나오면 계약금을 잃을 수 있습니다. 은행 사전 상담을 먼저 하고, 특약에 대출 불가 시 계약을 해제하고 계약금을 돌려받는다는 조항을 넣으세요.'],
-  ['토지거래허가구역은 전세 끼고 못 사요', '허가구역 아파트는 계약 전에 구청 허가를 받아야 하고, 산 사람이 2년 동안 직접 살아야 합니다. 세입자가 있는 집은 허가가 어렵습니다. 관심 지역이 해당되는지 먼저 확인하세요.'],
-  ['1주택 양도세 비과세 요건', '2년 이상 보유하면 팔 때 12억까지 양도세가 없습니다. 살 때 조정대상지역이었다면 2년 이상 거주도 해야 합니다. 12억을 넘는 부분만 비율대로 세금을 매기고, 오래 보유·거주할수록 장기보유특별공제로 최대 80%까지 줄어듭니다.'],
-  ['갈아타기는 기한이 생명', '기존 집을 팔기로 하고 대출을 받았다면 약정한 기한(보통 6개월) 안에 팔아야 합니다. 시장이 얼어붙으면 급하게 싸게 팔아야 할 수 있으니, 기존 집을 먼저 내놓고 새 집을 보는 순서가 안전합니다.'],
+  ['대출 한도는 셋 중 가장 낮은 값', 'LTV(집값 대비), 총액 한도(수도권·규제지역 시가 구간별), DSR(소득 대비 원리금) 세 가지를 각각 계산해 가장 낮은 금액이 한도예요. 무엇이 막는지에 따라 한도를 늘리는 방법이 달라요. LTV가 막으면 현금이, DSR이 막으면 소득이나 기존 대출 정리가 답이에요.'],
+  ['스트레스 DSR은 한도 계산에만 쓰는 가상의 금리', '앞으로 금리가 오를 수 있다고 보고 심사할 때만 금리를 더해 계산해요. 실제로 내는 이자는 그대로예요. 고정금리 기간이 긴 상품(주기형·고정형)일수록 덜 더해서 한도가 커져요.'],
+  ['취득세는 집값 구간마다 달라요', '1주택이 되는 경우 6억 이하 1%, 6억~9억은 1%에서 3%까지 금액에 비례해 오르고, 9억 초과는 3%예요. 여기에 지방교육세가 붙고, 전용 85㎡를 넘으면 농어촌특별세도 붙어요. 생애최초는 12억 이하에서 최대 200만 원(비규제 인구감소지역은 300만 원) 감면돼요.'],
+  ['잔금일은 6월 1일 뒤로 잡기', '재산세·종부세는 6월 1일에 집을 가진 사람이 그해 몫을 다 내요. 사는 쪽이라면 잔금을 6월 2일 이후로 잡으면 그해 보유세를 매도인이 내요.'],
+  ['계약서 특약에 "대출이 안 나오면 해제"', '계약 후 대출이 생각보다 적게 나오면 계약금을 잃을 수 있어요. 은행 사전 상담을 먼저 하고, 특약에 대출 불가 시 계약을 해제하고 계약금을 돌려받는다는 조항을 넣으세요.'],
+  ['토지거래허가구역은 전세 끼고 못 사요', '허가구역 아파트는 계약 전에 구청 허가를 받아야 하고, 산 사람이 2년 동안 직접 살아야 해요. 세입자가 있는 집은 허가가 어려워요. 관심 지역이 해당되는지 먼저 확인하세요.'],
+  ['1주택 양도세 비과세 요건', '2년 이상 보유하면 팔 때 12억까지 양도세가 없어요. 살 때 조정대상지역이었다면 2년 이상 거주도 해야 해요. 12억을 넘는 부분만 비율대로 세금을 매기고, 오래 보유·거주할수록 장기보유특별공제로 최대 80%까지 줄어들어요.'],
+  ['갈아타기는 기한이 생명', '기존 집을 팔기로 하고 대출을 받았다면 약정한 기한(보통 6개월) 안에 팔아야 해요. 시장이 얼어붙으면 급하게 싸게 팔아야 할 수 있으니, 기존 집을 먼저 내놓고 새 집을 보는 순서가 안전해요.'],
 ];
 
 export function GuideSection() {
