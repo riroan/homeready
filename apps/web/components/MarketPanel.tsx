@@ -1208,11 +1208,18 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
                     <td className="num py-2">{a.areaM2}㎡ <span className="block text-[12px] text-mute sm:inline">{a.count}건</span></td>
                     <td className="num py-2 pl-2 text-right">
                       <b className={a.median > maxPrice ? 'text-mute' : ''}>{won(a.median)}</b>
-                      {jeonse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })] !== undefined && (
-                        <span className="block text-[12px] text-mute">
-                          전세 {won(jeonse.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })]!)}
-                        </span>
-                      )}
+                      {(() => {
+                        const jm = jeonse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })];
+                        if (jm === undefined) return null;
+                        // 매매가 2건 이상일 때만 전세가율을 붙인다 (한 건이면 들쭉날쭉)
+                        const ratio = a.count >= 2 && a.median > 0 ? jm / a.median : null;
+                        return (
+                          <span className="block text-[12px] text-mute">
+                            전세 {won(jm)}
+                            {ratio !== null && <span className={ratio >= 0.8 ? 'font-bold text-brick' : ''}> ({pct(ratio)})</span>}
+                          </span>
+                        );
+                      })()}
                       {(() => {
                         const w = jeonse?.wolse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })];
                         return w ? <span className="block text-[12px] text-mute">월세 {won(w.deposit)}/{won(w.monthly)}</span> : null;
