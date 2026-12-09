@@ -340,3 +340,17 @@ test('첫 방문: 단위에 안 맞는 금액(4,200만)도 제출된다', async 
   await expect(page.locator('#income')).toHaveValue('4200');
   await expect(page.locator('#cash')).toHaveValue('6500');
 });
+
+test('첫 방문: 아무것도 안 하고 새로고침하면 빠른 시작이 다시 나온다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.reload();
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+});
+
+test('첫 방문: 깨진 공유 링크여도 빠른 시작이 보인다', async ({ page }) => {
+  await page.goto('/#s=broken');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+});
