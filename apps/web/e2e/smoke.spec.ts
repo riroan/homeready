@@ -136,3 +136,18 @@ test('설명 아이콘: 올리면 보이고 Esc로 닫힌다', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toBeHidden();
 });
+
+test('규칙 기한이 지나면 2027년 가정으로 계산하고 알린다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-05T10:00:00+09:00'));
+  await page.goto('/');
+  await expect(page.getByText('2027년 규제가 아직 앱에 반영되지 않아')).toBeVisible();
+  await expect(page.getByText(/2027년 상반기 가정.*기준 \(발표 전 가정\)/)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toHaveCount(0);
+});
+
+test('2026년 12월에는 현행 규칙과 2027년 가정 선택', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-20T10:00:00+09:00'));
+  await page.goto('/');
+  await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toBeVisible();
+  await expect(page.getByText('2026년 하반기 현행 규제 기준')).toBeVisible();
+});

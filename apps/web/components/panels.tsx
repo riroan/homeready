@@ -8,6 +8,7 @@ import {
   findLevers,
   formatManwon as won,
   getRuleSetById,
+  getRuleSet,
   purchaseSchedule,
   readiness,
   savingsPlan,
@@ -354,7 +355,7 @@ export function ComparePanel({ scenarios, current, onSave, onLoad, onRemove }: {
   onRemove: (id: string) => void;
 }) {
   const [name, setName] = useState('');
-  const rows = scenarios.map((s) => ({ s, r: calcPurchase(s.input, getRuleSetById(s.scenario2027 ? '2027H1-provisional' : '2026H2')) }));
+  const rows = scenarios.map((s) => ({ s, r: calcPurchase(s.input, (s.scenario2027 ? getRuleSetById('2027H1-provisional') : getRuleSet())) }));
   const bestLoan = Math.max(0, ...rows.map((x) => x.r.loan));
   const bestCash = Math.min(...rows.map((x) => x.r.cashNeeded));
   const metrics: Array<[string, (x: (typeof rows)[number]) => React.ReactNode]> = [

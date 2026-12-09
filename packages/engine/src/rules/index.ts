@@ -81,13 +81,19 @@ function dateKey(d: Date | string): string {
   return `${y}-${m}-${day}`;
 }
 
-/** 주어진 날짜에 적용되는 규칙. 가정 규칙은 includeProvisional일 때만 고른다. */
+/**
+ * 주어진 날짜에 적용되는 규칙. 가정 규칙은 includeProvisional일 때만 고른다.
+ * 다만 확정 규칙이 모두 기한(effectiveTo)을 넘겼으면 그 날짜에 맞는 가정 규칙을 쓴다
+ * (새 규칙 발표 전에 지난 규칙을 계속 쓰지 않도록).
+ */
 export function getRuleSet(date: Date | string = new Date(), includeProvisional = false): RuleSet {
   const key = dateKey(date);
-  const candidates = RULE_SETS.filter(
-    (r) => (includeProvisional || !r.provisional) && r.effectiveFrom <= key,
-  );
-  const picked = candidates[candidates.length - 1];
+  const live = (r: RuleSet) => r.effectiveFrom <= key && (!r.effectiveTo || key <= r.effectiveTo);
+  const confirmed = RULE_SETS.filter((r) => !r.provisional && live(r));
+  const assumed = RULE_SETS.filter((r) => r.provisional && live(r));
+  const picked = includeProvisional
+    ? [...confirmed, ...assumed].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1)
+    : (confirmed.at(-1) ?? assumed.at(-1));
   if (!picked) throw new Error(`${key}에 적용할 규칙이 없습니다`);
   return picked;
 }

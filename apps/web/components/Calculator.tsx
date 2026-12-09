@@ -10,6 +10,8 @@ import {
   formatManwon as won,
   GYEONGGI_OTHER,
   getRuleSetById,
+  getRuleSet,
+  type RuleSet,
   maxAffordablePrice,
   readiness,
   PROVINCES,
@@ -208,7 +210,10 @@ export default function Calculator() {
   }, [toast]);
 
   const { input: rawInput, mode, scenario2027, province, district, sale } = state;
-  const rules = getRuleSetById(scenario2027 ? '2027H1-provisional' : '2026H2');
+  // 오늘 날짜의 규칙 (미리 그린 화면과 맞추려고 처음엔 2026년 하반기, 화면이 뜬 뒤 오늘 기준으로 바꾼다)
+  const [current, setCurrent] = useState<RuleSet>(() => getRuleSetById('2026H2'));
+  useEffect(() => setCurrent(getRuleSet()), []);
+  const rules = scenario2027 && !current.provisional ? getRuleSetById('2027H1-provisional') : current;
   const switching = rawInput.owner === 'oneHomeDispose';
   const saleResult = useMemo(() => capitalGainsOnSale(sale), [sale]);
   const saleCash = switching && sale.include ? Math.max(0, saleResult.netProceeds) : 0;
@@ -274,7 +279,7 @@ export default function Calculator() {
   if (input.owner === 'oneHomeDispose') notes.push({ tone: 'ok', text: '기존 주택을 정해진 기한(보통 6개월) 안에 판다는 조건으로 계산했어요.' });
   if (input.region === 'local' && input.termYears < 40 && result.binding === 'dsr') notes.push({ tone: 'ok', text: '지방 주담대는 만기 40년까지 인정돼요. 만기를 늘리면 DSR 한도가 커집니다.' });
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: '신용대출이 1억을 넘어 신용대출에도 스트레스 금리 1.5%를 더했어요.' });
-  if (input.region === 'local' && !scenario2027) notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
+  if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
   const share = async () => {
     const url = `${window.location.origin}${window.location.pathname}#s=${encodeState(state)}`;
@@ -566,10 +571,17 @@ export default function Calculator() {
             <input type="checkbox" className="h-5 w-5 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
           </label>
-          <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
-            <input type="checkbox" className="h-5 w-5 accent-brick" checked={scenario2027} onChange={(e) => setState((s) => ({ ...s, scenario2027: e.target.checked }))} />
-            2027년 가정: 지방 주담대 유예 종료 (스트레스 0.75% → 1.5%)
-          </label>
+          {current.provisional ? (
+            // 현행 규칙 기한이 지났는데 새 규칙이 아직 반영되지 않았을 때
+            <p className="rounded-lg bg-warn/10 px-3 py-2 text-[13px] text-ink sm:col-span-2" role="note">
+              2027년 규제가 아직 앱에 반영되지 않아 지방 주담대 스트레스 금리 유예가 끝났다고 가정해 계산해요.
+            </p>
+          ) : (
+            <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
+              <input type="checkbox" className="h-5 w-5 accent-brick" checked={scenario2027} onChange={(e) => setState((s) => ({ ...s, scenario2027: e.target.checked }))} />
+              2027년 가정: 지방 주담대 유예 종료 (스트레스 0.75% → 1.5%)
+            </label>
+          )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
             <button type="button" onClick={() => setState(DEFAULT_STATE)} className="min-h-11 rounded-lg border border-line px-4">
               예시값으로 되돌리기

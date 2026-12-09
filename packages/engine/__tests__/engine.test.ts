@@ -51,10 +51,14 @@ describe('규칙 선택', () => {
   test('2026년 12월은 현행 규칙', () => {
     expect(getRuleSet('2026-12-09').id).toBe('2026H2');
   });
-  test('2027년은 가정 규칙을 명시적으로 요청할 때만', () => {
-    expect(getRuleSet('2027-02-01').id).toBe('2026H2');
+  test('2026년 12월에도 가정 규칙을 요청하면 현행 규칙 (가정 규칙은 2027년부터)', () => {
+    expect(getRuleSet('2026-12-31', true).id).toBe('2026H2');
+  });
+  test('현행 규칙 기한이 지났는데 새 확정 규칙이 없으면 가정 규칙', () => {
+    // 지난 규칙(2026H2, 12월 31일까지)을 계속 쓰지 않는다
+    expect(getRuleSet('2027-01-01').id).toBe('2027H1-provisional');
+    expect(getRuleSet('2027-02-01').provisional).toBe(true);
     expect(getRuleSet('2027-02-01', true).id).toBe('2027H1-provisional');
-    expect(getRuleSet('2027-02-01', true).provisional).toBe(true);
   });
   test('적용 규칙이 없는 날짜는 오류', () => {
     expect(() => getRuleSet('2020-01-01')).toThrow();

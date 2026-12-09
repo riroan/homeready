@@ -104,6 +104,12 @@ describe('정책대출 자격', () => {
     expect(d.amount).toBe(21_000);
     expect(byId(r, 'bogeumjari').amount).toBe(21_000);
   });
+  test('보금자리론 생애최초는 4.2억, 그 밖은 3.6억', () => {
+    const first = checkPolicyLoans({ ...h, price: 60_000, householdIncome: 6_000 });
+    expect(byId(first, 'bogeumjari').amount).toBe(42_000);
+    const dispose = checkPolicyLoans({ ...h, owner: 'oneHomeDispose', price: 60_000, householdIncome: 6_000 });
+    expect(byId(dispose, 'bogeumjari').amount).toBe(36_000);
+  });
   test('1주택 처분조건은 보금자리론만', () => {
     const r = checkPolicyLoans({ ...h, owner: 'oneHomeDispose', price: 50_000, householdIncome: 6_000 });
     expect(byId(r, 'didimdol').eligible).toBe(false);

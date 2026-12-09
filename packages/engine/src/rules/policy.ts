@@ -54,7 +54,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     noHomeOnly: true,
     requiresNewborn: false,
     maxAreaM2: 85,
-    rateNote: '연 2%대 중반~3%대, 소득과 만기에 따라 다름',
+    rateNote: '연 2%대 중반~4%대 초반, 소득과 만기에 따라 다름 (2026년 말)',
     notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
   },
@@ -64,10 +64,12 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     provider: '한국주택금융공사',
     income: { base: 7_000, newlywed: 8_500 },
     priceLimit: { base: 60_000 },
-    cap: { base: 36_000 },
+    // 생애최초 4.2억 (다자녀·전세사기 피해자 4억은 화면에서 묻지 않아 뺐다)
+    cap: { base: 36_000, firstTime: 42_000 },
     noHomeOnly: false,
     requiresNewborn: false,
-    rateNote: '연 3%대 후반~4%대 고정금리',
+    // 2026년 12월 아낌e-보금자리론 연 5.0~5.3% (우대금리 최대 1.0%p 별도), 2026년 여섯 번 인상 (언론 보도)
+    rateNote: '연 4%대 후반~5%대 고정금리 (2026년 12월, 우대금리 별도)',
     notes: ['처분조건부 1주택도 가능', '만기까지 고정금리'],
     officialSite: '한국주택금융공사 (hf.go.kr)',
   },
