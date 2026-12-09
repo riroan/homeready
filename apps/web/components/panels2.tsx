@@ -54,9 +54,7 @@ export function PolicyPanel({ input, result }: { input: PurchaseInput; result: P
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-1">
-        <p className="mb-2 text-sm text-mute">
-          매매가 {won(input.price)}, 부부합산 소득 {won(input.annualIncome)}(위 연소득)으로 확인합니다. 가구 조건을 골라 주세요.
-        </p>
+        <p className="flex items-center gap-0.5 mb-2 text-sm text-mute">가구 조건<Help term="정책대출 기준">정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봅니다. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.</Help></p>
         <Check id="nw" label="혼인 7년 이내 신혼부부" checked={newlywed} onChange={setNewlywed} />
         <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={setNewborn} />
         <Check id="di" label="맞벌이" checked={dualIncome} onChange={setDualIncome} />
@@ -87,6 +85,7 @@ export function PolicyPanel({ input, result }: { input: PurchaseInput; result: P
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <b>{c.product.name}</b> <span className="text-sm text-mute">{c.product.provider}</span>
+                  <Help term={c.product.name}>{c.product.notes.join(' · ')} · 신청: {c.product.officialSite}</Help>
                 </div>
                 <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${c.eligible ? 'bg-ok/15 text-ok' : 'bg-line/60 text-mute'}`}>
                   {c.eligible ? `최대 ${won(c.amount)}` : '해당 안 됨'}
@@ -102,15 +101,9 @@ export function PolicyPanel({ input, result }: { input: PurchaseInput; result: P
                   ))}
                 </ul>
               )}
-              <p className="mt-1 text-[13px] text-mute">
-                {c.product.notes.join(' · ')} · 신청: {c.product.officialSite}
-              </p>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[13px] text-mute">
-          정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봅니다. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.
-        </p>
       </div>
     </div>
   );
@@ -154,7 +147,8 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         <Check id="adj" label="살 때 조정대상지역이었음" checked={sale.adjustedAtPurchase} onChange={(v) => set('adjustedAtPurchase', v)} />
       </div>
       <div>
-        <p className="text-sm text-mute">팔고 손에 쥐는 돈</p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">팔고 손에 쥐는 돈<Help term="매도 계산 기준">처분조건부 대출은 새 집 잔금 후 정해진 기한(보통 6개월) 안에 기존 집을 팔아야 합니다. 기존 집 잔금이 새 집 잔금보다 늦으면 그 사이 돈이 비니 일정을 맞추세요.
+          세금은 2026년 현행 세법 기준 추정이며, 정부가 장기보유특별공제를 거주 중심으로 바꾸는 개편을 추진 중이라 바뀔 수 있습니다.</Help></p>
         <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">{won(result.netProceeds)}원</p>
         <p className={`mt-2 border-l-[3px] px-3 py-1.5 text-sm ${result.totalTax === 0 ? 'border-ok bg-ok/10' : 'border-brick bg-brick-soft'}`}>
           {result.exempt
@@ -175,10 +169,6 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
           <input type="checkbox" className="h-5 w-5 accent-brick" checked={sale.include} onChange={(e) => set('include', e.target.checked)} />
           팔고 남는 돈을 보유 현금에 더해서 계산하기
         </label>
-        <p className="mt-3 text-[13px] text-mute">
-          처분조건부 대출은 새 집 잔금 후 정해진 기한(보통 6개월) 안에 기존 집을 팔아야 합니다. 기존 집 잔금이 새 집 잔금보다 늦으면 그 사이 돈이 비니 일정을 맞추세요.
-          세금은 2026년 현행 세법 기준 추정이며, 정부가 장기보유특별공제를 거주 중심으로 바꾸는 개편을 추진 중이라 바뀔 수 있습니다.
-        </p>
       </div>
     </div>
   );
@@ -249,7 +239,8 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         <p className="text-[13px] text-mute">추정 공시가격 {won(t.assessed)}</p>
       </div>
       <div>
-        <p className="text-sm text-mute">집을 갖고 사는 데 드는 매달 돈</p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">집을 갖고 사는 데 드는 매달 돈<Help term="보유세 계산 기준">1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
+          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.</Help></p>
         <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
           {won(monthlyTotal)}원 <span className="text-[0.5em] font-bold text-mute">월소득의 {monthlyIncome > 0 ? ((monthlyTotal / monthlyIncome) * 100).toFixed(0) : 0}%</span>
         </p>
@@ -288,10 +279,6 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[13px] text-mute">
-          1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
-          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.
-        </p>
       </div>
     </div>
   );
@@ -372,7 +359,7 @@ export function RentVsBuyPanel({ input, result }: { input: PurchaseInput; result
         <NumberInput id="rvb-jrate" label="전세대출 금리" unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
       </div>
       <div>
-        <p className="text-sm text-mute">{years}년 살면</p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비는 양쪽이 같다고 보고 뺐습니다. 팔 때 드는 중개보수·양도세, 전세 보증금 떼일 위험, 이사 비용은 넣지 않은 간이 비교입니다.</Help></p>
         <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
           {buyWins ? '사는 쪽이' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 듭니다
         </p>
@@ -383,9 +370,6 @@ export function RentVsBuyPanel({ input, result }: { input: PurchaseInput; result
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />
           <Table title="전세로 살 때" rows={rentRows} total={x.rent.net} />
         </div>
-        <p className="mt-3 text-[13px] text-mute">
-          관리비는 양쪽이 같다고 보고 뺐습니다. 팔 때 드는 중개보수·양도세, 전세 보증금 떼일 위험, 이사 비용은 넣지 않은 간이 비교입니다.
-        </p>
       </div>
     </div>
   );

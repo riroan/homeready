@@ -8,24 +8,53 @@ export const field =
 export const labelCls = 'mb-1 flex items-center gap-1 text-sm text-mute';
 export const panel = 'rounded-2xl border border-line bg-panel p-5';
 
-/** 용어 옆의 ? 버튼. 누르면 아래에 설명이 펼쳐진다. */
+/** 용어 옆의 ⓘ 아이콘. 마우스를 올리거나 누르면(키보드는 포커스) 말풍선이 뜬다. */
 export function Help({ term, children }: { term: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
   const id = useId();
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    setAlignRight(!!r && r.left > window.innerWidth / 2);
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
   return (
-    <span className="inline-flex flex-col">
+    <span ref={ref} className="relative inline-flex align-middle" onMouseEnter={show} onMouseLeave={() => setOpen(false)}>
       <button
         type="button"
-        aria-expanded={open}
-        aria-controls={id}
         aria-label={`${term} 설명`}
-        onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line text-xs font-bold text-mute hover:border-ink hover:text-ink"
+        aria-describedby={open ? id : undefined}
+        onClick={show}
+        onFocus={show}
+        onBlur={() => setOpen(false)}
+        className="grid h-6 w-6 place-items-center rounded-full text-mute/70 hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-brick"
       >
-        ?
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.4">
+          <circle cx="8" cy="8" r="6.6" />
+          <path d="M8 7.2v4" strokeLinecap="round" />
+          <circle cx="8" cy="4.9" r="0.5" fill="currentColor" stroke="none" />
+        </svg>
       </button>
       {open && (
-        <span id={id} role="note" className="mt-1 block max-w-[34ch] rounded-lg bg-ink px-3 py-2 text-[13px] leading-relaxed text-stone">
+        <span
+          id={id}
+          role="tooltip"
+          className={`absolute top-full z-40 mt-1.5 block w-max max-w-[min(18rem,calc(100vw-2.5rem))] rounded-lg bg-ink px-3 py-2 text-left text-[13px] font-normal leading-relaxed text-stone shadow-lg ${alignRight ? 'right-0' : 'left-0'}`}
+        >
           {children}
         </span>
       )}
@@ -116,6 +145,7 @@ export function NumberInput(props: {
   );
 }
 
+/** 앱 스타일의 드롭다운 (WAI-ARIA select-only combobox). 키보드: ↑↓ Home End Enter Esc, 글자 입력으로 찾기 */
 export function Select<T extends string>(props: {
   id: string;
   label: string;
@@ -125,19 +155,134 @@ export function Select<T extends string>(props: {
   className?: string;
   help?: React.ReactNode;
 }) {
+  const { id, options, value } = props;
+  const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const selected = Math.max(0, options.findIndex(([v]) => v === value));
+  const [active, setActive] = useState(selected);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const typed = useRef({ text: '', at: 0 });
+
+  const openList = () => {
+    const r = boxRef.current?.getBoundingClientRect();
+    setUp(!!r && window.innerHeight - r.bottom < 260 && r.top > window.innerHeight - r.bottom);
+    setActive(selected);
+    setOpen(true);
+  };
+  const choose = (i: number) => {
+    const o = options[i];
+    if (o) props.onChange(o[0]);
+    setOpen(false);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+  useEffect(() => {
+    if (open) listRef.current?.querySelector<HTMLElement>(`#${CSS.escape(`${id}-o${active}`)}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, id]);
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const last = options.length - 1;
+    const move = (i: number) => {
+      e.preventDefault();
+      if (!open) openList();
+      setActive(Math.min(last, Math.max(0, i)));
+    };
+    switch (e.key) {
+      case 'ArrowDown':
+        return open ? move(active + 1) : move(selected);
+      case 'ArrowUp':
+        return open ? move(active - 1) : move(selected);
+      case 'Home':
+        return move(0);
+      case 'End':
+        return move(last);
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        return open ? choose(active) : openList();
+      case 'Escape':
+        if (open) {
+          e.preventDefault();
+          setOpen(false);
+        }
+        return;
+      case 'Tab':
+        return setOpen(false);
+      default:
+        if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+          const now = Date.now();
+          const t = (now - typed.current.at < 700 ? typed.current.text : '') + e.key;
+          typed.current = { text: t, at: now };
+          const i = options.findIndex(([, label]) => label.startsWith(t));
+          if (i >= 0) move(i);
+        }
+    }
+  };
+
   return (
     <div className={props.className}>
       <div className={labelCls}>
-        <label htmlFor={props.id}>{props.label}</label>
+        <span id={`${id}-label`} onClick={() => document.getElementById(id)?.focus()}>
+          {props.label}
+        </span>
         {props.help}
       </div>
-      <select id={props.id} value={props.value} onChange={(e) => props.onChange(e.target.value as T)} className={field}>
-        {props.options.map(([v, t]) => (
-          <option key={v} value={v}>
-            {t}
-          </option>
-        ))}
-      </select>
+      <div ref={boxRef} className="relative">
+        <div
+          id={id}
+          role="combobox"
+          tabIndex={0}
+          aria-labelledby={`${id}-label`}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-activedescendant={open ? `${id}-o${active}` : undefined}
+          onClick={() => (open ? setOpen(false) : openList())}
+          onKeyDown={onKey}
+          className={`${field} flex cursor-pointer select-none items-center justify-between gap-2 pr-2.5 hover:border-mute/60 ${open ? 'ring-2 ring-brick' : ''}`}
+        >
+          <span className="truncate">{options[selected]?.[1]}</span>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden className={`flex-none text-mute transition-transform ${open ? 'rotate-180' : ''}`}>
+            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <ul
+          ref={listRef}
+          id={`${id}-list`}
+          role="listbox"
+          aria-labelledby={`${id}-label`}
+          tabIndex={-1}
+          hidden={!open}
+          className={`absolute inset-x-0 z-40 max-h-72 overflow-auto rounded-xl border border-line bg-panel p-1 shadow-lg ${up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+        >
+          {options.map(([v, label], i) => (
+            <li
+              key={v}
+              id={`${id}-o${i}`}
+              role="option"
+              aria-selected={i === selected}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(i)}
+              className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 text-[15px] ${i === active ? 'bg-stone' : ''} ${i === selected ? 'font-bold' : ''}`}
+            >
+              <span>{label}</span>
+              {i === selected && (
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden className="flex-none text-brick">
+                  <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

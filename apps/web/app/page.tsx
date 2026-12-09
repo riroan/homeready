@@ -7,7 +7,7 @@ export default function Home() {
         <p className="text-sm font-bold text-brick">홈레디</p>
         <h1 className="mt-1 text-[clamp(30px,4.5vw,46px)] font-extrabold leading-[1.08] tracking-tight">이 집, 내가 살 수 있을까</h1>
         <p className="mt-3 max-w-[62ch] text-mute">
-          LTV, 시가별 주담대 총액 한도, 스트레스 DSR 중 가장 낮은 값이 실제 한도입니다. 무엇이 한도를 막는지, 현금은 얼마나 필요한지 함께 보여드려요.
+          대출 한도와 필요한 현금을 한 번에.
         </p>
       </header>
       <Calculator />

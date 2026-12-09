@@ -69,7 +69,6 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
               </button>
             ))}
           </div>
-          {mode === 'mix' && <p className="mt-1 text-[13px] text-mute">세금이 안 붙는 만큼만 증여받고 나머지는 빌립니다.</p>}
         </div>
         <Check id="f-marriage" label="혼인신고 전후 2년 또는 출산 2년 안" checked={marriage} onChange={setMarriage} />
         <MoneyInput
@@ -93,7 +92,7 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
         )}
       </div>
       <div>
-        <p className="text-sm text-mute">세금 내고 손에 쥐는 돈</p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">세금 내고 손에 쥐는 돈<Help term="증여·차용 기준">가족에게 빌린 돈은 은행 DSR에 들어가지 않지만, 규제지역이나 6억 이상 주택은 자금조달계획서에 적고 증빙을 내야 합니다. 2026년 세법 기준 추정입니다. 증여 직후 주택을 사면 세무서가 자금 출처를 확인할 수 있으니 큰 금액이면 세무사와 상담하세요.</Help></p>
         <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
           {won(net)}원
           <span className={`ml-2 text-[0.45em] font-bold ${gapAfter >= 0 ? 'text-ok' : 'text-brick'}`}>
@@ -121,9 +120,6 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
                 : `1년 이자 차이 ${won(l.gap)}이 1천만 원 미만이라 증여로 보지 않습니다.${loanInfo0.safeMax !== Infinity ? ` 이 이자율이면 ${won(loanInfo0.safeMax)}까지 빌릴 수 있습니다.` : ''} 차용증, 이자 이체 기록, 원금 상환 계획을 남겨 두세요.`}
             </p>
           )}
-          <p className="border-l-[3px] border-line px-3 py-1.5 text-mute">
-            가족에게 빌린 돈은 은행 DSR에 들어가지 않지만, 규제지역이나 6억 이상 주택은 자금조달계획서에 적고 증빙을 내야 합니다.
-          </p>
         </div>
         <button
           type="button"
@@ -133,9 +129,6 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
         >
           보유 현금에 {won(net)} 더하기
         </button>
-        <p className="mt-2 text-[13px] text-mute">
-          2026년 세법 기준 추정입니다. 증여 직후 주택을 사면 세무서가 자금 출처를 확인할 수 있으니 큰 금액이면 세무사와 상담하세요. 현재 보유 현금 {won(input.cash)}.
-        </p>
       </div>
     </div>
   );
@@ -181,7 +174,7 @@ export function SubscriptionPanel() {
         {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간" unit="년" value={spouseAccount} step={1} onChange={(v) => setSpouseAccount(Math.max(0, v))} />}
       </div>
       <div>
-        <p className="text-sm text-mute">민영주택 청약 가점</p>
+        <p className="flex items-center gap-0.5 text-sm text-mute">민영주택 청약 가점<Help term="청약 가점 기준">무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 셉니다. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑습니다. 실제 점수는 청약홈에서 확인하세요.</Help></p>
         <p className="text-[clamp(36px,5vw,56px)] font-extrabold leading-none">
           <span className="num">{s.total}</span>
           <span className="ml-1 text-[0.4em] font-bold text-mute">/ 84점</span>
@@ -208,9 +201,6 @@ export function SubscriptionPanel() {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[13px] text-mute">
-          무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 셉니다. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑습니다. 실제 점수는 청약홈에서 확인하세요.
-        </p>
       </div>
     </div>
   );
@@ -232,8 +222,7 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
   const good = x.netSaving > 0;
   return (
     <div>
-      <h3 className="text-base font-bold">갈아타면</h3>
-      <p className="mt-1 text-sm text-mute">지금 대출을 남은 기간 그대로 더 낮은 금리 대출로 바꿀 때입니다. 은행 앱의 대환대출 서비스로 비교할 수 있습니다.</p>
+      <h3 className="flex items-center gap-0.5 text-base font-bold">갈아타면<Help term="대환대출">지금 대출을 남은 기간 그대로 더 낮은 금리 대출로 바꿀 때입니다. 은행 앱의 대환대출 서비스로 비교할 수 있습니다.</Help></h3>
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
           <MoneyInput id="rf-bal" label="남은 대출" value={balance} onChange={setBalance} steps={[1_000, 5_000]} />
@@ -254,7 +243,7 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
           <MoneyInput id="rf-cost" label="새 대출 부대비용" value={costs} onChange={setCosts} steps={[10, 50]} help={<Help term="부대비용">인지세(5천만 초과 시 절반 부담), 감정료, 설정 비용 등. 은행이 대신 내 주는 경우도 많습니다.</Help>} />
         </div>
         <div>
-          <p className="text-sm text-mute">남은 기간 동안</p>
+          <p className="flex items-center gap-0.5 text-sm text-mute">남은 기간 동안<Help term="갈아타기 주의">갈아탈 때는 그 시점 규제로 DSR을 다시 심사합니다. 소득이 줄었거나 규제가 강해졌으면 같은 금액이 안 나올 수 있습니다.</Help></p>
           <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
             {good ? (
               <>
@@ -270,9 +259,6 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
             <Stat k="드는 돈 (수수료+비용)" v={won(x.upfront)} />
             <Stat k="본전 찾는 시점" v={x.breakEvenMonths === null ? '없음' : `${x.breakEvenMonths}개월`} />
           </div>
-          <p className="mt-3 text-[13px] text-mute">
-            갈아탈 때는 그 시점 규제로 DSR을 다시 심사합니다. 소득이 줄었거나 규제가 강해졌으면 같은 금액이 안 나올 수 있습니다.
-          </p>
         </div>
       </div>
     </div>

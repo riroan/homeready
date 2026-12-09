@@ -17,7 +17,7 @@ import {
   type RepaymentMethod,
   type RuleSet,
 } from '@homeready/engine';
-import { LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
+import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
 
 const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' } as const;
 
@@ -54,23 +54,23 @@ export function LeversPanel({ input, rules, result, onApply }: {
   }
   return (
     <div>
-      <p className="mb-4 text-mute">지금 한도 {won(result.loan)}을 결정하는 것은 {LIMIT_NAME[result.binding]}입니다. 하나씩 바꿨을 때 한도가 얼마나 늘어나는지 계산했어요.</p>
+      <p className="mb-4 text-mute">하나씩 바꿨을 때 늘어나는 한도</p>
       <ul className="grid gap-3">
         {levers.map((l) => (
           <li key={l.id} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <div>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <b>{l.label}</b>
+                <Help term={l.label}>
+                  {l.caveat}
+                  {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' ? '이' : '가'} 한도를 결정합니다.
+                </Help>
                 <span className="num font-bold text-brick">+{won(l.gain)}</span>
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded bg-line/60">
                 <div className="h-full rounded bg-brick" style={{ width: `${(l.gain / maxGain) * 100}%` }} />
               </div>
-              <p className="mt-1.5 text-[13px] text-mute">
-                {l.caveat}
-                {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' ? '이' : '가'} 한도를 결정합니다.
-              </p>
             </div>
             {patchOf[l.id] && (
               <button type="button" onClick={() => onApply(patchOf[l.id]!)} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
@@ -103,8 +103,15 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
       <div className="grid content-start gap-3">
         <NumberInput id="dep" label="계약금 비율" unit="%" value={depositPct} step={1} onChange={(v) => setDeposit(Math.min(100, v))} />
         <NumberInput id="mid" label="중도금 비율" unit="%" value={middlePct} step={5} onChange={(v) => setMiddle(Math.min(90, v))} />
-        <NumberInput id="bal" label="계약 후 잔금까지" unit="일" value={balanceDays} step={10} onChange={(v) => setBalanceDays(Math.max(1, v))} />
-        <p className="text-[13px] text-mute">오늘 계약한다고 가정한 날짜입니다. 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 합니다.</p>
+        <NumberInput
+          id="bal"
+          label="계약 후 잔금까지"
+          unit="일"
+          value={balanceDays}
+          step={10}
+          onChange={(v) => setBalanceDays(Math.max(1, v))}
+          help={<Help term="일정">오늘 계약한다고 가정한 날짜입니다. 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 합니다.</Help>}
+        />
       </div>
       <div>
         <ol className="relative grid gap-0 border-l-2 border-ink pl-5">
@@ -116,13 +123,13 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
                 <div className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-sm text-mute tabular-nums">{dateOf(st.day)}{st.day > 0 ? ` (D+${st.day})` : ' (계약일)'}</span>
                   <b className="text-lg">{st.label}</b>
+                  {st.note && <Help term={st.label}>{st.note}</Help>}
                   <span className="num font-bold">{won(st.amount)}</span>
                 </div>
                 <p className="mt-0.5 text-sm tabular-nums">
                   내 현금 {won(st.fromCash)}
                   {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
                 </p>
-                <p className="text-[13px] text-mute">{st.note}</p>
                 {short && <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">여기서 현금이 {won(st.cashUsedToDate - input.cash)} 모자랍니다.</p>}
               </li>
             );
@@ -175,8 +182,7 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
         ))}
       </div>
       <p className="mt-3 text-sm text-mute">
-        원금균등은 총이자가 {won(eq.totalInterest - pr.totalInterest)} 적지만 첫 달 부담이 {won(pr.firstMonthly - eq.firstMonthly)} 큽니다.
-        DSR 한도는 원리금균등 기준으로 계산했습니다.
+        원금균등: 총이자 −{won(eq.totalInterest - pr.totalInterest)}, 첫 달 +{won(pr.firstMonthly - eq.firstMonthly)}
       </p>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div className="flex gap-1.5">
@@ -276,8 +282,15 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
         <MoneyInput id="monthly" label="매달 모으는 돈" value={monthly} onChange={setMonthly} steps={[50, 100]} />
         <NumberInput id="ret" label="모은 돈 연 수익률" unit="%" value={ret} step={0.5} onChange={setRet} />
         <NumberInput id="growth" label="목표 집값 연 상승률" unit="%" value={growth} step={0.5} onChange={setGrowth} />
-        <NumberInput id="incg" label="소득·저축 연 증가율" unit="%" value={incomeGrowth} step={0.5} onChange={setIncomeGrowth} />
-        <p className="text-[13px] text-mute">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산합니다. 규제는 지금 기준으로 고정했어요.</p>
+        <NumberInput
+          id="incg"
+          label="소득·저축 연 증가율"
+          unit="%"
+          value={incomeGrowth}
+          step={0.5}
+          onChange={setIncomeGrowth}
+          help={<Help term="로드맵 계산">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산합니다. 규제는 지금 기준으로 고정했어요.</Help>}
+        />
       </div>
       <div>
         {plan.months === 0 ? (
@@ -371,7 +384,7 @@ export function ComparePanel({ scenarios, current, onSave, onLoad, onRemove }: {
       </form>
       {scenarios.length >= 6 && <p className="mb-3 text-sm text-mute">최대 6개까지 저장할 수 있어요. 하나를 지우면 다시 추가할 수 있습니다.</p>}
       {rows.length === 0 ? (
-        <p className="text-mute">서울 9억과 경기 9억, 생애최초와 일반처럼 조건을 바꿔 가며 저장하면 여기에 나란히 비교됩니다.</p>
+        <p className="text-mute">조건을 바꿔 가며 저장하면 여기에 나란히 비교됩니다.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-sm">

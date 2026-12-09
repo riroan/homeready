@@ -313,8 +313,11 @@ export default function Calculator() {
                 {mode === 'reverse' && ` · 이때 대출 ${won(result.loan)}`}
               </p>
             </div>
-            <span className="rounded-full bg-brick-soft px-3 py-1 text-sm font-bold text-brick">
-              {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}
+            <span className="flex items-center gap-0.5">
+              <span className="rounded-full bg-brick-soft px-3 py-1 text-sm font-bold text-brick">
+                {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}
+              </span>
+              <Help term="한도 결정 요인">{why[result.binding]}</Help>
             </span>
           </div>
 
@@ -337,7 +340,6 @@ export default function Calculator() {
               );
             })}
           </div>
-          <p className="mt-2 text-sm text-mute">{why[result.binding]}</p>
 
           <h2 className="mt-5 text-base font-bold">집값을 치르는 돈</h2>
           <div className="my-2 flex h-7 overflow-hidden rounded-md" aria-hidden>
@@ -367,13 +369,31 @@ export default function Calculator() {
             ))}
           </div>
 
-          <div className="mt-3 grid gap-2">
-            {notes.map((n) => (
-              <p key={n.text} className={`border-l-[3px] px-3 py-1.5 text-sm ${n.tone === 'ok' ? 'border-ok bg-ok/10' : 'border-brick bg-brick-soft'}`}>
-                {n.text}
-              </p>
-            ))}
-          </div>
+          {notes.some((n) => n.tone === 'bad') && (
+            <div className="mt-3 grid gap-1.5">
+              {notes
+                .filter((n) => n.tone === 'bad')
+                .map((n) => (
+                  <p key={n.text} className="border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
+                    {n.text}
+                  </p>
+                ))}
+            </div>
+          )}
+          {notes.some((n) => n.tone === 'ok') && (
+            <p className="mt-2 flex items-center gap-0.5 text-[13px] text-mute">
+              계산에 반영한 조건 {notes.filter((n) => n.tone === 'ok').length}가지
+              <Help term="반영한 조건">
+                {notes
+                  .filter((n) => n.tone === 'ok')
+                  .map((n) => (
+                    <span key={n.text} className="block py-0.5">
+                      · {n.text}
+                    </span>
+                  ))}
+              </Help>
+            </p>
+          )}
 
           <details className="mt-3 text-sm">
             <summary className="flex min-h-11 cursor-pointer items-center font-bold">계산 과정 보기</summary>
@@ -445,11 +465,11 @@ export default function Calculator() {
           )}
           <div className="sm:col-span-2 -mt-1 flex flex-wrap items-center gap-2 text-sm">
             <span className={`rounded-full px-2.5 py-0.5 font-bold ${input.region === 'regulated' ? 'bg-brick-soft text-brick' : 'bg-ok/15 text-ok'}`}>{REGION_NAME[input.region]}</span>
-            <span className="text-mute">
+            <Help term={REGION_NAME[input.region]}>
               {input.region === 'regulated' && '투기과열지구·조정대상지역. 토지거래허가구역이면 실거주 의무로 전세 끼고 사기 어렵습니다.'}
               {input.region === 'metro' && 'LTV 70%, 단 수도권이라 시가별 총액 한도가 적용됩니다.'}
               {input.region === 'local' && 'LTV 70%, 총액 한도 없음, 만기 40년까지 인정.'}
-            </span>
+            </Help>
           </div>
 
           <Select
@@ -521,11 +541,13 @@ export default function Calculator() {
             <button type="button" onClick={() => setState(DEFAULT_STATE)} className="min-h-11 rounded-lg border border-line px-4">
               예시값으로 되돌리기
             </button>
-            <span className="text-[13px] text-mute">예시: 연봉 9천, 현금 3.5억, 서울 9억 아파트</span>
           </div>
-          <p className="text-[13px] text-mute sm:col-span-2">
-            {rules.label} 기준{rules.provisional ? ' (발표 전 가정)' : ''}. 참고용 추정치이며 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라집니다.
-            {rules.verify.length > 0 && ' 일부 수치(금리 유형별 적용비율 등)는 금융위 원문 대조 전입니다.'}
+          <p className="flex items-center gap-0.5 text-[13px] text-mute sm:col-span-2">
+            {rules.label} 기준{rules.provisional ? ' (발표 전 가정)' : ''}
+            <Help term="계산 기준">
+              참고용 추정치입니다. 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라집니다.
+              {rules.verify.length > 0 && ' 일부 수치(금리 유형별 적용비율 등)는 금융위 원문 대조 전입니다.'}
+            </Help>
           </p>
         </section>
       </div>

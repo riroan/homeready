@@ -107,3 +107,30 @@ test('진행 기록: 지난 기록으로 한 달 평균과 도달 시점', async
   await page.getByRole('button', { name: /기록하기/ }).click();
   await expect(page.getByText(/기록 3개/)).toBeVisible();
 });
+
+test('드롭다운: 마우스·키보드로 고르기', async ({ page }) => {
+  await openWithExample(page);
+  const box = page.locator('#district');
+  await box.click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.getByRole('option', { name: '송파구' }).click();
+  await expect(box).toContainText('송파구');
+  await expect(page.getByRole('listbox')).toBeHidden();
+  // 키보드: ↓로 열고 ↓↓로 옮긴 뒤 Enter (서울 → 경기 → 인천)
+  await page.locator('#province').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#province')).toContainText('인천');
+  await expect(page.getByText('수도권 비규제').first()).toBeVisible();
+});
+
+test('설명 아이콘: 올리면 보이고 Esc로 닫힌다', async ({ page }) => {
+  await openWithExample(page);
+  const icon = page.getByRole('button', { name: '한도 결정 요인 설명' });
+  await icon.hover();
+  await expect(page.getByRole('tooltip')).toContainText('DSR');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toBeHidden();
+});

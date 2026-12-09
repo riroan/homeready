@@ -84,14 +84,11 @@ export function RateShockPanel({ input, result }: { input: PurchaseInput; result
   const maxBurden = Math.max(...s.rows.map((r) => r.monthly));
   return (
     <div>
-      <h3 className="text-base font-bold">금리가 바뀌면</h3>
-      <p className="mt-1 text-sm text-mute">
-        {s.resetYear === null
+      <h3 className="flex items-center gap-0.5 text-base font-bold">금리가 바뀌면<Help term="금리 변동">{s.resetYear === null
           ? '전 기간 고정금리라 금리가 바뀌어도 월 상환액은 그대로입니다.'
           : s.resetYear === 0
             ? '변동형은 금리가 바뀌는 대로 월 상환액이 바로 바뀝니다.'
-            : `${RATE_TYPE_NAME[input.rateType]}은 ${s.resetYear}년 뒤 남은 ${won(s.balanceAtReset)}에 새 금리가 붙습니다.`}
-      </p>
+            : `${RATE_TYPE_NAME[input.rateType]}은 ${s.resetYear}년 뒤 남은 ${won(s.balanceAtReset)}에 새 금리가 붙습니다.`}</Help></h3>
       <div className="mt-3 grid gap-2">
         {s.rows.map((r) => (
           <div key={r.deltaPct} className="grid grid-cols-[4.5em_minmax(0,1fr)_7.5em] items-center gap-3 text-sm">
@@ -114,7 +111,6 @@ export function RateShockPanel({ input, result }: { input: PurchaseInput; result
         ) : (
           <>
             금리가 <b className="num">{s.maxRatePct.toFixed(1)}%</b>까지 오르면 월 상환액이 월소득의 40%가 됩니다.
-            <span className="text-mute"> 막대 옆 %는 월소득 대비 비율이고, 40%를 넘으면 빨간색입니다.</span>
           </>
         )}
       </p>
@@ -143,8 +139,7 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
   const pad = (a: number[]) => [...a, ...Array(Math.max(0, years - a.length)).fill(0)].slice(0, years);
   return (
     <div>
-      <h3 className="text-base font-bold">더 갚으면</h3>
-      <p className="mt-1 text-sm text-mute">월 상환액은 그대로 두고 만기를 줄이는 방식으로 계산합니다.</p>
+      <h3 className="flex items-center gap-0.5 text-base font-bold">더 갚으면<Help term="중도상환 계산">월 상환액은 그대로 두고 만기를 줄이는 방식으로 계산합니다.</Help></h3>
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
           <MoneyInput id="pp-extra" label="매달 더 갚을 돈" value={extra} onChange={setExtra} steps={[10, 50]} />
@@ -170,7 +165,7 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
           />
         </div>
         <div>
-          <p className="text-sm text-mute">원래보다</p>
+          <p className="flex items-center gap-0.5 text-sm text-mute">원래보다<Help term="갚을까 굴릴까">더 갚을 돈을 대출 금리({input.ratePct}%)보다 높은 수익률로 굴릴 자신이 없다면 갚는 쪽이 확실한 수익입니다. 다만 비상금은 먼저 남겨 두세요.</Help></p>
           <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
             <span className="num">{Math.floor(saved / 12)}년 {saved % 12}개월</span> 빨리,{' '}
             <span className="num text-brick">{won(Math.max(0, x.netSaving))}원</span> 덜
@@ -198,9 +193,6 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
               ]}
             />
           </div>
-          <p className="mt-2 text-[13px] text-mute">
-            더 갚을 돈을 대출 금리({input.ratePct}%)보다 높은 수익률로 굴릴 자신이 없다면 갚는 쪽이 확실한 수익입니다. 다만 비상금은 먼저 남겨 두세요.
-          </p>
         </div>
       </div>
     </div>
@@ -293,7 +285,7 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
         </div>
         <NumberInput id="ck-balance" label="잔금까지" unit="일" value={balanceDays} step={5} onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))} />
         <p className="text-sm">
-          <b className="num">{count}/{items.length}</b> <span className="text-mute">완료</span>
+          <b className="num">{count}/{items.length}</b> <span className="text-mute">완료</span> <Help term="체크리스트">체크 상태는 이 기기에만 저장됩니다. 기한은 일반적인 기준이니 계약서·대출 약정서를 우선하세요.</Help>
         </p>
         <div className="h-2 overflow-hidden rounded-full bg-line" aria-hidden>
           <div className="h-full rounded-full bg-ok transition-[width]" style={{ width: `${(count / items.length) * 100}%` }} />
@@ -301,7 +293,6 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
         <button type="button" onClick={() => setDone({})} className="min-h-11 justify-self-start rounded-lg border border-line px-4 text-sm">
           체크 모두 지우기
         </button>
-        <p className="text-[13px] text-mute">체크 상태는 이 기기에만 저장됩니다. 기한은 일반적인 기준이니 계약서·대출 약정서를 우선하세요.</p>
       </div>
       <ol className="grid gap-0">
         {items.map((it) => {
@@ -348,8 +339,7 @@ export function RegionComparePanel({ input, rules }: { input: PurchaseInput; rul
   const max = Math.max(1, ...xs.map((x) => x.price));
   return (
     <div className="mb-6 border-b border-line pb-6">
-      <h3 className="text-base font-bold">같은 조건이면 어디서 얼마까지</h3>
-      <p className="mt-1 text-sm text-mute">지금 현금·소득·대출 조건 그대로 지역 유형만 바꿨을 때 살 수 있는 최대 매매가입니다.</p>
+      <h3 className="flex items-center gap-0.5 text-base font-bold">같은 조건이면 어디서 얼마까지<Help term="지역 비교">지금 현금·소득·대출 조건 그대로 지역 유형만 바꿨을 때 살 수 있는 최대 매매가입니다.</Help></h3>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {xs.map((x) => (
           <div key={x.region} className={`rounded-xl border p-3 ${x.region === input.region ? 'border-ink' : 'border-line'}`}>
@@ -419,8 +409,7 @@ export function ProgressLog({ cash, needed, stage }: { cash: number; needed: num
     <div className="mt-8 border-t border-line pt-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold">매달 진행 기록</h3>
-          <p className="mt-1 text-sm text-mute">한 달에 한 번 보유 현금을 기록하면 실제로 얼마나 모으고 있는지 보여 줍니다. 이 기기에만 저장됩니다.</p>
+          <h3 className="flex items-center gap-0.5 text-base font-bold">매달 진행 기록<Help term="진행 기록">한 달에 한 번 보유 현금을 기록하면 실제로 얼마나 모으고 있는지 보여 줍니다. 이 기기에만 저장됩니다.</Help></h3>
         </div>
         <button type="button" onClick={record} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
           {recordedThisMonth ? `${month} 기록 고치기` : `${month} 기록하기`} ({won(cash)})
