@@ -14,6 +14,7 @@ import {
   type SaleResult,
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput } from './ui';
+import { useDistrictMarket } from './MarketPanel';
 
 const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (
   <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-[15px]">
@@ -284,7 +285,9 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
   );
 }
 
-export function RentVsBuyPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInput; result: PurchaseResult; district?: string }) {
+  const market = useDistrictMarket(district ?? '');
+  const jeonseRatio = market?.jeonse && market.jeonse.pairs >= 5 ? market.jeonse.ratio : 0;
   const [years, setYears] = useState(5);
   const [growth, setGrowth] = useState(2);
   const [opp, setOpp] = useState(3);
@@ -336,7 +339,18 @@ export function RentVsBuyPanel({ input, result }: { input: PurchaseInput; result
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        <MoneyInput id="rvb-deposit" label="같은 집 전세 보증금" value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
+        <div>
+          <MoneyInput id="rvb-deposit" label="같은 집 전세 보증금" value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
+          {jeonseRatio > 0 && (
+            <button
+              type="button"
+              onClick={() => setDeposit(Math.round((result.price * jeonseRatio) / 1000) * 1000)}
+              className="mt-1 min-h-9 text-sm text-brick underline underline-offset-4"
+            >
+              {district} 전세가율 {Math.round(jeonseRatio * 100)}%로 채우기
+            </button>
+          )}
+        </div>
         <NumberInput id="rvb-years" label="살 기간" unit="년" value={years} step={1} onChange={(v) => setYears(Math.max(1, Math.min(30, Math.round(v))))} />
         <NumberInput
           id="rvb-growth"

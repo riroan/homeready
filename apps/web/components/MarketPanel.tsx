@@ -56,6 +56,13 @@ function useJson<T>(url: string | null): Load<T> | null {
   return v && v.url === url ? v.load : { state: 'loading' };
 }
 
+/** 다른 탭에서 쓰는 지역 시세 (같은 주소라 지도 탭과 한 번만 받는다) */
+export function useDistrictMarket(district: string): DetailData | null {
+  const lawd = LAWD_CODES[district];
+  const load = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=6` : null);
+  return load?.state === 'ok' ? load.data : null;
+}
+
 type ColorBy = 'share' | 'perPyeong';
 type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;

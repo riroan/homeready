@@ -640,7 +640,7 @@ export default function Calculator() {
               }}
             />
           )}
-          {activeTab === 'rent' && <RentVsBuyPanel input={effectiveInput} result={result} />}
+          {activeTab === 'rent' && <RentVsBuyPanel input={effectiveInput} result={result} district={district} />}
           {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
           {activeTab === 'repay' && (
             <div className="grid gap-8">

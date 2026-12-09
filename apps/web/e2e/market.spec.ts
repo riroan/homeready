@@ -65,3 +65,14 @@ test('실거래가: 역산 결과에서 바로 지도로', async ({ page }) => {
   await expect(page.getByRole('tab', { name: '실거래가' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('살 수 있는 비율이 높은 구')).toBeVisible();
 });
+
+test('전세 vs 매수: 지역 전세가율로 보증금 채우기', async ({ page }) => {
+  await mockMarket(page);
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '전세 vs 매수' }).click();
+  await page.getByRole('button', { name: '노원구 전세가율 55%로 채우기' }).click();
+  // 예시 매매가 9억 × 55% = 4억 9,500만 → 천만 단위 반올림
+  await expect(page.locator('#rvb-deposit')).toHaveValue('50000');
+});
