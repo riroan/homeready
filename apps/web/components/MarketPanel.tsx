@@ -1214,10 +1214,10 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
                         // 매매가 2건 이상일 때만 전세가율을 붙인다 (한 건이면 들쭉날쭉)
                         const ratio = a.count >= 2 && a.median > 0 ? jm / a.median : null;
                         return (
-                          <span className="block text-[12px] text-mute">
-                            전세 {won(jm)}
-                            {ratio !== null && <span className={ratio >= 0.8 ? 'font-bold text-brick' : ''}> ({pct(ratio)})</span>}
-                          </span>
+                          <>
+                            <span className="block text-[12px] text-mute">전세 {won(jm)}</span>
+                            {ratio !== null && <span className={`block text-[12px] ${ratio >= 0.8 ? 'font-bold text-brick' : 'text-mute'}`}>전세가율 {pct(ratio)}</span>}
+                          </>
                         );
                       })()}
                       {(() => {
