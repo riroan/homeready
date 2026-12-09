@@ -366,3 +366,24 @@ export function summarizeJeonse(rents: Rent[], trades: Trade[]): JeonseSummary {
 }
 
 export const jeonseKey = complexKey;
+
+export interface AffordableUnit {
+  complex: Complex;
+  areaM2: number;
+  count: number;
+  median: number;
+}
+
+/**
+ * 예산 안의 단지·면적: 중앙값이 maxPrice 이하이고 거래가 minCount건 이상.
+ * 예산에 가까운(비싼) 순, 같은 단지는 가장 넓은 면적 하나만.
+ */
+export function affordableUnits(complexes: Complex[], maxPrice: number, limit = 6, minCount = 2): AffordableUnit[] {
+  const out: AffordableUnit[] = [];
+  for (const c of complexes) {
+    const ok = complexAreas(c).filter((a) => a.count >= minCount && a.median <= maxPrice);
+    const best = ok[ok.length - 1];
+    if (best) out.push({ complex: c, areaM2: best.areaM2, count: best.count, median: best.median });
+  }
+  return out.sort((a, b) => b.median - a.median || b.count - a.count).slice(0, limit);
+}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AREA_BANDS,
   LAWD_CODES,
+  affordableUnits,
   complexAreas,
   matchComplex,
   type Complex,
@@ -412,6 +413,10 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
         maxPrice={maxPrice}
         onUsePrice={onUsePrice}
         focus={focus}
+        onFocus={(key) => {
+          setFocus(key);
+          requestAnimationFrame(() => document.getElementById('complex-q')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        }}
         watch={watch}
         onToggleWatch={(c) => {
           if (!lawd) return;
@@ -427,7 +432,7 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   );
 }
 
-function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice, onUsePrice, focus, watch, onToggleWatch }: {
+function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice, onUsePrice, focus, onFocus, watch, onToggleWatch }: {
   name: string;
   province: Province;
   lawd: string | undefined;
@@ -437,6 +442,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
   focus: string | null;
+  onFocus: (key: string) => void;
   watch: Watch[];
   onToggleWatch: (c: Complex) => void;
 }) {
@@ -523,6 +529,10 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
                 series={[{ label: '평당 중앙값', values: s.monthly.map((m) => m.medianPerPyeong), color: 'var(--color-brick)', area: true }]}
               />
             </div>
+          )}
+
+          {load.data.complexes && load.data.complexes.length > 0 && (
+            <AffordableList complexes={load.data.complexes} maxPrice={maxPrice} onOpen={onFocus} />
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
@@ -699,6 +709,40 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
           </table>
           <ComplexDots key={complexId(picked)} complex={picked} maxPrice={maxPrice} />
         </div>
+      )}
+    </div>
+  );
+}
+
+/** 예산 안의 단지 (중앙값 기준) */
+function AffordableList({ complexes, maxPrice, onOpen }: { complexes: Complex[]; maxPrice: number; onOpen: (key: string) => void }) {
+  const units = useMemo(() => affordableUnits(complexes, maxPrice), [complexes, maxPrice]);
+  return (
+    <div className="mt-6">
+      <p className="flex items-center gap-0.5 text-sm font-bold">
+        예산 안의 단지
+        <Help term="예산 안의 단지">
+          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 단지예요. 예산에 가까운 순이고, 단지마다 가장 넓은 면적 하나만 보여 줘요.`}
+        </Help>
+      </p>
+      {units.length === 0 ? (
+        <p className="mt-1 text-sm text-mute">이 구에는 최근 거래 중앙값이 예산 안에 드는 단지가 없어요.</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-line" aria-label="예산 안의 단지">
+          {units.map((u) => (
+            <li key={complexId(u.complex)}>
+              <button type="button" onClick={() => onOpen(complexId(u.complex))} className="flex min-h-11 w-full items-center gap-3 py-2 text-left hover:bg-stone">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-bold">{u.complex.aptName}</span>
+                  <span className="num block truncate text-[13px] text-mute">
+                    {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
+                  </span>
+                </span>
+                <span className="num flex-none text-[15px] font-bold">{won(u.median)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -115,4 +115,19 @@ test('예전 한글 태그 응답도 읽는다', () => {
   expect(parseTradesXml(old).trades[0]).toEqual({ aptName: '옛단지', dong: '목동', jibun: '9', areaM2: 84.9, floor: 5, price: 95_000, date: '2026-09-07', buildYear: 2001 });
   const oldRent = `<response><body><items><item><보증금액>40,000</보증금액><월세금액>0</월세금액><년>2026</년><월>9</월><일>1</일><아파트>옛단지</아파트><법정동>목동</법정동><전용면적>84.9</전용면적><층>3</층></item></items></body></response>`;
   expect(parseRentsXml(oldRent).rents[0]).toMatchObject({ deposit: 40_000, monthlyRent: 0, aptName: '옛단지' });
+});
+
+describe('예산 안의 단지', () => {
+  const mk = (aptName: string, trades: Array<[number, number]>) =>
+    groupByComplex(trades.map(([areaM2, price], i) => ({ aptName, dong: '동', jibun: '', areaM2, floor: 1, price, date: `2026-10-${10 + i}`, buildYear: 2000 })))[0]!;
+  const cs = [
+    mk('가', [[59.9, 60_000], [59.9, 62_000], [84.9, 90_000], [84.9, 92_000]]),
+    mk('나', [[84.9, 80_000], [84.9, 82_000]]),
+    mk('다', [[59.9, 50_000]]), // 1건이라 뺀다
+  ];
+  test('예산에 가까운 순, 단지마다 가장 넓은 면적', () => {
+    expect(affordableUnits(cs, 85_000).map((u) => [u.complex.aptName, u.areaM2, u.median])).toEqual([['나', 84, 81_000], ['가', 59, 61_000]]);
+    expect(affordableUnits(cs, 100_000)[0]).toMatchObject({ areaM2: 84, median: 91_000 });
+    expect(affordableUnits(cs, 40_000)).toEqual([]);
+  });
 });

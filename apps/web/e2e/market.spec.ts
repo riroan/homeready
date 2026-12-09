@@ -49,7 +49,7 @@ test('실거래가: 단지 찾아서 면적별 시세로 계산', async ({ page 
   await mockMarket(page);
   await openMarket(page);
   await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른 숲');
-  await page.getByRole('button', { name: /푸른숲마을/ }).click();
+  await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /푸른숲마을/ }).click();
   await expect(page.getByRole('cell', { name: /^59㎡/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /전세/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /^이 값으로: 푸른숲마을 84㎡/ }).click();
@@ -92,7 +92,7 @@ test('실거래가: 관심 단지 저장, 다시 열기, 빼기', async ({ page 
   await mockMarket(page);
   await openMarket(page);
   await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른숲');
-  await page.getByRole('button', { name: /푸른숲마을/ }).click();
+  await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /푸른숲마을/ }).click();
   await page.getByRole('button', { name: '☆ 관심 단지' }).click();
   await expect(page.getByRole('heading', { name: '관심 단지' })).toBeVisible();
   // 다른 구로 옮겼다가 관심 단지에서 다시 열기
@@ -123,4 +123,11 @@ test('실거래가: 지도 면적 고르기', async ({ page }) => {
   await page.getByRole('option', { name: '85㎡ 초과' }).click();
   await expect(page.getByText(/최근 85㎡ 초과 거래 중/)).toBeVisible();
   await expect(first).not.toHaveText(before);
+});
+
+test('실거래가: 예산 안의 단지에서 단지 열기', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('list', { name: '예산 안의 단지' }).getByRole('button', { name: /^푸른숲마을/ }).click();
+  await expect(page.getByRole('button', { name: '☆ 관심 단지' })).toBeVisible();
 });
