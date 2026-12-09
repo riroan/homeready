@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { LAWD_CODES } from '@homeready/engine';
 import { SEOUL_DISTRICTS } from '../../lib/seoulMap';
 
 /**
@@ -11,10 +12,15 @@ const LEVEL: Record<string, number> = {
   '11620': 0.95, '11530': 0.9, '11260': 0.8, '11350': 0.85, '11545': 0.8, '11305': 0.75, '11320': 0.7,
 };
 
-export function overview() {
+const GYEONGGI = Object.values(LAWD_CODES).filter((c) => c.startsWith('41'));
+
+export function overview(region = 'seoul') {
+  const codes = region === 'gyeonggi' ? GYEONGGI : SEOUL_DISTRICTS.map((d) => d.code);
   return {
     months: 3,
-    districts: SEOUL_DISTRICTS.map((d) => {
+    districts: codes.map((code, i) => {
+      const d = { code };
+      LEVEL[code] ??= 0.6 + (i % 7) * 0.15;
       const lv = LEVEL[d.code] ?? 1;
       const base = 80_000 * lv;
       return {
@@ -90,6 +96,6 @@ export async function mockMarket(page: Page, opts: { noKey?: boolean } = {}) {
     if (opts.noKey) return route.fulfill({ status: 503, json: { error: 'no_key' } });
     const url = new URL(route.request().url());
     const last = url.pathname.split('/').pop()!;
-    return route.fulfill({ json: last === 'overview' ? overview() : detail(last) });
+    return route.fulfill({ json: last === 'overview' ? overview(url.searchParams.get('region') ?? 'seoul') : detail(last) });
   });
 }

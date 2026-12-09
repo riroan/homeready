@@ -633,7 +633,7 @@ export default function Calculator() {
               province={province}
               district={district}
               maxPrice={maxPrice}
-              onPickDistrict={(d) => setPlace('seoul', d)}
+              onPickDistrict={(p, d) => setPlace(p, d)}
               onUsePrice={(t) => {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
                 setToast(`${t.aptName} ${won(t.price)}으로 계산했어요.`);

@@ -64,9 +64,18 @@ export function useDistrictMarket(district: string): DetailData | null {
 }
 
 type ColorBy = 'share' | 'perPyeong';
+/** 경기 규제지역 (지도 없이 순위만) */
+const GYEONGGI_PLACES = Object.entries(LAWD_CODES)
+  .filter(([, code]) => code.startsWith('41'))
+  .map(([name, code]) => ({ name, code }));
 type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
 const shortName = (n: string) => (n.length > 2 ? n.replace(/구$/, '') : n);
+/** 받침이 있으면 '은', 없으면 '는' */
+const eunNeun = (w: string) => {
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  return c >= 0 && c < 11172 && c % 28 !== 0 ? '은' : '는';
+};
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
 
@@ -75,12 +84,14 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   district: string;
   /** 지금 조건으로 살 수 있는 최대 매매가 */
   maxPrice: number;
-  onPickDistrict: (name: string) => void;
+  onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
   onUsePrice: (t: Trade) => void;
 }) {
   const [colorBy, setColorBy] = useState<ColorBy>('share');
+  const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
+  const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_PLACES;
   const lawd = LAWD_CODES[district];
-  const overview = useJson<{ months: number; districts: DistrictOverview[] }>('/api/market/overview?months=3');
+  const overview = useJson<{ months: number; districts: DistrictOverview[] }>(`/api/market/overview?months=3&region=${area}`);
   const detail = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=6` : null);
   const noKey = overview?.state === 'no_key' || detail?.state === 'no_key';
   const byCode = useMemo(
@@ -111,22 +122,37 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
     : [];
 
   const [allRanks, setAllRanks] = useState(false);
-  const ranking = SEOUL_DISTRICTS.filter((d) => values.has(d.code))
+  const ranking = places.filter((d) => values.has(d.code))
     .map((d) => ({ d, v: values.get(d.code)! }))
     .sort((a, b) => b.v - a.v);
   const rankMax = Math.max(1e-9, ...ranking.map((r) => r.v));
   const selected = SEOUL_DISTRICTS.find((d) => d.name === district && province === 'seoul');
+  const pickedPlace = places.find((d) => d.name === district && province === area);
+  const pick = (name: string) => onPickDistrict(area, name);
 
   return (
     <div className="grid gap-6">
       <div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h3 className="flex items-center gap-0.5 text-base font-bold">
-            서울 실거래가 지도
+            실거래가 지도
             <Help term="실거래가 지도">
               국토교통부 아파트 매매 실거래가(최근 3개월, 해제된 거래 제외)입니다. 구를 누르면 위 지역이 바뀌고 아래에 자세한 시세가 나옵니다.
             </Help>
           </h3>
+          <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="지역">
+            {([['seoul', '서울'], ['gyeonggi', '경기 규제지역']] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={area === k}
+                onClick={() => { setArea(k); setAllRanks(false); }}
+                className={`min-h-9 rounded-md px-3 text-sm ${area === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           {overview?.state === 'ok' && (
             <div className="w-44">
               <Select
@@ -145,7 +171,8 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
           </p>
         )}
 
-        <div className="mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
+        <div className={`mt-3 grid items-start gap-5 ${area === 'seoul' ? 'lg:grid-cols-[minmax(0,1fr)_240px]' : ''}`}>
+        {area === 'seoul' && (
         <div>
         <svg
           viewBox={`0 0 ${SEOUL_MAP.width} ${SEOUL_MAP.height}`}
@@ -170,11 +197,11 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
                 tabIndex={0}
                 aria-label={desc}
                 aria-pressed={on}
-                onClick={() => onPickDistrict(d.name)}
+                onClick={() => pick(d.name)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onPickDistrict(d.name);
+                    pick(d.name);
                   }
                 }}
                 className="group cursor-pointer outline-none [&:focus-visible>path]:stroke-ink [&:focus-visible>path]:[stroke-width:4]"
@@ -222,20 +249,21 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
           </ul>
         )}
         </div>
+        )}
         {ranking.length > 0 && (
-          <div>
+          <div className={area === 'gyeonggi' ? 'max-w-xl' : ''}>
             <p className="text-sm font-bold">{colorBy === 'share' ? '살 수 있는 비율이 높은 구' : '평당 가격이 높은 구'}</p>
             <ol className="mt-1">
-              {(allRanks ? ranking : ranking.slice(0, 8)).map(({ d, v }, i) => (
+              {(allRanks || area === 'gyeonggi' ? ranking : ranking.slice(0, 8)).map(({ d, v }, i) => (
                 <li key={d.code}>
                   <button
                     type="button"
-                    onClick={() => onPickDistrict(d.name)}
-                    aria-current={d === selected ? 'true' : undefined}
-                    className={`flex min-h-9 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-stone ${d === selected ? 'font-bold' : ''}`}
+                    onClick={() => pick(d.name)}
+                    aria-current={d === pickedPlace ? 'true' : undefined}
+                    className={`flex min-h-9 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-stone ${d === pickedPlace ? 'font-bold' : ''}`}
                   >
                     <span className="num w-5 text-right text-[12px] text-mute">{i + 1}</span>
-                    <span className="w-16 flex-none">{d.name}</span>
+                    <span className={`flex-none ${area === 'seoul' ? 'w-16' : 'w-28'}`}>{d.name}</span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
                       <span className="block h-full rounded-full" style={{ width: `${(v / rankMax) * 100}%`, background: fillVar }} />
                     </span>
@@ -244,7 +272,7 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
                 </li>
               ))}
             </ol>
-            {!allRanks && (
+            {!allRanks && area === 'seoul' && (
               <button type="button" onClick={() => setAllRanks(true)} className="mt-1 min-h-9 px-1.5 text-sm text-mute underline underline-offset-4">
                 25개 구 모두 보기
               </button>
@@ -253,10 +281,12 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
         )}
         </div>
 
-        {overview?.state === 'loading' && <p className="mt-2 text-sm text-mute" role="status">서울 25개 구 실거래가를 모으는 중…</p>}
+        {overview?.state === 'loading' && (
+          <p className="mt-2 text-sm text-mute" role="status">{area === 'seoul' ? '서울 25개 구' : '경기 규제지역'} 실거래가를 모으는 중…</p>
+        )}
         {noKey && (
           <p className="mt-2 text-sm text-mute" role="status">
-            실거래가 연결 전이라 지도로 지역만 고를 수 있어요.
+            {area === 'seoul' ? '실거래가 연결 전이라 지도로 지역만 고를 수 있어요.' : '실거래가 연결 전이에요. 경기 지역은 위 시·군·구 목록에서 골라 주세요.'}
           </p>
         )}
         {overview?.state === 'error' && <p className="mt-2 text-sm text-warn" role="status">실거래가를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
@@ -288,7 +318,7 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
     return (
       <p className="border-t border-line pt-5 text-sm text-mute">
         {province === 'seoul' || province === 'gyeonggi'
-          ? `${name}은 아직 실거래가를 지원하지 않아요. 서울 25개 구와 경기 규제지역을 볼 수 있어요.`
+          ? `${name}${eunNeun(name)} 아직 실거래가를 지원하지 않아요. 서울 25개 구와 경기 규제지역을 볼 수 있어요.`
           : '실거래가는 서울과 경기 규제지역만 볼 수 있어요. 위 지도에서 구를 골라 보세요.'}
       </p>
     );
