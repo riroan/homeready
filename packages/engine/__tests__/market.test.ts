@@ -159,3 +159,19 @@ test('전월세 전환율', () => {
   expect(j.conversionPct).toBe(5);
   expect(summarizeJeonse(rents.slice(0, 2), []).conversionPct).toBe(0);
 });
+
+test('월세 요약과 최근 전월세', () => {
+  const base = { aptName: '가', dong: '동', areaM2: 84.9, floor: 3, buildYear: 2000 };
+  const rents = [
+    { ...base, deposit: 50_000, monthlyRent: 0, date: '2026-10-01' },
+    { ...base, deposit: 10_000, monthlyRent: 150, date: '2026-10-05' },
+    { ...base, deposit: 20_000, monthlyRent: 100, date: '2026-10-03' },
+    { ...base, areaM2: 59.9, deposit: 5_000, monthlyRent: 120, date: '2026-09-01' },
+  ];
+  const j = summarizeJeonse(rents, [], 3);
+  expect(j.wolse!.count).toBe(3);
+  expect(j.wolse!.bands.mid).toEqual({ count: 2, deposit: 15_000, monthly: 125 });
+  expect(j.wolse!.bands.small).toEqual({ count: 1, deposit: 5_000, monthly: 120 });
+  expect(j.wolse!.byComplexArea['동|가|84']).toEqual({ count: 2, deposit: 15_000, monthly: 125 });
+  expect(j.recent!.map((r) => r.date)).toEqual(['2026-10-05', '2026-10-03', '2026-10-01']);
+});

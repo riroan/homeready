@@ -332,9 +332,18 @@ export interface JeonseSummary {
    */
   conversionPct?: number;
   conversionPairs?: number;
+  /** 월세 (보증금·월세 각각 중앙값) */
+  wolse?: {
+    count: number;
+    bands: Record<AreaBand, { count: number; deposit: number; monthly: number }>;
+    /** 단지·면적별 (키는 byComplexArea와 같다) */
+    byComplexArea: Record<string, { count: number; deposit: number; monthly: number }>;
+  };
+  /** 최근 전월세 거래 (최신순, 월세는 monthlyRent > 0) */
+  recent?: Rent[];
 }
 
-export function summarizeJeonse(rents: Rent[], trades: Trade[]): JeonseSummary {
+export function summarizeJeonse(rents: Rent[], trades: Trade[], recentLimit = 30): JeonseSummary {
   const jeonse = rents.filter((r) => r.monthlyRent === 0);
   const bands = { small: [] as number[], mid: [] as number[], large: [] as number[] };
   const byKey = new Map<string, number[]>();
@@ -367,7 +376,25 @@ export function summarizeJeonse(rents: Rent[], trades: Trade[]): JeonseSummary {
     const pct = ((r.monthlyRent * 12) / (j - r.deposit)) * 100;
     if (pct >= 1 && pct <= 20) conv.push(pct);
   }
+  const wolseRents = rents.filter((r) => r.monthlyRent > 0);
+  const wb = { small: [] as Rent[], mid: [] as Rent[], large: [] as Rent[] };
+  const wk = new Map<string, Rent[]>();
+  for (const r of wolseRents) {
+    wb[bandOf(r.areaM2)].push(r);
+    const k = complexKey(r);
+    if (!wk.has(k)) wk.set(k, []);
+    wk.get(k)!.push(r);
+  }
+  const wsum = (rs: Rent[]) => ({ count: rs.length, deposit: median(rs.map((r) => r.deposit)), monthly: median(rs.map((r) => r.monthlyRent)) });
+  const wolse = {
+    count: wolseRents.length,
+    bands: { small: wsum(wb.small), mid: wsum(wb.mid), large: wsum(wb.large) },
+    byComplexArea: Object.fromEntries([...wk].map(([k, rs]) => [k, wsum(rs)])),
+  };
+  const recent = [...rents].sort((a, b) => b.date.localeCompare(a.date) || b.deposit - a.deposit).slice(0, recentLimit);
   return {
+    wolse,
+    recent,
     conversionPct: conv.length ? Math.round(median(conv) * 10) / 10 : 0,
     conversionPairs: conv.length,
     count: jeonse.length,

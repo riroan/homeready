@@ -89,6 +89,26 @@ export function detail(lawd: string) {
       pairs: 40,
       conversionPct: 5,
       conversionPairs: 20,
+      wolse: {
+        count: 30,
+        bands: {
+          small: { count: 12, deposit: Math.round(lv * 5_000), monthly: 90 },
+          mid: { count: 15, deposit: Math.round(lv * 10_000), monthly: 150 },
+          large: { count: 0, deposit: 0, monthly: 0 },
+        },
+        byComplexArea: { '연습동|푸른숲마을|59': { count: 3, deposit: Math.round(lv * 5_000), monthly: 110 } },
+      },
+      // 최근 전월세 8건: 짝수는 전세, 홀수는 월세
+      recent: Array.from({ length: 8 }, (_, i) => ({
+        aptName: `전세단지${i + 1}`,
+        dong: '시험동',
+        areaM2: 59.9,
+        floor: 2 + i,
+        deposit: i % 2 ? 10_000 : Math.round(lv * 38_000),
+        monthlyRent: i % 2 ? 120 : 0,
+        date: `2026-11-${String(20 - i).padStart(2, '0')}`,
+        buildYear: 2005,
+      })),
       byComplexArea: { '연습동|푸른숲마을|59': Math.round(lv * 38_000), '연습동|푸른숲마을|84': Math.round(lv * 53_000) },
     },
     complexes: Array.from({ length: 9 }, (_, k) => ({

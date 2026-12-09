@@ -236,3 +236,21 @@ test('정책대출 가구 조건이 실거래가 예산 단지에도 반영되�
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('homeready.calculator.v2') ?? '{}'));
   expect(saved.household).toMatchObject({ newborn: true, newlywed: false });
 });
+
+test('실거래가: 월세 시세와 최근 전월세 거래', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  // 면적대 카드의 월세 (보증금/월세)
+  await expect(page.getByText(/^월세 .+\/150만$/)).toBeVisible();
+  const list = page.getByRole('list', { name: '최근 전월세 거래 목록' });
+  await expect(list.getByRole('listitem')).toHaveCount(5);
+  await page.getByRole('group', { name: '전월세 종류' }).getByRole('button', { name: '월세' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await expect(list.getByRole('listitem').first()).toContainText('1억/120만');
+  await page.getByRole('group', { name: '전월세 종류' }).getByRole('button', { name: '전세' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await expect(list).not.toContainText('/120만');
+  // 단지 찾기의 면적별 월세
+  await page.getByRole('button', { name: /^푸른숲마을 연습동/ }).first().click();
+  await expect(page.getByText(/^월세 .+\/110만$/)).toBeVisible();
+});

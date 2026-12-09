@@ -19,6 +19,7 @@ import {
   type DistrictOverview,
   type MarketSummary,
   type Province,
+  type Rent,
   type Trade,
 } from '@homeready/engine';
 import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
@@ -212,6 +213,72 @@ function recentChange(monthly: MarketSummary['monthly']): number | null {
   const avg = (xs: typeof m) => xs.reduce((a, x) => a + x.medianPerPyeong, 0) / xs.length;
   const prev = avg(m.slice(-6, -3));
   return prev > 0 ? avg(m.slice(-3)) / prev - 1 : null;
+}
+
+type RentKind = 'all' | 'jeonse' | 'wolse';
+/** 최근 전월세 거래 (전세·월세 골라 보기) */
+function RecentRents({ rents }: { rents: Rent[] }) {
+  const [kind, setKind] = useState<RentKind>('all');
+  const [more, setMore] = useState(false);
+  const list = rents.filter((r) => kind === 'all' || (kind === 'wolse') === r.monthlyRent > 0);
+  const shown = more ? list : list.slice(0, 5);
+  return (
+    <div className="mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-0.5 text-sm font-bold">
+          최근 전월세 거래
+          <Help term="전월세 거래">국토교통부 전월세 신고 자료예요. 갱신 계약도 들어 있어 시세보다 낮은 거래가 섞여 있을 수 있어요.</Help>
+        </p>
+        <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="전월세 종류">
+          {([['all', '전체'], ['jeonse', '전세'], ['wolse', '월세']] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => { setKind(k); setMore(false); }}
+              className={`min-h-9 rounded-md px-3 text-sm ${kind === k ? 'bg-panel font-bold shadow-sm' : 'text-mute'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p className="mt-2 text-sm text-mute">이 종류의 최근 거래가 없어요.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-line" aria-label="최근 전월세 거래 목록">
+          {shown.map((r, i) => (
+            <li key={`${r.date}-${r.aptName}-${r.floor}-${i}`} className="flex items-center gap-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-bold">{r.aptName}</p>
+                <p className="num truncate text-[13px] text-mute">
+                  {r.date.slice(2).replace(/-/g, '.')} · 전용 {m2(r.areaM2)} · {r.floor}층 · {r.dong}
+                </p>
+              </div>
+              <p className="num flex-none whitespace-nowrap text-right text-[15px] font-bold">
+                {r.monthlyRent > 0 ? (
+                  <>
+                    <span className="mr-1 text-[12px] font-normal text-mute">월세</span>
+                    {won(r.deposit)}/{won(r.monthlyRent)}
+                  </>
+                ) : (
+                  <>
+                    <span className="mr-1 text-[12px] font-normal text-mute">전세</span>
+                    {won(r.deposit)}
+                  </>
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!more && list.length > shown.length && (
+        <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4">
+          {list.length - shown.length}건 더 보기
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** 월별 거래량 막대. 이번 달은 신고 기한(30일)이 안 지나 흐리게 */
@@ -638,6 +705,12 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
                 <dd className="num mt-1 text-base font-extrabold sm:text-lg">{s.bands[b].count ? won(s.bands[b].median) : '–'}</dd>
                 <dd className="num text-[12px] text-mute">{s.bands[b].count}건</dd>
                 {j && j.bands[b].count > 0 && <dd className="num mt-1 text-[12px] text-mute">전세 {won(j.bands[b].median)}</dd>}
+                {j?.wolse && j.wolse.bands[b].count > 0 && (
+                  <dd className="text-[12px] text-mute [font-variant-numeric:tabular-nums]">
+                    월세 <span className="whitespace-nowrap">{won(j.wolse.bands[b].deposit)}</span>/<wbr />
+                    <span className="whitespace-nowrap">{won(j.wolse.bands[b].monthly)}</span>
+                  </dd>
+                )}
                 {annualIncome > 0 && s.bands[b].count > 0 && (
                   <dd className="num text-[12px] text-mute">연소득 {(s.bands[b].median / annualIncome).toFixed(1)}년치</dd>
                 )}
@@ -763,6 +836,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
               {recent.length - shown.length}건 더 보기
             </button>
           )}
+          {j?.recent && j.recent.length > 0 && <RecentRents rents={j.recent} />}
         </>
       )}
     </section>
@@ -858,6 +932,10 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
                           전세 {won(jeonse.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })]!)}
                         </span>
                       )}
+                      {(() => {
+                        const w = jeonse?.wolse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })];
+                        return w ? <span className="block text-[12px] text-mute">월세 {won(w.deposit)}/{won(w.monthly)}</span> : null;
+                      })()}
                     </td>
                     <td className="num hidden py-2 pl-3 text-right text-[13px] text-mute sm:table-cell">{won(price)}<br />{date.slice(2).replace(/-/g, '.')} · {floor}층</td>
                     <td className="py-2 pl-2 text-right">
