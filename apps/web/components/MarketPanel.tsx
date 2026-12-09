@@ -211,8 +211,21 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
   );
 }
 
-type ColorBy = 'share' | 'perPyeong' | 'jeonse' | 'jeonseRatio';
-const RANK_TITLE: Record<ColorBy, string> = { share: '살 수 있는 비율이 높은 ', perPyeong: '평당 가격이 높은 ', jeonse: '전세가 높은 ', jeonseRatio: '전세가율이 높은 ' };
+type ColorBy = 'share' | 'perPyeong' | 'jeonse' | 'jeonseRatio' | 'change';
+const RANK_TITLE: Record<ColorBy, string> = { share: '살 수 있는 비율이 높은 ', perPyeong: '평당 가격이 높은 ', jeonse: '전세가 높은 ', jeonseRatio: '전세가율이 높은 ', change: '최근 많이 오른 ' };
+/** 가격 변화 색칠: 같은 단지·면적 짝이 이만큼은 있어야 보여 준다 */
+const CHANGE_MIN_PAIRS = 5;
+/** 가격 변화 구간: 3% 넘게 내림 / 1~3% 내림 / ±1% / 1~3% 오름 / 3% 넘게 오름 */
+const CHANGE_CUTS = [-0.03, -0.01, 0.01, 0.03];
+const CHANGE_LEGEND = ['3% 넘게 내림', '1~3% 내림', '±1% 안', '1~3% 오름', '3% 넘게 오름'];
+const CHANGE_PAINT: Array<[string, number]> = [
+  ['var(--color-down)', 0.85],
+  ['var(--color-down)', 0.4],
+  ['var(--color-line)', 0.7],
+  ['var(--color-brick)', 0.4],
+  ['var(--color-brick)', 0.85],
+];
+const signedPct = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%`;
 type DetailData = { months: number; asOf?: string | null; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
 /** 지도 라벨: '강남구' → '강남', '성남시 분당구' → '분당', '중구'는 그대로 */
@@ -498,14 +511,20 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   // 전월세 자료가 없는 지역으로 바꾸면 전세 색칠은 '살 수 있는 비율'로 돌린다
   const hasJeonse = [...byCode.values()].some((d) => d.jeonse && d.jeonse.count > 0);
   const hasRatio = [...byCode.values()].some((d) => d.jeonse && d.jeonse.pairs >= 3);
+  const hasChange = [...byCode.values()].some((d) => d.change && d.change.pairs >= CHANGE_MIN_PAIRS);
   const colorBy: ColorBy =
-    (colorByPicked === 'jeonse' && !hasJeonse) || (colorByPicked === 'jeonseRatio' && !hasRatio) ? 'share' : colorByPicked;
+    (colorByPicked === 'jeonse' && !hasJeonse) || (colorByPicked === 'jeonseRatio' && !hasRatio) || (colorByPicked === 'change' && !hasChange) ? 'share' : colorByPicked;
   const values = useMemo(() => {
     const out = new Map<string, number>();
     for (const [code, d] of byCode) {
       if (colorBy === 'jeonse') {
         const j = mapBand === 'all' ? d.jeonse : d.jeonse?.bands[mapBand];
         if (j && j.count > 0) out.set(code, j.median);
+        continue;
+      }
+      if (colorBy === 'change') {
+        // 같은 단지·면적끼리 비교해 면적대와 상관없이 지역 전체 값
+        if (d.change && d.change.pairs >= CHANGE_MIN_PAIRS) out.set(code, d.change.pct);
         continue;
       }
       if (colorBy === 'jeonseRatio') {
@@ -522,14 +541,19 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   // 평당가는 구간을 데이터 분위로 나눈다, 비율은 0~100%를 고르게
   const cuts = useMemo(() => {
     if (colorBy === 'share') return Array.from({ length: BINS - 1 }, (_, i) => (i + 1) / BINS);
+    if (colorBy === 'change') return CHANGE_CUTS;
     const q = quantiles([...values.values()], BINS);
     return q.slice(1, BINS);
   }, [colorBy, values]);
   const binOf = (v: number) => cuts.filter((c) => v >= c).length;
   const fillVar = colorBy === 'share' ? 'var(--color-ok)' : colorBy === 'perPyeong' ? 'var(--color-brick)' : 'var(--color-warn)';
-  const fmt = (v: number) => (colorBy === 'share' || colorBy === 'jeonseRatio' ? pct(v) : won(v));
+  /** 칸 색과 진하기. 가격 변화는 내림(파랑)·보합(회색)·오름(빨강) */
+  const paint = (bin: number): [string, number] => (colorBy === 'change' ? CHANGE_PAINT[bin]! : [fillVar, 0.14 + bin * 0.17]);
+  const fmt = (v: number) => (colorBy === 'change' ? signedPct(v) : colorBy === 'share' || colorBy === 'jeonseRatio' ? pct(v) : won(v));
   const legend = cuts.length
-    ? colorBy === 'share'
+    ? colorBy === 'change'
+      ? CHANGE_LEGEND
+      : colorBy === 'share'
       ? ['20% 미만', '20~40%', '40~60%', '60~80%', '80% 이상']
       : [`${fmt(cuts[0]!)} 미만`, ...cuts.slice(0, -1).map((c, i) => `${fmt(c)}~${fmt(cuts[i + 1]!)}`), `${fmt(cuts[cuts.length - 1]!)} 이상`]
     : [];
@@ -538,7 +562,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const ranking = places.filter((d) => values.has(d.code))
     .map((d) => ({ d, v: values.get(d.code)! }))
     .sort((a, b) => b.v - a.v);
-  const rankMax = Math.max(1e-9, ...ranking.map((r) => r.v));
+  const rankMax = Math.max(1e-9, ...ranking.map((r) => Math.abs(r.v)));
   const selected = places.find((d) => d.name === district && province === area);
   const pickedPlace = selected;
   const pick = (name: string) => {
@@ -601,6 +625,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                   ['perPyeong', '평당 가격'],
                   ...(hasJeonse ? ([['jeonse', '전세 중앙값']] as Array<[ColorBy, string]>) : []),
                   ...(hasRatio ? ([['jeonseRatio', '전세가율']] as Array<[ColorBy, string]>) : []),
+                  ...(hasChange ? ([['change', '최근 가격 변화']] as Array<[ColorBy, string]>) : []),
                 ]}
                 onChange={setColorBy}
               />
@@ -615,6 +640,14 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
               />
             </div>
           </div>
+        )}
+        {overview?.state === 'ok' && colorBy === 'change' && (
+          <p className="mt-1 flex items-center gap-0.5 text-sm text-mute">
+            같은 단지·같은 면적의 첫 달과 그 뒤 거래를 비교한 변화 (면적 선택과 상관없음)
+            <Help term="최근 가격 변화">
+              {`최근 3개월 중 첫 달 거래와 그 뒤 두 달 거래를 같은 단지·같은 면적끼리 짝지어 중앙값 변화율을 구하고, 그 변화율들의 중앙값을 보여 줘요. 비싼 단지 거래가 한 달에 몰려도 값이 튀지 않게 하려는 거예요. 짝이 ${CHANGE_MIN_PAIRS}곳 미만인 지역은 비워 둬요. 이번 달은 신고가 덜 들어와 있어 거래가 적어요.`}
+            </Help>
+          </p>
         )}
         {overview?.state === 'ok' && colorBy === 'share' && (
           <p className="mt-1 text-sm text-mute">
@@ -649,7 +682,9 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                     ? `${d.name}, 평당 ${won(v)}, 거래 ${o.count}건`
                     : colorBy === 'jeonse'
                       ? `${d.name}, 전세 중앙값 ${won(v)}, 전세 ${o.jeonse?.count ?? 0}건`
-                      : `${d.name}, 전세가율 ${pct(v)}`;
+                      : colorBy === 'change'
+                        ? `${d.name}, 같은 단지·면적 가격 변화 ${signedPct(v)} (${o.change?.pairs ?? 0}곳 비교)`
+                        : `${d.name}, 전세가율 ${pct(v)}`;
             return (
               <g
                 key={d.code}
@@ -670,8 +705,8 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 <path d={d.d} fill="var(--color-panel)" stroke="none" />
                 <path
                   d={d.d}
-                  fill={v === undefined ? 'transparent' : fillVar}
-                  fillOpacity={v === undefined ? 0 : 0.14 + binOf(v) * 0.17}
+                  fill={v === undefined ? 'transparent' : paint(binOf(v))[0]}
+                  fillOpacity={v === undefined ? 0 : paint(binOf(v))[1]}
                   stroke={on ? 'var(--color-ink)' : 'var(--color-line)'}
                   strokeWidth={on ? 4 : 1.5}
                   strokeLinejoin="round"
@@ -707,7 +742,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-mute" aria-label="색 범례">
             {legend.map((l, i) => (
               <li key={l} className="flex items-center gap-1.5">
-                <span className="inline-block size-3 rounded-sm" style={{ background: fillVar, opacity: 0.14 + i * 0.17 }} aria-hidden />
+                <span className="inline-block size-3 rounded-sm" style={{ background: paint(i)[0], opacity: paint(i)[1] }} aria-hidden />
                 <span className="num">{l}</span>
               </li>
             ))}
@@ -729,7 +764,10 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                     <span className="num w-5 text-right text-[12px] text-mute">{i + 1}</span>
                     <span className={`flex-none ${area === 'seoul' ? 'w-16' : 'w-28'}`}>{d.name}</span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
-                      <span className="block h-full rounded-full" style={{ width: `${(v / rankMax) * 100}%`, background: fillVar }} />
+                      <span
+                        className="block h-full rounded-full"
+                        style={{ width: `${(Math.abs(v) / rankMax) * 100}%`, background: colorBy === 'change' ? (v < 0 ? 'var(--color-down)' : 'var(--color-brick)') : fillVar }}
+                      />
                     </span>
                     <span className="num w-[72px] text-right text-[13px]">{fmt(v)}</span>
                   </button>

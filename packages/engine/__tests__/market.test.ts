@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -150,6 +150,20 @@ test('빌라는 이름에 지번을 붙여 같은 이름 건물을 나눈다', (
   ]);
   expect(ts.map((t) => t.aptName)).toEqual(['현대빌라 (100-1)', '현대빌라 (200-3)', '이름 없는 빌라 (300)', '그린빌라']);
   expect(groupByComplex(ts)).toHaveLength(4);
+});
+
+test('같은 단지·면적 기준 가격 변화', () => {
+  const mk = (name: string, date: string, price: number, areaM2 = 84.9) => ({ aptName: name, dong: '동', jibun: '', areaM2, floor: 3, price, date, buildYear: 2000 });
+  const ts = [
+    mk('가', '2026-09-05', 100_000), mk('가', '2026-10-05', 103_000), mk('가', '2026-11-05', 105_000), // +4%
+    mk('나', '2026-09-10', 50_000), mk('나', '2026-11-10', 51_000), // +2%
+    mk('다', '2026-10-01', 300_000), // 첫 달 거래가 없어 비교에서 빠진다 (비싼 단지가 몰려도 값이 튀지 않음)
+    mk('라', '2026-09-01', 60_000), mk('라', '2026-10-01', 59_000, 59.9), // 면적이 달라 빠진다
+  ];
+  const c = pairedChange(ts)!;
+  expect(c.pairs).toBe(2);
+  expect(c.pct).toBeCloseTo((0.04 + 0.02) / 2, 6);
+  expect(pairedChange([mk('가', '2026-09-05', 1), mk('가', '2026-09-20', 2)])).toBeUndefined();
 });
 
 test('매매가 분포', () => {

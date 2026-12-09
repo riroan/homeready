@@ -239,6 +239,32 @@ export interface DistrictOverview {
   bands?: Record<AreaBand, { count: number; medianPerPyeong: number; q: number[] }>;
   /** 전세 (전월세 자료를 받았을 때만) */
   jeonse?: { count: number; median: number; bands: Record<AreaBand, { count: number; median: number }>; ratio: number; pairs: number };
+  /** 가격 변화: 같은 단지·면적의 첫 달 대비 그 뒤 달 중앙값 변화율의 중앙값 (pairs = 비교한 단지·면적 수) */
+  change?: { pct: number; pairs: number };
+}
+
+/**
+ * 같은 단지·면적끼리 첫 달과 그 뒤 달의 중앙값을 비교해 변화율의 중앙값을 낸다.
+ * 비싼 단지 거래가 몰린 달에 값이 튀는 것(구성 효과)을 줄이려는 것. 달이 하나뿐이면 undefined.
+ */
+export function pairedChange(trades: Trade[]): { pct: number; pairs: number } | undefined {
+  const months = [...new Set(trades.map((t) => t.date.slice(0, 7)))].sort();
+  if (months.length < 2) return undefined;
+  const first = months[0]!;
+  const early = new Map<string, number[]>();
+  const late = new Map<string, number[]>();
+  for (const t of trades) {
+    const k = `${t.dong}|${t.aptName}|${t.buildYear}|${Math.floor(t.areaM2)}`;
+    const m = t.date.slice(0, 7) === first ? early : late;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k)!.push(t.price);
+  }
+  const ratios: number[] = [];
+  for (const [k, xs] of early) {
+    const ys = late.get(k);
+    if (ys) ratios.push(median(ys) / median(xs) - 1);
+  }
+  return ratios.length ? { pct: median(ratios), pairs: ratios.length } : undefined;
 }
 
 export function districtOverview(code: string, trades: Trade[], rents?: Rent[] | null): DistrictOverview {
@@ -255,6 +281,7 @@ export function districtOverview(code: string, trades: Trade[], rents?: Rent[] |
     q: quantiles(trades.map((t) => t.price)).map(Math.round),
     bands: { small: band('small'), mid: band('mid'), large: band('large') },
     ...(rents ? { jeonse: jeonseOverview(rents, trades) } : {}),
+    ...(pairedChange(trades) ? { change: pairedChange(trades) } : {}),
   };
 }
 

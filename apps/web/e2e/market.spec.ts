@@ -366,3 +366,15 @@ test('실거래가: 매매가 분포와 최대 매매가 표시', async ({ page 
   else await bars.getByRole('listitem').nth(3).hover();
   await expect(page.getByText('7억~8억 · 45건 (25%)')).toBeVisible();
 });
+
+test('실거래가 지도: 최근 가격 변화로 색칠', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.locator('#market-color').click();
+  await page.getByRole('option', { name: '최근 가격 변화' }).click();
+  await expect(page.getByRole('list', { name: '색 범례' })).toContainText('3% 넘게 오름');
+  await expect(page.getByText('최근 많이 오른 구')).toBeVisible();
+  const map = page.locator('svg[aria-label="서울 구 지도"]');
+  await expect(map.getByRole('button', { name: /같은 단지·면적 가격 변화 \+4\.0%/ }).first()).toBeAttached();
+  await expect(map.getByRole('button', { name: /같은 단지·면적 가격 변화 −4\.0%/ }).first()).toBeAttached();
+});

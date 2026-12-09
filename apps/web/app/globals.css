@@ -10,6 +10,8 @@
   --color-brick-soft: #f6d9d2;
   --color-ok: #2f6b3a;
   --color-warn: #9a5b00;
+  /* 가격 내림 (오름은 brick) */
+  --color-down: #2a62a8;
   --font-sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 
@@ -24,6 +26,7 @@
     --color-brick-soft: #4a2219;
     --color-ok: #7fd08c;
     --color-warn: #f2b45a;
+    --color-down: #6fa4ef;
   }
 }
 
@@ -42,7 +45,7 @@ input, select { font-size: 16px; }
 @media print {
   :root {
     --color-stone: #fff; --color-ink: #141210; --color-mute: #5d5750; --color-line: #cfc9c1;
-    --color-panel: #fff; --color-brick: #b02f18; --color-brick-soft: #f6d9d2; --color-ok: #2f6b3a;
+    --color-panel: #fff; --color-brick: #b02f18; --color-brick-soft: #f6d9d2; --color-ok: #2f6b3a; --color-down: #2a62a8;
   }
   html { color-scheme: light; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

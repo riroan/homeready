@@ -35,6 +35,8 @@ export function overview(region = 'seoul') {
             { count: 60, medianPerPyeong: Math.round(4_000 * lv * (1 + k * 0.05)), q: Array.from({ length: 21 }, (_, i) => Math.round(base * (0.35 + k * 0.35 + i * 0.04))) },
           ]),
         ),
+        // 가격 변화 −4%~+4%, 첫 곳은 비교한 짝이 적어 비워 둔다
+        change: { pct: ((i % 9) - 4) / 100, pairs: i === 0 ? 2 : 12 },
         // 서울만 전세 자료가 있다 (경기는 전월세 API 실패 상황)
         ...(region === 'seoul'
           ? {
