@@ -28,6 +28,7 @@
 }
 
 html { color-scheme: light dark; }
+*, ::before, ::after { min-width: 0; }
 body { background: var(--color-stone); color: var(--color-ink); word-break: keep-all; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 input, select { font-size: 16px; }

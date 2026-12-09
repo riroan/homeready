@@ -42,9 +42,10 @@ describe('한도 늘리는 방법', () => {
     for (let i = 0; i < levers.length; i++) {
       expect(levers[i]!.gain).toBeGreaterThan(0);
       expect(levers[i]!.loan).toBe(base + levers[i]!.gain);
-      if (i > 0) expect(levers[i]!.gain).toBeLessThanOrEqual(levers[i - 1]!.gain);
+      if (i > 0 && levers[i]!.id !== 'nonBank') expect(levers[i]!.gain).toBeLessThanOrEqual(levers[i - 1]!.gain);
     }
     expect(levers.map((l) => l.id)).toContain('fixedRate');
+    expect(levers.at(-1)!.id).toBe('nonBank');
     expect(levers.find((l) => l.id === 'repayCredit')?.cashCost).toBe(3_000);
   });
   test('LTV 0%(다주택)면 어떤 방법도 한도를 못 늘림', () => {

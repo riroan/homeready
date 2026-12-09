@@ -1,0 +1,363 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  amortize,
+  calcPurchase,
+  findLevers,
+  formatManwon as won,
+  getRuleSetById,
+  purchaseSchedule,
+  savingsPlan,
+  type Province,
+  type PurchaseInput,
+  type PurchaseResult,
+  type RepaymentMethod,
+  type RuleSet,
+} from '@homeready/engine';
+import { LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
+
+const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' } as const;
+
+/* ───────── 한도 늘리는 방법 ───────── */
+export function LeversPanel({ input, rules, result, onApply }: {
+  input: PurchaseInput;
+  rules: RuleSet;
+  result: PurchaseResult;
+  onApply: (patch: Partial<PurchaseInput>) => void;
+}) {
+  const levers = useMemo(() => findLevers(input, rules), [input, rules]);
+  const patchOf: Record<string, Partial<PurchaseInput>> = {
+    fixedRate: { rateType: 'fixed' },
+    periodicRate: { rateType: 'periodic' },
+    repayCredit: { creditBalance: 0, cash: Math.max(0, input.cash - input.creditBalance) },
+    halfCredit: { creditBalance: input.creditBalance - Math.round(input.creditBalance / 2), cash: Math.max(0, input.cash - Math.round(input.creditBalance / 2)) },
+    longerTerm: { termYears: rules.maxTermYears[input.region] },
+    nonBank: { lender: 'nonBank' },
+    incomeUp: { annualIncome: Math.round(input.annualIncome * 1.1) },
+  };
+  const maxGain = Math.max(1, ...levers.map((l) => l.gain));
+
+  if (result.ltvPct === 0) {
+    return <p className="text-mute">이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아 늘릴 방법이 없습니다. 기존 주택을 처분하는 조건으로 바꾸거나 비규제 지역을 검토해 보세요.</p>;
+  }
+  if (levers.length === 0) {
+    return (
+      <p className="text-mute">
+        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>이 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않습니다.
+        {result.binding === 'cap' && ' 시가 구간별 총액 한도는 소득과 상관없이 고정입니다.'}
+        {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법입니다.'}
+      </p>
+    );
+  }
+  return (
+    <div>
+      <p className="mb-4 text-mute">지금 한도 {won(result.loan)}을 결정하는 것은 {LIMIT_NAME[result.binding]}입니다. 하나씩 바꿨을 때 한도가 얼마나 늘어나는지 계산했어요.</p>
+      <ul className="grid gap-3">
+        {levers.map((l) => (
+          <li key={l.id} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <b>{l.label}</b>
+                <span className="num font-bold text-brick">+{won(l.gain)}</span>
+                <span className="num text-sm text-mute">→ {won(l.loan)}</span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded bg-line/60">
+                <div className="h-full rounded bg-brick" style={{ width: `${(l.gain / maxGain) * 100}%` }} />
+              </div>
+              <p className="mt-1.5 text-[13px] text-mute">
+                {l.caveat}
+                {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}이 한도를 결정합니다.
+              </p>
+            </div>
+            {patchOf[l.id] && (
+              <button type="button" onClick={() => onApply(patchOf[l.id]!)} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
+                적용해 보기
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ───────── 대금 일정 ───────── */
+export function SchedulePanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const [depositPct, setDeposit] = useState(10);
+  const [middlePct, setMiddle] = useState(0);
+  const [balanceDays, setBalanceDays] = useState(60);
+  const s = useMemo(
+    () => purchaseSchedule(result, input.cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }),
+    [result, input.cash, depositPct, middlePct, balanceDays],
+  );
+  const today = new Date();
+  const dateOf = (d: number) => {
+    const t = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d);
+    return `${t.getMonth() + 1}월 ${t.getDate()}일`;
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <NumberInput id="dep" label="계약금 비율" unit="%" value={depositPct} step={1} onChange={(v) => setDeposit(Math.min(100, v))} />
+        <NumberInput id="mid" label="중도금 비율" unit="%" value={middlePct} step={5} onChange={(v) => setMiddle(Math.min(90, v))} />
+        <NumberInput id="bal" label="계약 후 잔금까지" unit="일" value={balanceDays} step={10} onChange={(v) => setBalanceDays(Math.max(1, v))} />
+        <p className="text-[13px] text-mute">오늘 계약한다고 가정한 날짜입니다. 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 합니다.</p>
+      </div>
+      <div>
+        <ol className="relative grid gap-0 border-l-2 border-ink pl-5">
+          {s.steps.map((st) => {
+            const short = s.firstShortfall === st.id;
+            return (
+              <li key={st.id} className="relative pb-5 last:pb-0">
+                <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ${short ? 'bg-brick' : 'bg-ink'}`} />
+                <div className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="text-sm text-mute tabular-nums">{dateOf(st.day)}{st.day > 0 ? ` (D+${st.day})` : ' (계약일)'}</span>
+                  <b className="text-lg">{st.label}</b>
+                  <span className="num font-bold">{won(st.amount)}</span>
+                </div>
+                <p className="mt-0.5 text-sm tabular-nums">
+                  내 현금 {won(st.fromCash)}
+                  {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
+                </p>
+                <p className="text-[13px] text-mute">{st.note}</p>
+                {short && <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">여기서 현금이 {won(st.cashUsedToDate - input.cash)} 모자랍니다.</p>}
+              </li>
+            );
+          })}
+        </ol>
+        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(input.cash - s.steps.at(-1)!.cashUsedToDate)}이 남습니다.</p>}
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 상환 계획 ───────── */
+export function RepaymentPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const [method, setMethod] = useState<RepaymentMethod>('equalPayment');
+  const eq = useMemo(() => amortize(result.loan, input.ratePct, result.termYears, 'equalPayment'), [result.loan, input.ratePct, result.termYears]);
+  const pr = useMemo(() => amortize(result.loan, input.ratePct, result.termYears, 'equalPrincipal'), [result.loan, input.ratePct, result.termYears]);
+  const a = method === 'equalPayment' ? eq : pr;
+  if (result.loan <= 0) return <p className="text-mute">대출이 없어 상환 계획이 없습니다.</p>;
+  const xs = ['0', ...a.years.map((y) => `${y.year}년`)];
+  const monthlyIncome = input.annualIncome / 12;
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {(
+          [
+            ['equalPayment', '원리금균등'],
+            ['equalPrincipal', '원금균등'],
+          ] as const
+        ).map(([m, t]) => (
+          <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)} className={`min-h-11 rounded-lg border px-4 text-[15px] ${method === m ? 'border-ink bg-ink text-stone' : 'border-line bg-stone'}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9em,1fr))] gap-3">
+        {[
+          ['첫 달 상환액', won(a.firstMonthly)],
+          ['마지막 달 상환액', won(a.lastMonthly)],
+          ['총이자', won(a.totalInterest)],
+          ['첫 달 ÷ 월소득', `${monthlyIncome > 0 ? ((a.firstMonthly / monthlyIncome) * 100).toFixed(0) : 0}%`],
+        ].map(([k, v]) => (
+          <div key={k} className="border-t-2 border-ink pt-1.5">
+            <b className="num block text-xl">{v}</b>
+            <span className="text-[13px] text-mute">{k}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-mute">
+        원금균등은 총이자가 {won(eq.totalInterest - pr.totalInterest)} 적지만 첫 달 부담이 {won(pr.firstMonthly - eq.firstMonthly)} 큽니다.
+        DSR 한도는 원리금균등 기준으로 계산했습니다.
+      </p>
+      <div className="mt-4">
+        <LineChart
+          xLabels={xs}
+          format={(v) => won(v)}
+          series={[
+            { label: '대출 잔액', values: [result.loan, ...a.years.map((y) => y.balance)], color: 'var(--color-brick)', area: true },
+            { label: '낸 이자 누계', values: [0, ...a.years.map((_, i) => a.years.slice(0, i + 1).reduce((s, y) => s + y.interest, 0))], color: 'var(--color-ink)', dashed: true },
+          ]}
+        />
+      </div>
+      <details className="mt-3 text-sm">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">연도별 표 보기</summary>
+        <div className="max-h-80 overflow-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
+                <th className="py-1.5">연차</th>
+                <th className="py-1.5 text-right">원금</th>
+                <th className="py-1.5 text-right">이자</th>
+                <th className="py-1.5 text-right">연말 잔액</th>
+              </tr>
+            </thead>
+            <tbody>
+              {a.years.map((y) => (
+                <tr key={y.year} className="border-b border-line">
+                  <td className="py-1.5">{y.year}년</td>
+                  <td className="num py-1.5 text-right">{won(y.principal)}</td>
+                  <td className="num py-1.5 text-right">{won(y.interest)}</td>
+                  <td className="num py-1.5 text-right">{won(y.balance)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/* ───────── 저축 로드맵 ───────── */
+export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: RuleSet }) {
+  const [monthly, setMonthly] = useState(300);
+  const [ret, setRet] = useState(3);
+  const [growth, setGrowth] = useState(2);
+  const [incomeGrowth, setIncomeGrowth] = useState(3);
+  const plan = useMemo(
+    () => savingsPlan(input, { monthlySaving: monthly, annualReturnPct: ret, priceGrowthPct: growth, incomeGrowthPct: incomeGrowth, maxMonths: 360 }, rules),
+    [input, monthly, ret, growth, incomeGrowth, rules],
+  );
+  const today = new Date();
+  const when = (m: number) => {
+    const d = new Date(today.getFullYear(), today.getMonth() + m, 1);
+    return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+  };
+  const pts = plan.points;
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <MoneyInput id="monthly" label="매달 모으는 돈" value={monthly} onChange={setMonthly} steps={[50, 100]} />
+        <NumberInput id="ret" label="모은 돈 연 수익률" unit="%" value={ret} step={0.5} onChange={setRet} />
+        <NumberInput id="growth" label="목표 집값 연 상승률" unit="%" value={growth} step={0.5} onChange={setGrowth} />
+        <NumberInput id="incg" label="소득·저축 연 증가율" unit="%" value={incomeGrowth} step={0.5} onChange={setIncomeGrowth} />
+        <p className="text-[13px] text-mute">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산합니다. 규제는 지금 기준으로 고정했어요.</p>
+      </div>
+      <div>
+        {plan.months === 0 ? (
+          <p className="text-2xl font-extrabold">지금 바로 살 수 있어요.</p>
+        ) : plan.months === null ? (
+          <div>
+            <p className="text-2xl font-extrabold">30년 안에는 어렵습니다.</p>
+            <p className="mt-1 text-mute">집값 상승 속도가 저축 속도보다 빠릅니다. 월 저축을 늘리거나 목표 집값을 낮춰 보세요.</p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-sm text-mute">목표 달성 시점</p>
+            <p className="text-[clamp(28px,4vw,40px)] font-extrabold leading-tight">
+              {when(plan.months)} <span className="text-mute">· {Math.floor(plan.months / 12) > 0 ? `${Math.floor(plan.months / 12)}년 ` : ''}{plan.months % 12 > 0 ? `${plan.months % 12}개월` : ''} 뒤</span>
+            </p>
+            {plan.atGoal && (
+              <p className="mt-1 text-sm text-mute tabular-nums">
+                그때 집값 {won(plan.atGoal.price)} · 대출 {won(plan.atGoal.loan)} · 필요 현금 {won(plan.atGoal.cashNeeded)}
+              </p>
+            )}
+          </div>
+        )}
+        {pts.length > 1 && (
+          <div className="mt-4">
+            <LineChart
+              xLabels={pts.map((p) => (p.month === 0 ? '지금' : `${Math.round(p.month / 12)}년`))}
+              format={(v) => won(v)}
+              marker={plan.months && plan.months > 0 ? { at: (pts.length - 1) * (plan.months / pts.at(-1)!.month), label: '목표 달성' } : undefined}
+              series={[
+                { label: '모은 현금', values: pts.map((p) => p.cash), color: 'var(--color-brick)', area: true },
+                { label: '필요한 현금', values: pts.map((p) => p.cashNeeded), color: 'var(--color-ink)', dashed: true },
+              ]}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 시나리오 비교 ───────── */
+export interface Scenario {
+  id: string;
+  name: string;
+  input: PurchaseInput;
+  scenario2027: boolean;
+  place: string;
+  province: Province;
+  district: string;
+}
+
+export function ComparePanel({ scenarios, current, onSave, onLoad, onRemove }: {
+  scenarios: Scenario[];
+  current: { name: string };
+  onSave: (name: string) => void;
+  onLoad: (s: Scenario) => void;
+  onRemove: (id: string) => void;
+}) {
+  const [name, setName] = useState('');
+  const rows = scenarios.map((s) => ({ s, r: calcPurchase(s.input, getRuleSetById(s.scenario2027 ? '2027H1-provisional' : '2026H2')) }));
+  const bestLoan = Math.max(0, ...rows.map((x) => x.r.loan));
+  const bestCash = Math.min(...rows.map((x) => x.r.cashNeeded));
+  const metrics: Array<[string, (x: (typeof rows)[number]) => React.ReactNode]> = [
+    ['위치', (x) => x.s.place],
+    ['매매가', (x) => won(x.r.price)],
+    ['최대 대출', (x) => <span className={x.r.loan === bestLoan && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.loan)}</span>],
+    ['결정 요인', (x) => (x.r.loan <= 0 ? '대출 불가' : LIMIT_NAME[x.r.binding])],
+    ['필요한 현금', (x) => <span className={x.r.cashNeeded === bestCash && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.cashNeeded)}</span>],
+    ['현금 여유·부족', (x) => (x.r.cashGap >= 0 ? `+${won(x.r.cashGap)}` : `−${won(-x.r.cashGap)}`)],
+    ['월 상환액', (x) => won(x.r.monthlyPayment)],
+    ['취득세 등 부대비용', (x) => won(x.r.costs.total)],
+  ];
+  return (
+    <div>
+      <form
+        className="mb-4 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(name.trim() || current.name);
+          setName('');
+        }}
+      >
+        <div className="min-w-[14em] flex-1">
+          <label htmlFor="scName" className={labelCls}>지금 조건을 저장할 이름</label>
+          <input id="scName" value={name} onChange={(e) => setName(e.target.value)} placeholder={current.name} className={field} maxLength={30} />
+        </div>
+        <button type="submit" disabled={scenarios.length >= 6} className="min-h-11 rounded-lg bg-ink px-4 font-bold text-stone disabled:opacity-40">
+          비교에 추가
+        </button>
+      </form>
+      {scenarios.length >= 6 && <p className="mb-3 text-sm text-mute">최대 6개까지 저장할 수 있어요. 하나를 지우면 다시 추가할 수 있습니다.</p>}
+      {rows.length === 0 ? (
+        <p className="text-mute">서울 9억과 경기 9억, 생애최초와 일반처럼 조건을 바꿔 가며 저장하면 여기에 나란히 비교됩니다.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b-2 border-ink text-left">
+                <th className="w-[8.5em] py-2 text-[13px] font-bold text-mute">항목</th>
+                {rows.map(({ s }) => (
+                  <th key={s.id} className="py-2 pr-3 align-bottom">
+                    <span className="block font-bold">{s.name}</span>
+                    <span className="mt-1 flex gap-2 text-[13px] font-normal">
+                      <button type="button" onClick={() => onLoad(s)} className="min-h-8 underline">불러오기</button>
+                      <button type="button" onClick={() => onRemove(s.id)} className="min-h-8 text-mute underline">삭제</button>
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {metrics.map(([label, get]) => (
+                <tr key={label} className="border-b border-line">
+                  <td className="py-2 text-mute">{label}</td>
+                  {rows.map((x) => (
+                    <td key={x.s.id} className="num py-2 pr-3">{get(x)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

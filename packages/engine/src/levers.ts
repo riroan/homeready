@@ -20,7 +20,7 @@ type Input = BorrowerInput & { price: number };
 
 /**
  * 한도를 늘릴 수 있는 방법을 하나씩 적용해 본다.
- * 한도가 늘어나는 방법만, 늘어나는 금액이 큰 순서로 돌려준다.
+ * 한도가 늘어나는 방법만, 늘어나는 금액이 큰 순서로 돌려준다. 2금융권은 항상 마지막.
  */
 export function findLevers(input: Input, rules: RuleSet): Lever[] {
   const base = calcLoanLimit(input, rules);
@@ -55,5 +55,7 @@ export function findLevers(input: Input, rules: RuleSet): Lever[] {
     annualIncome: Math.round(input.annualIncome * 1.1),
   });
 
-  return out.sort((a, b) => b.gain - a.gain);
+  // 2금융권은 금리 부담이 커서 늘어나는 금액과 관계없이 마지막에 보여준다.
+  const last = (l: Lever) => (l.id === 'nonBank' ? 1 : 0);
+  return out.sort((a, b) => last(a) - last(b) || b.gain - a.gain);
 }
