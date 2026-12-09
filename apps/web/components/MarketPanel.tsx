@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AREA_BANDS,
   LAWD_CODES,
@@ -644,7 +644,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
               <tr className="text-left text-[12px] text-mute">
                 <th className="py-1 font-normal">전용</th>
                 <th className="py-1 text-right font-normal">매매 중앙값</th>
-                <th className="py-1 text-right font-normal">최근</th>
+                <th className="hidden py-1 text-right font-normal sm:table-cell">최근</th>
                 <th className="py-1"><span className="sr-only">계산</span></th>
               </tr>
             </thead>
@@ -654,7 +654,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
                 return (
                   <tr key={a.areaM2}>
                     <td className="num py-2">{a.areaM2}㎡ <span className="text-[12px] text-mute">{a.count}건</span></td>
-                    <td className="num py-2 text-right">
+                    <td className="num py-2 pl-2 text-right">
                       <b className={a.median > maxPrice ? 'text-mute' : ''}>{won(a.median)}</b>
                       {jeonse?.byComplexArea[jeonseKey({ dong: picked.dong, aptName: picked.aptName, areaM2: a.areaM2 })] !== undefined && (
                         <span className="block text-[12px] text-mute">
@@ -662,13 +662,13 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
                         </span>
                       )}
                     </td>
-                    <td className="num py-2 text-right text-[13px] text-mute">{won(price)}<br />{date.slice(2).replace(/-/g, '.')} · {floor}층</td>
+                    <td className="num hidden py-2 pl-3 text-right text-[13px] text-mute sm:table-cell">{won(price)}<br />{date.slice(2).replace(/-/g, '.')} · {floor}층</td>
                     <td className="py-2 pl-2 text-right">
                       <button
                         type="button"
                         onClick={() => onUsePrice({ aptName: picked.aptName, dong: picked.dong, jibun: '', areaM2, floor, price: a.median, date, buildYear: picked.buildYear })}
                         aria-label={`이 값으로: ${picked.aptName} ${a.areaM2}㎡ 중앙값 ${won(a.median)}`}
-                        className="min-h-11 rounded-lg border border-line px-3 text-sm hover:border-ink"
+                        className="min-h-11 whitespace-nowrap rounded-lg border border-line px-3 text-sm hover:border-ink"
                       >
                         이 값으로
                       </button>
@@ -678,8 +678,117 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
               })}
             </tbody>
           </table>
+          <ComplexDots key={complexId(picked)} complex={picked} maxPrice={maxPrice} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** 단지 한 면적의 거래를 날짜·가격 점으로 */
+function ComplexDots({ complex, maxPrice }: { complex: Complex; maxPrice: number }) {
+  const areas = complexAreas(complex);
+  const [sel, setSel] = useState(() => [...areas].sort((a, b) => b.count - a.count)[0]?.areaM2 ?? 0);
+  const [hover, setHover] = useState<number | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(560);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const pts = complex.trades.filter((t) => Math.floor(t[1]) === sel).slice().reverse();
+  if (pts.length < 2) return null;
+  const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
+  const d0 = day(pts[0]![0]);
+  const d1 = Math.max(d0 + 1, day(pts[pts.length - 1]![0]));
+  const prices = pts.map((t) => t[3]);
+  const lo = Math.min(...prices);
+  const hi = Math.max(...prices);
+  const span = Math.max(hi - lo, hi * 0.04);
+  const min = lo - span * 0.2;
+  const max = hi + span * 0.2;
+  const H = 150;
+  const pad = { l: 10, r: 10, t: 12, b: 22 };
+  const x = (d: string) => pad.l + ((day(d) - d0) / (d1 - d0)) * (w - pad.l - pad.r);
+  const y = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
+  const h = hover === null ? null : pts[hover]!;
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <p className="mr-1 text-sm font-bold">거래 흐름</p>
+        {areas.length > 1 &&
+          areas.map((a) => (
+            <button
+              key={a.areaM2}
+              type="button"
+              aria-pressed={sel === a.areaM2}
+              onClick={() => { setSel(a.areaM2); setHover(null); }}
+              className={`num min-h-9 rounded-full border px-3 text-[13px] ${sel === a.areaM2 ? 'border-ink bg-ink text-stone' : 'border-line text-mute hover:text-ink'}`}
+            >
+              {a.areaM2}㎡
+            </button>
+          ))}
+      </div>
+      <div ref={ref} className="relative mt-2">
+        <svg width={w} height={H} role="img" aria-label={`전용 ${sel}㎡ 거래 ${pts.length}건, ${won(lo)}~${won(hi)}`} className="block">
+          {[lo, hi].map((g) => (
+            <g key={g}>
+              <line x1={pad.l} x2={w - pad.r} y1={y(g)} y2={y(g)} stroke="var(--color-line)" strokeWidth={1} />
+              <text x={w - pad.r} y={y(g) - 4} textAnchor="end" fontSize={12} fill="var(--color-mute)" style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4 }}>
+                {won(g)}
+              </text>
+            </g>
+          ))}
+          {maxPrice > min && maxPrice < max && (
+            <g>
+              <line x1={pad.l} x2={w - pad.r} y1={y(maxPrice)} y2={y(maxPrice)} stroke="var(--color-ok)" strokeWidth={1.5} strokeDasharray="5 4" />
+              <text x={pad.l} y={y(maxPrice) - 4} fontSize={12} fill="var(--color-ok)" style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4 }}>
+                내 최대 {won(maxPrice)}
+              </text>
+            </g>
+          )}
+          {pts.map((t, i) => (
+            <circle
+              key={i}
+              cx={x(t[0])}
+              cy={y(t[3])}
+              r={hover === i ? 6 : 4.5}
+              fill="var(--color-brick)"
+              stroke="var(--color-panel)"
+              strokeWidth={2}
+            />
+          ))}
+          {/* 점보다 넓은 손가락 영역 */}
+          {pts.map((t, i) => (
+            <circle
+              key={`hit-${i}`}
+              cx={x(t[0])}
+              cy={y(t[3])}
+              r={14}
+              fill="transparent"
+              onPointerEnter={() => setHover(i)}
+              onPointerDown={() => setHover(i)}
+              onPointerLeave={() => setHover((v) => (v === i ? null : v))}
+            />
+          ))}
+          <text x={pad.l} y={H - 5} fontSize={12} fill="var(--color-mute)">{pts[0]![0].slice(2).replace(/-/g, '.')}</text>
+          <text x={w - pad.r} y={H - 5} fontSize={12} fill="var(--color-mute)" textAnchor="end">{pts[pts.length - 1]![0].slice(2).replace(/-/g, '.')}</text>
+        </svg>
+        {h && (
+          <div
+            className="pointer-events-none absolute z-10 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[13px] shadow-md"
+            style={{ left: Math.min(Math.max(x(h[0]) - 70, 0), w - 150), top: Math.max(0, y(h[3]) - 58) }}
+            aria-hidden
+          >
+            <p className="num font-bold">{won(h[3])}</p>
+            <p className="num text-mute">{h[0].slice(2).replace(/-/g, '.')} · {h[2]}층</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

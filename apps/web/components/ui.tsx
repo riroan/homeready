@@ -337,10 +337,26 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
   const y = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
   const every = Math.ceil(xLabels.length / (w < 520 ? 4 : 8));
   const gridVals = fit ? [lo, (lo + hi) / 2, hi] : [0.25, 0.5, 0.75, 1].map((f) => (max / 1.08) * f);
+  const [hover, setHover] = useState<number | null>(null);
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left - pad.l) / (w - pad.l - pad.r)) * (n - 1));
+    setHover(Math.max(0, Math.min(xLabels.length - 1, i)));
+  };
+  const tipLeft = hover === null ? 0 : Math.min(Math.max(x(hover) + 10, 0), w - 180);
 
   return (
     <div ref={ref} className="relative w-full min-w-0 overflow-hidden">
-      <svg width={w} height={H} role="img" aria-label={series.map((s) => s.label).join(', ')} className="block">
+      <svg
+        width={w}
+        height={H}
+        role="img"
+        aria-label={series.map((s) => s.label).join(', ')}
+        className="block touch-pan-y"
+        onPointerMove={onMove}
+        onPointerDown={onMove}
+        onPointerLeave={() => setHover(null)}
+      >
         {gridVals.map((g) => (
           <g key={g}>
             <line x1={pad.l} x2={w - pad.r} y1={y(g)} y2={y(g)} stroke="var(--color-line)" strokeWidth={1} />
@@ -377,6 +393,16 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
             </text>
           </g>
         )}
+        {hover !== null && (
+          <g pointerEvents="none">
+            <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--color-mute)" strokeWidth={1} strokeDasharray="3 3" />
+            {series.map((s) =>
+              Number.isFinite(s.values[hover]) ? (
+                <circle key={s.label} cx={x(hover)} cy={y(s.values[hover]!)} r={4.5} fill={s.color} stroke="var(--color-panel)" strokeWidth={2} />
+              ) : null,
+            )}
+          </g>
+        )}
         {xLabels.map((l, i) =>
           i % every === 0 || i === xLabels.length - 1 ? (
             <text key={i} x={x(i)} y={H - 6} fontSize={12} fill="var(--color-mute)" textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}>
@@ -385,6 +411,22 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
           ) : null,
         )}
       </svg>
+      {hover !== null && (
+        <div
+          className="pointer-events-none absolute top-1 z-10 w-[170px] rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[13px] shadow-md"
+          style={{ left: tipLeft }}
+          aria-hidden
+        >
+          <p className="font-bold">{xLabels[hover]}</p>
+          {series.map((s) => (
+            <p key={s.label} className="flex items-center gap-1.5">
+              <i className="inline-block h-0.5 w-3 flex-none" style={{ background: s.color }} />
+              <span className="min-w-0 flex-1 truncate text-mute">{s.label}</span>
+              <span className="num">{Number.isFinite(s.values[hover]) ? format(s.values[hover]!) : '–'}</span>
+            </p>
+          ))}
+        </div>
+      )}
       <div className={`mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute ${hideLegend ? 'sr-only' : ''}`}>
         {series.map((s) => (
           <span key={s.label} className="inline-flex items-center gap-1.5">
