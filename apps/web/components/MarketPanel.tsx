@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AREA_BANDS,
   LAWD_CODES,
+  complexAreas,
+  matchComplex,
+  type Complex,
   formatManwon as won,
   shareAtOrBelow,
   quantiles,
@@ -14,7 +17,7 @@ import {
   type Trade,
 } from '@homeready/engine';
 import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
-import { Help, LineChart, Select } from './ui';
+import { Help, LineChart, Select, field, labelCls } from './ui';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'no_key' } | { state: 'error' };
 
@@ -52,6 +55,7 @@ function useJson<T>(url: string | null): Load<T> | null {
 }
 
 type ColorBy = 'share' | 'perPyeong';
+type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[] };
 const BINS = 5;
 const shortName = (n: string) => (n.length > 2 ? n.replace(/구$/, '') : n);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -68,7 +72,7 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   const [colorBy, setColorBy] = useState<ColorBy>('share');
   const lawd = LAWD_CODES[district];
   const overview = useJson<{ months: number; districts: DistrictOverview[] }>('/api/market/overview?months=3');
-  const detail = useJson<{ months: number; summary: MarketSummary }>(lawd ? `/api/market/${lawd}?months=6` : null);
+  const detail = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=6` : null);
   const noKey = overview?.state === 'no_key' || detail?.state === 'no_key';
   const byCode = useMemo(
     () => new Map(overview?.state === 'ok' ? overview.data.districts.map((d) => [d.code, d] as const) : []),
@@ -265,7 +269,7 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
   name: string;
   province: Province;
   lawd: string | undefined;
-  load: Load<{ months: number; summary: MarketSummary }> | null;
+  load: Load<DetailData> | null;
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
 }) {
@@ -329,6 +333,10 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
             </div>
           )}
 
+          {load.data.complexes && load.data.complexes.length > 0 && (
+            <ComplexFinder key={name} complexes={load.data.complexes} maxPrice={maxPrice} onUsePrice={onUsePrice} />
+          )}
+
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
             <p className="flex items-center gap-0.5 text-sm font-bold">
               최근 거래
@@ -379,5 +387,92 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
         </>
       )}
     </section>
+  );
+}
+
+function ComplexFinder({ complexes, maxPrice, onUsePrice }: { complexes: Complex[]; maxPrice: number; onUsePrice: (t: Trade) => void }) {
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<Complex | null>(null);
+  const hits = complexes.filter((c) => matchComplex(c, q));
+  const shown = hits.slice(0, 6);
+  return (
+    <div className="mt-6">
+      <div className={labelCls}>
+        <label htmlFor="complex-q" className="font-bold text-ink">단지 찾기</label>
+        <Help term="단지 찾기">이 구에서 최근 거래가 있는 단지만 나와요. 단지명이나 동 이름 일부로 찾을 수 있어요.</Help>
+      </div>
+      <input
+        id="complex-q"
+        type="search"
+        value={q}
+        placeholder={`${complexes.length}개 단지 중에서`}
+        onChange={(e) => { setQ(e.target.value); setPicked(null); }}
+        className={field}
+        autoComplete="off"
+      />
+      {!picked && (
+        <ul className="mt-2 grid gap-1 sm:grid-cols-2" aria-label="찾은 단지">
+          {shown.map((c) => (
+            <li key={`${c.dong}|${c.aptName}|${c.buildYear}`}>
+              <button
+                type="button"
+                onClick={() => setPicked(c)}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-line px-3 text-left text-sm hover:border-ink"
+              >
+                <span className="min-w-0 truncate"><b>{c.aptName}</b> <span className="text-mute">{c.dong}</span></span>
+                <span className="num flex-none text-[12px] text-mute">{c.count}건</span>
+              </button>
+            </li>
+          ))}
+          {hits.length === 0 && <li className="text-sm text-mute">맞는 단지가 없어요.</li>}
+          {hits.length > shown.length && <li className="self-center px-1 text-[13px] text-mute">외 {hits.length - shown.length}개, 더 입력해 좁혀 보세요</li>}
+        </ul>
+      )}
+      {picked && (
+        <div className="mt-3 rounded-xl border border-ink p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-bold">{picked.aptName}</p>
+              <p className="text-[13px] text-mute">{picked.dong}{picked.buildYear ? ` · ${picked.buildYear}년 준공` : ''} · 거래 {picked.count}건</p>
+            </div>
+            <button type="button" onClick={() => setPicked(null)} className="min-h-11 flex-none px-2 text-sm text-mute underline underline-offset-4">
+              다른 단지
+            </button>
+          </div>
+          <table className="mt-3 w-full text-sm">
+            <thead>
+              <tr className="text-left text-[12px] text-mute">
+                <th className="py-1 font-normal">전용</th>
+                <th className="py-1 text-right font-normal">중앙값</th>
+                <th className="py-1 text-right font-normal">최근</th>
+                <th className="py-1"><span className="sr-only">계산</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {complexAreas(picked).map((a) => {
+                const [date, areaM2, floor, price] = a.last;
+                return (
+                  <tr key={a.areaM2}>
+                    <td className="num py-2">{a.areaM2}㎡ <span className="text-[12px] text-mute">{a.count}건</span></td>
+                    <td className={`num py-2 text-right font-bold ${a.median > maxPrice ? 'text-mute' : ''}`}>{won(a.median)}</td>
+                    <td className="num py-2 text-right text-[13px] text-mute">{won(price)}<br />{date.slice(2).replace(/-/g, '.')} · {floor}층</td>
+                    <td className="py-2 pl-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onUsePrice({ aptName: picked.aptName, dong: picked.dong, jibun: '', areaM2, floor, price: a.median, date, buildYear: picked.buildYear })}
+                        aria-label={`이 값으로: ${picked.aptName} ${a.areaM2}㎡ 중앙값 ${won(a.median)}`}
+                        className="min-h-11 rounded-lg border border-line px-3 text-sm hover:border-ink"
+                      >
+                        이 값으로
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

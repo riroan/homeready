@@ -44,3 +44,13 @@ test('실거래가: 키가 없으면 지도로 지역만 고른다', async ({ pa
   await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: '송파구' }).click();
   await expect(page.locator('#district')).toContainText('송파구');
 });
+
+test('실거래가: 단지 찾아서 면적별 시세로 계산', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른 숲');
+  await page.getByRole('button', { name: /푸른숲마을/ }).click();
+  await expect(page.getByRole('cell', { name: /^59㎡/ })).toBeVisible();
+  await page.getByRole('button', { name: /^이 값으로: 푸른숲마을 84㎡/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: '푸른숲마을' })).toBeVisible();
+});

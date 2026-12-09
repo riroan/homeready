@@ -58,6 +58,18 @@ export function detail(lawd: string) {
       monthly: months.map((month, i) => ({ month, count: 30, medianPerPyeong: Math.round(4_000 * lv * (0.96 + i * 0.012)) })),
       recent,
     },
+    complexes: Array.from({ length: 9 }, (_, k) => ({
+      aptName: k === 0 ? '푸른숲마을' : `테스트단지${k}`,
+      dong: k % 2 ? '시험동' : '연습동',
+      buildYear: 1995 + k,
+      count: 12 - k,
+      trades: Array.from({ length: 12 - k }, (_, i) => [
+        `2026-${String(11 - (i % 5)).padStart(2, '0')}-${String(10 + (i % 15)).padStart(2, '0')}`,
+        i % 2 ? 84.97 : 59.92,
+        2 + i,
+        Math.round(lv * (i % 2 ? 98_000 : 70_000) + i * 300),
+      ]),
+    })),
   };
 }
 

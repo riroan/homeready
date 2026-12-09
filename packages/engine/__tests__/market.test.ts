@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, districtOverview, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, complexAreas, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -67,5 +67,22 @@ describe('분위수와 살 수 있는 비율', () => {
     expect(o).toMatchObject({ code: '11350', count: 4, medianMid: 110_000 });
     expect(o.q[0]).toBe(70_000);
     expect(o.q[20]).toBe(150_000);
+  });
+});
+
+describe('단지별 묶기', () => {
+  const cs = groupByComplex(parseTradesXml(xml).trades);
+  test('같은 동·이름·건축년도끼리, 거래 많은 순', () => {
+    expect(cs.map((c) => c.aptName)).toEqual(['테스트아파트A', '테스트아파트B', '테스트아파트D']);
+    expect(cs[0]!.count).toBe(2);
+    expect(cs[0]!.trades[0]).toEqual(['2026-11-03', 59.99, 7, 82_500]);
+  });
+  test('면적별 요약', () => {
+    expect(complexAreas(cs[0]!).map((a) => [a.areaM2, a.count, a.median])).toEqual([[49, 1, 70_000], [59, 1, 82_500]]);
+  });
+  test('검색은 공백 무시, 동 이름도', () => {
+    expect(matchComplex(cs[0]!, '테스트 아파트a')).toBe(true);
+    expect(matchComplex(cs[0]!, '상계')).toBe(true);
+    expect(matchComplex(cs[0]!, '중계')).toBe(false);
   });
 });

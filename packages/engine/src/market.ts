@@ -186,3 +186,50 @@ export function districtOverview(code: string, trades: Trade[]): DistrictOvervie
     q: quantiles(trades.map((t) => t.price)).map(Math.round),
   };
 }
+
+/** 단지 하나의 거래 (가벼운 형태: [날짜, 전용㎡, 층, 금액]) */
+export type ComplexTrade = [date: string, areaM2: number, floor: number, price: number];
+
+export interface Complex {
+  aptName: string;
+  dong: string;
+  buildYear: number;
+  count: number;
+  /** 최근 거래 (최신순) */
+  trades: ComplexTrade[];
+}
+
+/** 같은 동·단지명·건축년도를 한 단지로 묶는다. 거래가 많은 순 */
+export function groupByComplex(trades: Trade[]): Complex[] {
+  const map = new Map<string, Complex>();
+  for (const t of trades) {
+    const k = `${t.dong}|${t.aptName}|${t.buildYear}`;
+    let c = map.get(k);
+    if (!c) map.set(k, (c = { aptName: t.aptName, dong: t.dong, buildYear: t.buildYear, count: 0, trades: [] }));
+    c.count++;
+    c.trades.push([t.date, t.areaM2, t.floor, t.price]);
+  }
+  const out = [...map.values()];
+  for (const c of out) c.trades.sort((a, b) => b[0].localeCompare(a[0]) || b[3] - a[3]);
+  return out.sort((a, b) => b.count - a.count || a.aptName.localeCompare(b.aptName, 'ko'));
+}
+
+/** 단지 안에서 전용면적(소수점 버림)별로 묶은 요약, 넓이 순 */
+export function complexAreas(c: Complex): Array<{ areaM2: number; count: number; median: number; last: ComplexTrade }> {
+  const by = new Map<number, ComplexTrade[]>();
+  for (const t of c.trades) {
+    const a = Math.floor(t[1]);
+    if (!by.has(a)) by.set(a, []);
+    by.get(a)!.push(t);
+  }
+  return [...by.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([areaM2, ts]) => ({ areaM2, count: ts.length, median: median(ts.map((t) => t[3])), last: ts[0]! }));
+}
+
+/** 단지명 검색: 공백 무시, 부분 일치 */
+export function matchComplex(c: Complex, q: string): boolean {
+  const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+  const n = norm(q);
+  return n === '' || norm(c.aptName).includes(n) || norm(c.dong).includes(n);
+}

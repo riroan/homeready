@@ -38,6 +38,7 @@ export { giftTax, familyLoan, subscriptionScore, type GiftInput, type GiftResult
 export { refinance, type RefinanceInput, type RefinanceResult } from './refinance';
 export {
   LAWD_CODES, parseTradesXml, summarizeTrades, recentDealMonths, median, bandOf, AREA_BANDS, PYEONG_M2,
-  quantiles, shareAtOrBelow, districtOverview, type DistrictOverview,
+  quantiles, shareAtOrBelow, districtOverview, groupByComplex, complexAreas, matchComplex,
+  type DistrictOverview, type Complex, type ComplexTrade,
   type Trade, type ParsedTrades, type MarketSummary, type AreaBand,
 } from './market';

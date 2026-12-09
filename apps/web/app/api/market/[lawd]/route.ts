@@ -1,4 +1,4 @@
-import { LAWD_CODES, summarizeTrades } from '@homeready/engine';
+import { LAWD_CODES, groupByComplex, summarizeTrades } from '@homeready/engine';
 import { VALID_LAWD, clampMonths, errorResponse, fetchTrades } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
   try {
     const trades = await fetchTrades(lawd, months);
     return Response.json(
-      { lawd, months, summary: summarizeTrades(trades, 30) },
+      {
+        lawd,
+        months,
+        summary: summarizeTrades(trades, 30),
+        // 단지 찾기용. 단지마다 최근 40건까지만
+        complexes: groupByComplex(trades).map((c) => ({ ...c, trades: c.trades.slice(0, 40) })),
+      },
       { headers: { 'cache-control': 'public, max-age=1800' } },
     );
   } catch (e) {
