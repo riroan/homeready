@@ -174,8 +174,8 @@ const eunNeun = (w: string) => {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
 
-/** 이 가격으로 사면: 남거나 모자라는 현금(+면 남음)과 월 상환액 */
-export type Evaluate = (price: number, over85: boolean) => { cashGap: number; monthly: number };
+/** 이 가격·면적으로 사면: 남거나 모자라는 현금(+면 남음), 월 상환액, 기본 조건으로 되는 정책대출 이름 */
+export type Evaluate = (price: number, areaM2: number) => { cashGap: number; monthly: number; policy: string[] };
 
 export function MarketPanel({ province, district, maxPrice, annualIncome, evaluate, onPickDistrict, onUsePrice }: {
   province: Province;
@@ -775,7 +775,7 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
       <p className="flex items-center gap-0.5 text-sm font-bold">
         예산 안의 단지
         <Help term="예산 안의 단지">
-          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 단지예요. 예산에 가까운 순이고, 단지마다 가장 넓은 면적 하나만 보여 줘요.`}
+          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 단지예요. 예산에 가까운 순이고, 단지마다 가장 넓은 면적 하나만 보여 줘요. 빨간 표시는 신혼·출산 우대 없이 지금 소득·현금으로 자격이 되는 정책대출이에요.`}
         </Help>
       </p>
       {units.length === 0 ? (
@@ -791,7 +791,7 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
                     {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
                   </span>
                 </span>
-                <CashBadge price={u.median} over85={u.areaM2 > 85} evaluate={evaluate} />
+                <CashBadge price={u.median} areaM2={u.areaM2} evaluate={evaluate} />
               </button>
             </li>
           ))}
@@ -802,11 +802,18 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
 }
 
 /** 가격 + 그 값으로 샀을 때 현금 여유/부족과 월 상환액 */
-function CashBadge({ price, over85, evaluate }: { price: number; over85: boolean; evaluate: Evaluate }) {
-  const e = evaluate(price, over85);
+function CashBadge({ price, areaM2, evaluate }: { price: number; areaM2: number; evaluate: Evaluate }) {
+  const e = evaluate(price, areaM2);
   return (
     <span className="flex-none text-right">
-      <span className="num block text-[15px] font-bold">{won(price)}</span>
+      <span className="num block text-[15px] font-bold">
+        {e.policy.length > 0 && (
+          <span className="mr-1.5 rounded-full bg-brick-soft px-2 py-0.5 align-middle text-[11px] font-bold text-brick" title={e.policy.join(', ')}>
+            {e.policy[0]!.replace(/ 대출$/, '')}{e.policy.length > 1 ? ` 외 ${e.policy.length - 1}` : ''}
+          </span>
+        )}
+        {won(price)}
+      </span>
       <span className={`num block text-[12px] ${e.cashGap < 0 ? 'text-brick' : 'text-mute'}`}>
         {e.cashGap < 0 ? `현금 ${won(-e.cashGap)} 부족` : `현금 ${won(e.cashGap)} 남음`} · 월 {won(e.monthly)}
       </span>

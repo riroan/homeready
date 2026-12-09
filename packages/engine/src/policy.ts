@@ -15,6 +15,8 @@ export interface HouseholdInput {
   dualIncome: boolean;
   /** 가구 순자산 (부동산·금융자산 − 부채) */
   netAssets: number;
+  /** 전용면적 (㎡). 모르면 비워 두고 면적 조건은 따지지 않는다 */
+  areaM2?: number;
 }
 
 export interface PolicyCheck {
@@ -52,6 +54,7 @@ export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
     if (p.requiresNewborn && !h.newborn) reasons.push('2년 안에 출산(입양)한 가구만 신청할 수 있어요');
     if (h.householdIncome > incomeLimit) reasons.push(`부부합산 소득이 ${won(incomeLimit)}원을 넘어요`);
     if (h.price > priceLimit) reasons.push(`집값이 ${won(priceLimit)}원을 넘어요`);
+    if (p.maxAreaM2 !== undefined && h.areaM2 !== undefined && h.areaM2 > p.maxAreaM2) reasons.push(`전용 ${p.maxAreaM2}㎡ 이하만 가능해요`);
     if (p.netAssetLimit !== undefined && h.netAssets > p.netAssetLimit) reasons.push(`순자산이 ${won(p.netAssetLimit)}원을 넘어요`);
 
     const eligible = reasons.length === 0;

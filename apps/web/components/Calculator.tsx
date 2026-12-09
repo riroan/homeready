@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   calcPurchase,
   capitalGainsOnSale,
+  checkPolicyLoans,
   districtsOf,
   formatManwon as won,
   GYEONGGI_OTHER,
@@ -645,9 +646,13 @@ export default function Calculator() {
               district={district}
               maxPrice={maxPrice}
               annualIncome={input.annualIncome}
-              evaluate={(price, over85) => {
-                const r = calcPurchase({ ...input, price, over85 }, rules);
-                return { cashGap: r.cashGap, monthly: r.monthlyPayment };
+              evaluate={(price, areaM2) => {
+                const r = calcPurchase({ ...input, price, over85: areaM2 > 85 }, rules);
+                const policy = checkPolicyLoans({
+                  owner: input.owner, region: input.region, price, householdIncome: input.annualIncome,
+                  newlywed: false, newborn: false, dualIncome: false, netAssets: input.cash, areaM2,
+                }).filter((p) => p.eligible).map((p) => p.product.name);
+                return { cashGap: r.cashGap, monthly: r.monthlyPayment, policy };
               }}
               onPickDistrict={(p, d) => setPlace(p, d)}
               onUsePrice={(t) => {

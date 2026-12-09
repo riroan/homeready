@@ -162,3 +162,16 @@ test('실거래가: 예산 안의 단지에 필요 현금, 연소득 배수, 가
   await expect(page.getByText(/연소득 \d+\.\d년치/).first()).toBeVisible();
   await expect(page.getByText(/직전 3개월보다 [+-]\d/)).toBeVisible();
 });
+
+test('실거래가: 예산 안의 단지에 정책대출 표시', async ({ page }) => {
+  await mockMarket(page);
+  // 소득 6천, 생애최초: 5억 이하 85㎡ 이하면 디딤돌 대상
+  await page.addInitScript(() =>
+    localStorage.setItem('homeready.calculator.v2', JSON.stringify({ input: { annualIncome: 6000, cash: 20000, creditBalance: 0 } })),
+  );
+  await page.goto('/');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^도봉구/ }).click();
+  await expect(page.getByRole('list', { name: '예산 안의 단지' }).getByText(/디딤돌|보금자리론/).first()).toBeVisible();
+});

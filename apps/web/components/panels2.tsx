@@ -47,8 +47,10 @@ export function PolicyPanel({ input, result }: { input: PurchaseInput; result: P
         newborn,
         dualIncome,
         netAssets,
+        // '전용 85㎡ 초과'를 켰으면 85㎡ 넘는 집으로 본다
+        areaM2: input.over85 ? 85.01 : undefined,
       }),
-    [input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets],
+    [input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85],
   );
   const best = checks.filter((c) => c.eligible).sort((a, b) => b.amount - a.amount)[0];
 

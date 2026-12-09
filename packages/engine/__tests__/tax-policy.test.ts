@@ -82,6 +82,16 @@ describe('정책대출 자격', () => {
     expect(r.every((x) => !x.eligible)).toBe(true);
     expect(byId(r, 'didimdol').reasons.length).toBeGreaterThanOrEqual(2);
   });
+  test('전용 85㎡ 초과면 디딤돌·신생아 특례 불가, 보금자리론은 면적 제한 없음', () => {
+    const base = { ...h, price: 50_000, householdIncome: 6_000, newborn: true };
+    const big = checkPolicyLoans({ ...base, areaM2: 99.8 });
+    expect(byId(big, 'didimdol').reasons).toContain('전용 85㎡ 이하만 가능해요');
+    expect(byId(big, 'newborn').eligible).toBe(false);
+    expect(byId(big, 'bogeumjari').eligible).toBe(true);
+    // 면적을 모르면 따지지 않는다
+    expect(byId(checkPolicyLoans(base), 'didimdol').eligible).toBe(true);
+    expect(byId(checkPolicyLoans({ ...base, areaM2: 84.99 }), 'didimdol').eligible).toBe(true);
+  });
   test('2년 내 출산이면 신생아 특례 4억', () => {
     const n = byId(checkPolicyLoans({ ...h, newborn: true }), 'newborn');
     expect(n.eligible).toBe(true);

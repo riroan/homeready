@@ -19,6 +19,8 @@ export interface PolicyProduct {
   noHomeOnly: boolean;
   /** 출생 2년 이내 자녀 필요 */
   requiresNewborn: boolean;
+  /** 전용면적 상한 (㎡, 없으면 제한 없음) */
+  maxAreaM2?: number;
   /** 대략의 금리 범위 (안내용) */
   rateNote: string;
   notes: string[];
@@ -36,6 +38,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     netAssetLimit: 51_100,
     noHomeOnly: true,
     requiresNewborn: true,
+    maxAreaM2: 85,
     rateNote: '연 1%대 후반~4%대, 소득과 만기에 따라 다름',
     notes: ['대출 신청일 기준 2년 안에 출산(입양)한 무주택 가구', '수도권은 전용 85㎡ 이하'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
@@ -50,6 +53,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     netAssetLimit: 51_100,
     noHomeOnly: true,
     requiresNewborn: false,
+    maxAreaM2: 85,
     rateNote: '연 2%대 중반~3%대, 소득과 만기에 따라 다름',
     notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
