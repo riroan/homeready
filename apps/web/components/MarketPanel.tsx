@@ -8,6 +8,7 @@ import {
   complexAreas,
   matchComplex,
   vsComplexMedian,
+  isPeriodHigh,
   type Complex,
   type JeonseSummary,
   jeonseKey,
@@ -86,10 +87,10 @@ export function useMarketAvailable(): boolean {
   return s?.state === 'ok' && s.data.available;
 }
 
-export function useDistrictMarket(district: string): DetailData | null {
+export function useDistrictMarket(district: string, type: HouseType = 'apt'): DetailData | null {
   const lawd = LAWD_CODES[district];
   const available = useMarketAvailable();
-  const load = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=6` : null);
+  const load = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=6${typeQ(type)}` : null);
   return load?.state === 'ok' ? load.data : null;
 }
 
@@ -367,7 +368,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
   onUsePrice: (t: Trade) => void;
   /** 전월세 거래로 전세(월세) vs 매수 비교 */
-  onUseRent?: (r: Rent, salePrice: number | null) => void;
+  onUseRent?: (r: Rent, salePrice: number | null, type: HouseType) => void;
 }) {
   const [colorByPicked, setColorBy] = useState<ColorBy>('share');
   const [mapBand, setMapBand] = useState<AreaBand | 'all'>('all');
@@ -684,6 +685,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         name={district}
         province={province}
         lawd={lawd}
+        key={houseType}
         load={detail}
         houseLabel={houseLabel}
         months={months}
@@ -692,7 +694,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         evaluate={evaluate}
         maxPrice={maxPrice}
         onUsePrice={onUsePrice}
-        onUseRent={onUseRent}
+        onUseRent={onUseRent && ((r, p) => onUseRent(r, p, houseType))}
         focus={focus}
         onFocus={(key) => {
           setFocus(key);
@@ -875,7 +877,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             <p className="flex items-center gap-0.5 text-sm font-bold">
               최근 거래
               <Help term="최근 거래">
-                {`최근 ${s.recent.length}건 중 지금 최대 매매가(${won(maxPrice)}) 이하는 ${pct(affordable)}예요. "이 값으로"를 누르면 그 거래 가격으로 위 계산을 다시 해요.`}
+                {`최근 ${s.recent.length}건 중 지금 최대 매매가(${won(maxPrice)}) 이하는 ${pct(affordable)}예요. "이 값으로"를 누르면 그 거래 가격으로 위 계산을 다시 해요. 같은 단지·면적 중앙값보다 8% 넘게 싼 거래와, 이 기간 같은 단지·면적에서 가장 비싼 거래(앞선 거래 3건 이상)를 표시해요.`}
               </Help>
             </p>
             <div className="w-44">
@@ -891,16 +893,19 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
           {shown.length === 0 ? (
             <p className="mt-2 text-sm text-mute">이 면적의 최근 거래가 없어요.</p>
           ) : (
-            <ul className="mt-2 divide-y divide-line">
+            <ul className="mt-2 divide-y divide-line" aria-label="최근 매매 거래 목록">
               {shown.map((t, i) => (
                 <li key={`${t.date}-${t.aptName}-${t.floor}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                   <p className="line-clamp-2 text-[15px] font-bold sm:col-start-1 sm:row-start-1">{t.aptName}</p>
                   <div className="text-right sm:col-start-2 sm:row-span-2 sm:row-start-1">
                     <p className={`num text-[15px] font-bold ${t.price > maxPrice ? 'text-mute' : ''}`}>{won(t.price)}</p>
                     {(() => {
-                      const d = load.data.complexes ? vsComplexMedian(t, load.data.complexes) : null;
-                      return d !== null && d <= -0.08 ? (
-                        <p className="num text-[12px] font-bold text-ok">단지 중앙값보다 {Math.round(-d * 100)}% 낮음</p>
+                      const cs = load.data.complexes;
+                      const d = cs ? vsComplexMedian(t, cs) : null;
+                      if (d !== null && d <= -0.08) return <p className="num text-[12px] font-bold text-ok">단지 중앙값보다 {Math.round(-d * 100)}% 낮음</p>;
+                      // 이 기간에 같은 단지·면적에서 가장 비싼 거래
+                      return cs && isPeriodHigh(t, cs) ? (
+                        <p className="text-[12px] font-bold text-brick">{load.data.months === 12 ? '1년' : `${load.data.months}개월`} 안 최고가</p>
                       ) : null;
                     })()}
                   </div>

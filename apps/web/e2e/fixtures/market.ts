@@ -69,6 +69,8 @@ export function detail(lawd: string) {
   });
   // 두 번째 거래는 푸른숲마을 59㎡를 단지 중앙값보다 15% 싸게 (시세보다 싼 거래 표시용)
   recent[1] = { ...recent[1]!, aptName: '푸른숲마을', dong: '연습동', areaM2: 59.92, buildYear: 1995, price: Math.round(lv * 70_000 * 0.85) };
+  // 세 번째 거래는 테스트단지1 59㎡의 기간 안 최고가
+  recent[2] = { ...recent[2]!, aptName: '테스트단지1', dong: '시험동', areaM2: 59.92, buildYear: 1996, price: Math.round(lv * 70_000 * 1.2) };
   // 최근 6개월 (이번 달 포함, 한국 시간)
   const kst = new Date(Date.now() + 9 * 3600_000);
   const months = Array.from({ length: 6 }, (_, i) => {

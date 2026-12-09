@@ -1,4 +1,4 @@
-import { parseRentsXml, parseTradesXml, recentDealMonths, type Rent, type Trade } from '@homeready/engine';
+import { parseRentsXml, parseTradesXml, recentDealMonths, withLotInName, type Rent, type Trade } from '@homeready/engine';
 
 /**
  * 국토교통부 아파트 매매 실거래가 (공공데이터포털).
@@ -129,7 +129,7 @@ export async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>
 
 export async function fetchTrades(lawd: string, months: number, type: HouseType = 'apt'): Promise<Trade[]> {
   const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth(tradeKind(type), lawd, ymd));
-  return list.flat();
+  return type === 'villa' ? withLotInName(list.flat()) : list.flat();
 }
 
 let lastRentWarn = 0;
@@ -137,7 +137,7 @@ let lastRentWarn = 0;
 export async function fetchRentsOrNull(lawd: string, months: number, type: HouseType = 'apt'): Promise<Rent[] | null> {
   try {
     const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth(rentKind(type), lawd, ymd));
-    return list.flat();
+    return type === 'villa' ? withLotInName(list.flat()) : list.flat();
   } catch (e) {
     // 전월세 API를 신청하지 않았으면 모든 구가 실패하므로 10분에 한 번만 남긴다
     if (Date.now() - lastRentWarn > 600_000) {

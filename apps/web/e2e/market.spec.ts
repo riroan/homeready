@@ -323,3 +323,20 @@ test('실거래가: 빌라 API가 막히면 신청 안내', async ({ page }) => 
   await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
   await expect(page.getByText('연립다세대 실거래가 API 활용 신청')).toBeVisible();
 });
+
+test('실거래가: 같은 단지·면적 기간 안 최고가 표시', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const rows = page.getByRole('list', { name: '최근 매매 거래 목록' }).getByRole('listitem').filter({ hasText: '6개월 안 최고가' });
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('테스트단지1');
+});
+
+test('실거래가: 빌라 전월세로 비교하면 빌라 시세로 채운다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
+  await page.getByRole('button', { name: /^매수와 비교: 전세단지2 월세/ }).click();
+  await expect(page.getByRole('tab', { name: '전월세 vs 매수', selected: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /노원구 빌라 전환율 연 \d+%로 월세 채우기/ })).toBeVisible();
+});

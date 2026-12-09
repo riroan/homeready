@@ -307,9 +307,11 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
   result: PurchaseResult;
   district?: string;
   /** 실거래가 탭에서 고른 전월세 거래 (바뀌면 key로 다시 그린다) */
-  prefill?: { deposit: number; monthlyRent: number; label: string };
+  prefill?: { deposit: number; monthlyRent: number; label: string; type?: 'apt' | 'villa' };
 }) {
-  const market = useDistrictMarket(district ?? '');
+  // 빌라 전월세에서 왔으면 빌라 전세가율·전환율로 채운다
+  const market = useDistrictMarket(district ?? '', prefill?.type);
+  const where = `${district ?? ''}${prefill?.type === 'villa' ? ' 빌라' : ''}`;
   const jeonseRatio = market?.jeonse && market.jeonse.pairs >= 5 ? market.jeonse.ratio : 0;
   const conversionPct = market?.jeonse && (market.jeonse.conversionPairs ?? 0) >= 5 ? (market.jeonse.conversionPct ?? 0) : 0;
   const [monthlyRent, setMonthlyRent] = useState(prefill?.monthlyRent ?? 0);
@@ -382,7 +384,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
               onClick={() => setDeposit(Math.round((result.price * jeonseRatio) / 1000) * 1000)}
               className="mt-1 min-h-9 text-sm text-brick underline underline-offset-4"
             >
-              {district} 전세가율 {Math.round(jeonseRatio * 100)}%로 채우기
+              {where} 전세가율 {Math.round(jeonseRatio * 100)}%로 채우기
             </button>
           )}
         </div>
@@ -394,7 +396,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
               onClick={() => setMonthlyRent(suggestedRent)}
               className="mt-1 min-h-9 text-left text-sm text-brick underline underline-offset-4"
             >
-              {district} 전환율 연 {conversionPct}%로 월세 채우기 ({won(suggestedRent)})
+              {where} 전환율 연 {conversionPct}%로 월세 채우기 ({won(suggestedRent)})
             </button>
           )}
         </div>

@@ -293,6 +293,20 @@ export interface Rent {
   monthlyRent: number;
   date: string;
   buildYear: number;
+  /** 지번 (빌라는 같은 이름 건물이 많아 구분에 쓴다) */
+  jibun?: string;
+}
+
+/**
+ * 빌라(연립다세대)는 같은 동에 같은 이름 건물이 흔하고 이름이 빈 건물도 있어서
+ * 이름에 지번을 붙여 건물마다 따로 묶이게 한다. 예: '현대빌라' + '123-4' → '현대빌라 (123-4)'
+ */
+export function withLotInName<T extends { aptName: string; jibun?: string }>(rows: T[]): T[] {
+  return rows.map((x) => {
+    const name = x.aptName.trim() || '이름 없는 빌라';
+    const lot = x.jibun?.trim();
+    return { ...x, aptName: lot ? `${name} (${lot})` : name };
+  });
 }
 
 export function parseRentsXml(xml: string): { ok: boolean; error?: string; totalCount: number; rents: Rent[] } {
@@ -317,6 +331,7 @@ export function parseRentsXml(xml: string): { ok: boolean; error?: string; total
       monthlyRent,
       date: dateOf(it),
       buildYear: Number(pick(it, F.buildYear)) || 0,
+      ...(pick(it, F.jibun) ? { jibun: pick(it, F.jibun) } : {}),
     });
   }
   return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || rents.length, rents };
@@ -453,4 +468,15 @@ export function vsComplexMedian(t: Trade, complexes: Complex[], minCount = 3): n
   if (same.length < minCount) return null;
   const m = median(same);
   return m > 0 ? t.price / m - 1 : null;
+}
+
+/**
+ * 같은 단지·면적에서 이보다 앞선 거래가 minPrior건 이상 있고 그 어느 것보다 비싸면 true (기간 안 최고가).
+ * 같은 날 거래는 앞선 거래로 보지 않는다.
+ */
+export function isPeriodHigh(t: Trade, complexes: Complex[], minPrior = 3): boolean {
+  const c = complexes.find((x) => x.dong === t.dong && x.aptName === t.aptName && x.buildYear === t.buildYear);
+  if (!c) return false;
+  const prior = c.trades.filter((x) => Math.floor(x[1]) === Math.floor(t.areaM2) && x[0] < t.date).map((x) => x[3]);
+  return prior.length >= minPrior && t.price > Math.max(...prior);
 }

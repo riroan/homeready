@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -138,6 +138,30 @@ test('단지 중앙값 대비', () => {
   expect(vsComplexMedian(ts[3]!, cs)).toBeCloseTo(90 / 100 - 1, 6);
   expect(vsComplexMedian({ ...ts[0]!, areaM2: 59.9 }, cs)).toBeNull(); // 같은 면적 거래 없음
   expect(vsComplexMedian(ts[0]!, cs, 5)).toBeNull();
+});
+
+test('빌라는 이름에 지번을 붙여 같은 이름 건물을 나눈다', () => {
+  const base = { dong: '상계동', areaM2: 59.9, floor: 2, price: 30_000, date: '2026-10-01', buildYear: 2002 };
+  const ts = withLotInName([
+    { ...base, aptName: '현대빌라', jibun: '100-1' },
+    { ...base, aptName: '현대빌라', jibun: '200-3' },
+    { ...base, aptName: ' ', jibun: '300' },
+    { ...base, aptName: '그린빌라', jibun: '' },
+  ]);
+  expect(ts.map((t) => t.aptName)).toEqual(['현대빌라 (100-1)', '현대빌라 (200-3)', '이름 없는 빌라 (300)', '그린빌라']);
+  expect(groupByComplex(ts)).toHaveLength(4);
+});
+
+test('기간 안 최고가', () => {
+  const ts = [100, 98, 101, 105, 105].map((p, i) => ({ aptName: '가', dong: '동', jibun: '', areaM2: 84.9, floor: i + 1, price: p * 1000, date: `2026-10-1${i}`, buildYear: 2000 }));
+  const cs = groupByComplex(ts);
+  expect(isPeriodHigh(ts[3]!, cs)).toBe(true); // 앞선 3건보다 비쌈
+  expect(isPeriodHigh(ts[2]!, cs)).toBe(false); // 앞선 거래가 2건뿐
+  expect(isPeriodHigh(ts[4]!, cs)).toBe(false); // 같은 값은 최고가 갱신이 아님
+  expect(isPeriodHigh({ ...ts[3]!, areaM2: 59.9 }, cs)).toBe(false); // 다른 면적
+  // 같은 날 거래는 앞선 거래로 세지 않는다
+  const sameDay = groupByComplex(ts.map((t) => ({ ...t, date: '2026-10-10' })));
+  expect(isPeriodHigh({ ...ts[3]!, date: '2026-10-10' }, sameDay)).toBe(false);
 });
 
 test('전월세 전환율', () => {
