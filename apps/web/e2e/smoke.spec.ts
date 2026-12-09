@@ -151,3 +151,13 @@ test('2026년 12월에는 현행 규칙과 2027년 가정 선택', async ({ page
   await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toBeVisible();
   await expect(page.getByText('2026년 하반기 현행 규제 기준')).toBeVisible();
 });
+
+test('전월세 vs 매수: 전세보증보험료를 전세 비용에 넣고 뺄 수 있다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '전월세 vs 매수' }).click();
+  const row = page.getByRole('row', { name: /전세보증보험/ });
+  await expect(row).toBeVisible();
+  await page.getByRole('checkbox', { name: /전세보증보험 가입/ }).uncheck();
+  await expect(row).toHaveCount(0);
+});

@@ -17,6 +17,9 @@ import {
 import { Help, MoneyInput, NumberInput } from './ui';
 import { useDistrictMarket } from './MarketPanel';
 
+/** 전세보증보험 기본 보증료율 (연 %, 보증금 기준) */
+const DEPOSIT_INSURANCE_PCT = 0.12;
+
 const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (
   <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-[15px]">
     <input id={id} type="checkbox" className="h-5 w-5 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -322,14 +325,17 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
   const [opp, setOpp] = useState(3);
   const [deposit, setDeposit] = useState(() => prefill?.deposit ?? Math.round((result.price * 0.55) / 1000) * 1000);
   const [jeonseRate, setJeonseRate] = useState(4);
+  // 전세보증보험 (HUG 아파트 연 0.1~0.15% 안팎, 기본으로 가입한다고 본다)
+  const [insured, setInsured] = useState(true);
   const tax = useMemo(() => holdingTax(result.price).total, [result.price]);
   const x = useMemo(
     () =>
       rentVsBuy(result, {
         years, priceGrowthPct: growth, opportunityPct: opp, deposit, jeonseLoanRatePct: jeonseRate,
         cash: input.cash, annualHoldingTax: tax, extraMonthlyCost: 0, ratePct: input.ratePct, monthlyRent,
+        depositInsurancePct: insured ? DEPOSIT_INSURANCE_PCT : 0,
       }),
-    [result, years, growth, opp, deposit, jeonseRate, input.cash, input.ratePct, tax, monthlyRent],
+    [result, years, growth, opp, deposit, jeonseRate, input.cash, input.ratePct, tax, monthlyRent, insured],
   );
   const buyWins = x.buyAdvantage >= 0;
   const buyRows: Array<[string, number]> = [
@@ -343,6 +349,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
     ...(wolse ? [['월세', x.rent.rentPaid] as [string, number]] : []),
     [wolse ? '보증금 대출 이자' : '전세대출 이자', x.rent.loanInterest],
     ['보증금 기회비용', x.rent.opportunity],
+    ...(insured ? [['전세보증보험', x.rent.insurance] as [string, number]] : []),
   ];
   const jeonseEstimate = jeonseRatio > 0 ? Math.round((result.price * jeonseRatio) / 1000) * 1000 : 0;
   const suggestedRent = conversionPct > 0 && jeonseEstimate > deposit ? Math.round(rentFromConversion(jeonseEstimate, deposit, conversionPct)) : 0;
@@ -421,6 +428,10 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈입니다. 예금 금리 정도로 두면 보수적입니다.</Help>}
         />
         <NumberInput id="rvb-jrate" label="전세대출 금리" unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
+        <div className="flex items-center gap-0.5 sm:col-span-2">
+          <Check id="rvb-ins" label={`전세보증보험 가입 (보증금의 연 ${DEPOSIT_INSURANCE_PCT}%)`} checked={insured} onChange={setInsured} />
+          <Help term="전세보증보험">보증금을 돌려받지 못할 때 보증기관(HUG·HF·SGI)이 대신 돌려주는 보험이에요. 아파트는 보증금의 연 0.1~0.15% 안팎이고, 보증금이 집값의 90%(공시가격 기준 126%)를 넘으면 가입이 안 될 수 있어요.</Help>
+        </div>
       </div>
       <div>
         <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비는 양쪽이 같다고 보고 뺐습니다. 팔 때 드는 중개보수·양도세, 전세 보증금 떼일 위험, 이사 비용은 넣지 않은 간이 비교입니다.</Help></p>

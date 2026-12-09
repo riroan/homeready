@@ -22,6 +22,8 @@ export interface RentVsBuyInput {
   ratePct: number;
   /** 월세 (만원/월). 0이나 없으면 전세 */
   monthlyRent?: number;
+  /** 전세보증보험 연 보증료율 (% / 보증금). 0이나 없으면 가입 안 함. HUG 아파트는 대략 0.1~0.15% */
+  depositInsurancePct?: number;
 }
 
 export interface RentVsBuyResult {
@@ -46,6 +48,8 @@ export interface RentVsBuyResult {
     loanInterest: number;
     /** 낸 월세 합계 */
     rentPaid: number;
+    /** 전세보증보험 보증료 합계 */
+    insurance: number;
     net: number;
   };
   /** 사는 쪽이 아끼는 돈 (음수면 전세가 유리) */
@@ -83,7 +87,8 @@ export function rentVsBuy(r: PurchaseResult, i: RentVsBuyInput): RentVsBuyResult
   const opportunity = ownDeposit * (Math.pow(1 + i.opportunityPct / 100, n) - 1);
   const loanInterest = (jeonseLoan * i.jeonseLoanRatePct * n) / 100;
   const rentPaid = Math.max(0, i.monthlyRent ?? 0) * 12 * n;
-  const rent = { ownDeposit, jeonseLoan, opportunity, loanInterest, rentPaid, net: opportunity + loanInterest + rentPaid };
+  const insurance = (i.deposit * Math.max(0, i.depositInsurancePct ?? 0) * n) / 100;
+  const rent = { ownDeposit, jeonseLoan, opportunity, loanInterest, rentPaid, insurance, net: opportunity + loanInterest + rentPaid + insurance };
 
   // 손익분기 상승률: buyNet(g) = rent.net 이 되는 g를 이분 탐색 (buyNet은 g에 대해 감소)
   let lo = -20;
