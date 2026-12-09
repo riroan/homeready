@@ -14,6 +14,7 @@ import {
   formatManwon as won,
   shareAtOrBelow,
   quantiles,
+  recentDealMonths,
   type AreaBand,
   type DistrictOverview,
   type MarketSummary,
@@ -201,6 +202,36 @@ function recentChange(monthly: MarketSummary['monthly']): number | null {
   const avg = (xs: typeof m) => xs.reduce((a, x) => a + x.medianPerPyeong, 0) / xs.length;
   const prev = avg(m.slice(-6, -3));
   return prev > 0 ? avg(m.slice(-3)) / prev - 1 : null;
+}
+
+/** 월별 거래량 막대. 이번 달은 신고 기한(30일)이 안 지나 흐리게 */
+function VolumeBars({ monthly }: { monthly: MarketSummary['monthly'] }) {
+  const max = Math.max(1, ...monthly.map((m) => m.count));
+  const thisMonth = recentDealMonths(1)[0];
+  return (
+    <div className="mt-3">
+      <p className="flex items-center gap-0.5 text-sm font-bold">
+        월별 거래량
+        <Help term="거래량">거래 신고 기한이 계약 후 30일이라 이번 달 거래량은 아직 덜 잡혀 있어요. 거래량이 줄면서 가격이 버티면 매도자가 호가를 안 내리는 상황일 수 있어요.</Help>
+      </p>
+      <ol className="mt-1 flex h-16 items-end gap-1" aria-label="월별 거래량">
+        {monthly.map((m) => {
+          const partial = m.month.replace('-', '') === thisMonth;
+          return (
+            <li key={m.month} className="flex h-full flex-1 flex-col items-center justify-end">
+              <span aria-hidden className="num text-[11px] text-mute">{m.count}</span>
+              <span
+                aria-hidden
+                className={`w-full max-w-8 rounded-t ${partial ? 'bg-line' : 'bg-mute/60'}`}
+                style={{ height: `${Math.max(2, (m.count / max) * 40)}px` }}
+              />
+              <span className="sr-only">{`${Number(m.month.slice(5))}월 ${m.count}건${partial ? ' (신고 중)' : ''}`}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
 }
 
 /** 받침이 있으면 '은', 없으면 '는' */
@@ -629,6 +660,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
                 format={won}
                 series={[{ label: '평당 중앙값', values: s.monthly.map((m) => m.medianPerPyeong), color: 'var(--color-brick)', area: true }]}
               />
+              <VolumeBars monthly={s.monthly} />
             </div>
           )}
 

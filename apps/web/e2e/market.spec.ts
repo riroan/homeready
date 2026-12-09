@@ -200,3 +200,11 @@ test('관심 단지: 담은 뒤 가격 변화', async ({ page }) => {
   await openMarket(page);
   await expect(page.getByRole('region', { name: '관심 단지' }).getByText(/담은 뒤 \+\d+\.\d%/)).toBeVisible();
 });
+
+test('실거래가: 월별 거래량', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const bars = page.getByRole('list', { name: '월별 거래량' }).getByRole('listitem');
+  await expect(bars).toHaveCount(6);
+  await expect(bars.first()).toContainText('6월 30건');
+});
