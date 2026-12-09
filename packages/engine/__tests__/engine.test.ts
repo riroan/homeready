@@ -1,0 +1,226 @@
+import {
+  acquisitionTax,
+  annualPayment,
+  basicAcquisitionRatePct,
+  brokerageFee,
+  calcLoanLimit,
+  calcPurchase,
+  formatManwon,
+  getRuleSet,
+  getRuleSetById,
+  maxAffordablePrice,
+  principalFromAnnual,
+  priceCap,
+  type PurchaseInput,
+} from '../src';
+
+const rules = getRuleSetById('2026H2');
+
+const seoul: PurchaseInput = {
+  region: 'regulated',
+  owner: 'firstTime',
+  price: 90_000,
+  cash: 35_000,
+  annualIncome: 9_000,
+  ratePct: 4.0,
+  termYears: 30,
+  rateType: 'mixed',
+  lender: 'bank',
+  creditBalance: 3_000,
+  creditRatePct: 5.5,
+  otherAnnualDebt: 0,
+  over85: false,
+};
+
+describe('상환 수식', () => {
+  test('principalFromAnnual은 annualPayment의 역함수', () => {
+    const p = 40_000;
+    expect(principalFromAnnual(annualPayment(p, 4.5, 30), 4.5, 30)).toBeCloseTo(p, 6);
+  });
+  test('금리 0%면 단순 분할', () => {
+    expect(annualPayment(12_000, 0, 10)).toBe(1_200);
+    expect(principalFromAnnual(1_200, 0, 10)).toBe(12_000);
+  });
+  test('원금이나 여력이 0 이하면 0', () => {
+    expect(annualPayment(0, 4, 30)).toBe(0);
+    expect(principalFromAnnual(-100, 4, 30)).toBe(0);
+  });
+});
+
+describe('규칙 선택', () => {
+  test('2026년 12월은 현행 규칙', () => {
+    expect(getRuleSet('2026-12-09').id).toBe('2026H2');
+  });
+  test('2027년은 가정 규칙을 명시적으로 요청할 때만', () => {
+    expect(getRuleSet('2027-02-01').id).toBe('2026H2');
+    expect(getRuleSet('2027-02-01', true).id).toBe('2027H1-provisional');
+    expect(getRuleSet('2027-02-01', true).provisional).toBe(true);
+  });
+  test('적용 규칙이 없는 날짜는 오류', () => {
+    expect(() => getRuleSet('2020-01-01')).toThrow();
+  });
+});
+
+describe('주담대 총액 한도', () => {
+  test.each([
+    [150_000, 60_000],
+    [150_100, 40_000],
+    [250_000, 40_000],
+    [300_000, 20_000],
+  ])('규제지역 시가 %i만원 → %i만원', (price, cap) => {
+    expect(priceCap(price, 'regulated', rules)).toBe(cap);
+  });
+  test('지방은 총액 한도 없음', () => {
+    expect(priceCap(300_000, 'local', rules)).toBe(Infinity);
+  });
+});
+
+describe('대출 한도', () => {
+  test('서울 9억, 연봉 9천, 생애최초: DSR이 결정', () => {
+    const r = calcLoanLimit(seoul, rules);
+    expect(r.ltvPct).toBe(70);
+    expect(r.limits.ltv).toBe(63_000);
+    expect(r.limits.cap).toBe(60_000);
+    expect(r.stressAddPct).toBeCloseTo(2.4, 10); // 3.0% × 100% × 혼합형 80%
+    expect(r.binding).toBe('dsr');
+    expect(r.loan).toBe(37_700);
+    expect(r.loan % 100).toBe(0);
+    expect(r.dsrAfterPct).toBeLessThanOrEqual(40);
+  });
+
+  test('소득이 충분하면 총액 한도가 결정', () => {
+    const r = calcLoanLimit({ ...seoul, annualIncome: 30_000, creditBalance: 0 }, rules);
+    expect(r.binding).toBe('cap');
+    expect(r.loan).toBe(60_000);
+  });
+
+  test('규제지역 일반 무주택자는 LTV 40%', () => {
+    const r = calcLoanLimit({ ...seoul, owner: 'noHome', annualIncome: 30_000 }, rules);
+    expect(r.limits.ltv).toBe(36_000);
+    expect(r.binding).toBe('ltv');
+  });
+
+  test('규제지역 다주택자는 대출 불가', () => {
+    const r = calcLoanLimit({ ...seoul, owner: 'multiHome' }, rules);
+    expect(r.loan).toBe(0);
+    expect(r.binding).toBe('ltv');
+  });
+
+  test('수도권·규제지역은 만기 30년으로 제한, 지방은 40년 인정', () => {
+    expect(calcLoanLimit({ ...seoul, termYears: 40 }, rules).termYears).toBe(30);
+    expect(calcLoanLimit({ ...seoul, region: 'local', termYears: 40 }, rules).termYears).toBe(40);
+  });
+
+  test('지방 스트레스 가산: 현행 0.75% × 유형비율, 2027 가정은 두 배', () => {
+    const local = { ...seoul, region: 'local' as const, rateType: 'variable' as const };
+    expect(calcLoanLimit(local, rules).stressAddPct).toBeCloseTo(0.75, 10);
+    expect(calcLoanLimit(local, getRuleSetById('2027H1-provisional')).stressAddPct).toBeCloseTo(1.5, 10);
+  });
+
+  test('고정금리는 스트레스 가산이 없어 한도가 가장 크다', () => {
+    const fixed = calcLoanLimit({ ...seoul, rateType: 'fixed' }, rules);
+    const variable = calcLoanLimit({ ...seoul, rateType: 'variable' }, rules);
+    expect(fixed.stressAddPct).toBe(0);
+    expect(fixed.limits.dsr).toBeGreaterThan(variable.limits.dsr);
+  });
+
+  test('신용대출 1억 초과 시 스트레스 1.5% 적용', () => {
+    const under = calcLoanLimit({ ...seoul, creditBalance: 10_000 }, rules);
+    const over = calcLoanLimit({ ...seoul, creditBalance: 10_100 }, rules);
+    expect(under.creditStressApplied).toBe(false);
+    expect(over.creditStressApplied).toBe(true);
+    // 1억: 원금 2,000 + 이자 550
+    expect(under.existingAnnualDebt).toBeCloseTo(2_550, 6);
+  });
+
+  test('기존 부채가 DSR 여력을 넘으면 한도 0', () => {
+    const r = calcLoanLimit({ ...seoul, otherAnnualDebt: 5_000 }, rules);
+    expect(r.annualRoom).toBeLessThan(0);
+    expect(r.loan).toBe(0);
+    expect(r.binding).toBe('dsr');
+  });
+
+  test('2금융권은 DSR 50%', () => {
+    const bank = calcLoanLimit(seoul, rules);
+    const nonBank = calcLoanLimit({ ...seoul, lender: 'nonBank' }, rules);
+    expect(nonBank.dsrLimitPct).toBe(50);
+    expect(nonBank.limits.dsr).toBeGreaterThan(bank.limits.dsr);
+  });
+});
+
+describe('취득세와 부대비용', () => {
+  test.each([
+    [50_000, 1],
+    [60_000, 1],
+    [75_000, 2],
+    [90_000, 3],
+    [120_000, 3],
+  ])('1주택 %i만원 → %f%%', (price, pct) => {
+    expect(basicAcquisitionRatePct(price)).toBeCloseTo(pct, 2);
+  });
+
+  test('6억~9억 구간 세율은 소수 둘째 자리', () => {
+    expect(basicAcquisitionRatePct(70_000)).toBe(1.67);
+  });
+
+  test('규제지역 2주택 8%, 3주택 12% 중과', () => {
+    expect(acquisitionTax(90_000, { owner: 'oneHomeKeep', region: 'regulated', over85: false }, rules).ratePct).toBe(8);
+    expect(acquisitionTax(90_000, { owner: 'multiHome', region: 'regulated', over85: false }, rules).ratePct).toBe(12);
+    expect(acquisitionTax(90_000, { owner: 'oneHomeKeep', region: 'local', over85: false }, rules).ratePct).toBe(3);
+  });
+
+  test('생애최초 12억 이하는 최대 200만원 감면', () => {
+    const t = acquisitionTax(90_000, { owner: 'firstTime', region: 'regulated', over85: false }, rules);
+    expect(t.relief).toBe(200);
+    expect(t.total).toBeCloseTo(2_700 + 270 - 200, 6);
+    const big = acquisitionTax(130_000, { owner: 'firstTime', region: 'regulated', over85: false }, rules);
+    expect(big.relief).toBe(0);
+  });
+
+  test('85㎡ 초과는 농어촌특별세 0.2%', () => {
+    const t = acquisitionTax(100_000, { owner: 'noHome', region: 'regulated', over85: true }, rules);
+    expect(t.ruralSpecial).toBeCloseTo(200, 6);
+  });
+
+  test('중개보수 상한 (부가세 제외)', () => {
+    expect(brokerageFee(3_000, false)).toBe(18);
+    expect(brokerageFee(19_000, false)).toBe(80);
+    expect(brokerageFee(90_000, false)).toBe(450);
+    expect(brokerageFee(200_000, false)).toBe(1_400);
+  });
+});
+
+describe('매수 시뮬레이션', () => {
+  test('필요 현금 = 매매가 − 대출 + 부대비용', () => {
+    const r = calcPurchase(seoul, rules);
+    expect(r.cashNeeded).toBeCloseTo(r.price - r.loan + r.costs.total, 6);
+    expect(r.cashGap).toBeCloseTo(seoul.cash - r.cashNeeded, 6);
+    expect(r.monthlyPaymentPlus2).toBeGreaterThan(r.monthlyPayment);
+  });
+
+  test('최대 매수가에서는 현금이 맞고, 조금 더 비싸면 부족', () => {
+    const { price: _p, ...rest } = seoul;
+    const best = maxAffordablePrice(rest, rules);
+    expect(best.cashGap).toBeGreaterThanOrEqual(0);
+    expect(calcPurchase({ ...seoul, price: best.price + 200 }, rules).cashGap).toBeLessThan(0);
+  });
+
+  test('대출이 막힌 다주택자는 현금만큼만', () => {
+    const { price: _p, ...rest } = seoul;
+    const best = maxAffordablePrice({ ...rest, owner: 'multiHome' }, rules);
+    expect(best.loan).toBe(0);
+    expect(best.price).toBeLessThan(seoul.cash);
+  });
+});
+
+describe('표시 형식', () => {
+  test.each([
+    [37_700, '3억 7,700만'],
+    [60_000, '6억'],
+    [850, '850만'],
+    [-1_200, '-1,200만'],
+    [Infinity, '없음'],
+  ])('%p → %s', (v, s) => {
+    expect(formatManwon(v)).toBe(s);
+  });
+});

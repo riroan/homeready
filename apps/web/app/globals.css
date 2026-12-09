@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-stone: #e7e4df;
+  --color-ink: #141210;
+  --color-mute: #5d5750;
+  --color-line: #cfc9c1;
+  --color-panel: #ffffff;
+  --color-brick: #c8371e;
+  --color-brick-soft: #f6d9d2;
+  --color-ok: #2f6b3a;
+  --color-warn: #9a5b00;
+  --font-sans: var(--font-noto), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-stone: #171513;
+    --color-ink: #ece8e2;
+    --color-mute: #a8a097;
+    --color-line: #3a3530;
+    --color-panel: #221f1c;
+    --color-brick: #ff6a4d;
+    --color-brick-soft: #4a2219;
+    --color-ok: #7fd08c;
+    --color-warn: #f2b45a;
+  }
+}
+
+html { color-scheme: light dark; }
+body { background: var(--color-stone); color: var(--color-ink); word-break: keep-all; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+input, select { font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

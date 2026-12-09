@@ -1,0 +1,172 @@
+/**
+ * 금액 단위는 모두 "만원"이다. (9억 = 90_000)
+ * 비율은 % 숫자다. (40% = 40)
+ */
+
+/** 주택 소재지 구분 */
+export type Region =
+  /** 투기과열지구·조정대상지역 (서울 25개구, 경기 일부) */
+  | 'regulated'
+  /** 수도권(서울·경기·인천) 중 비규제지역 */
+  | 'metro'
+  /** 비수도권 비규제지역 */
+  | 'local';
+
+/** 매수 시점의 주택 보유 상태 */
+export type OwnerStatus =
+  /** 무주택 + 생애최초 주택구입 */
+  | 'firstTime'
+  /** 무주택 (생애최초 아님) */
+  | 'noHome'
+  /** 1주택, 기존 주택 처분 조건부 */
+  | 'oneHomeDispose'
+  /** 1주택, 기존 주택 유지 (매수 후 2주택) */
+  | 'oneHomeKeep'
+  /** 2주택 이상 보유 (매수 후 3주택 이상) */
+  | 'multiHome';
+
+/** 주담대 금리 유형 */
+export type RateType =
+  | 'variable'
+  /** 혼합형: 일정 기간 고정 후 변동 */
+  | 'mixed'
+  /** 주기형: 일정 주기마다 금리 재산정 */
+  | 'periodic'
+  /** 전 기간 고정 */
+  | 'fixed';
+
+export type Lender = 'bank' | 'nonBank';
+
+export interface StressRule {
+  /** 스트레스 금리 (%) */
+  ratePct: number;
+  /** 기본 적용비율 (%) */
+  basePct: number;
+}
+
+/** 출시 전 원문 대조가 필요한 값의 경로 */
+export type VerifyPath = string;
+
+export interface RuleSet {
+  id: string;
+  /** 이 규칙이 적용되기 시작하는 날짜 (YYYY-MM-DD, 포함) */
+  effectiveFrom: string;
+  /** 적용이 끝나는 날짜 (YYYY-MM-DD, 포함). 없으면 다음 규칙 전까지 */
+  effectiveTo?: string;
+  /** 아직 발표되지 않은 가정 기반 규칙이면 true */
+  provisional: boolean;
+  label: string;
+  sources: string[];
+  /** 주택구입 목적 주담대 LTV (%) */
+  ltv: Record<Region, Record<OwnerStatus, number>>;
+  /** 시가 구간별 주담대 총액 한도. [시가 상한(포함), 한도] 오름차순, 마지막은 상한 없음(null) */
+  capTiers: Array<[number | null, number]>;
+  /** 총액 한도가 적용되는 지역 */
+  capRegions: Region[];
+  /** DSR 산정 시 인정하는 최장 만기 (년) */
+  maxTermYears: Record<Region, number>;
+  /** DSR 한도 (%) */
+  dsrLimitPct: Record<Lender, number>;
+  /** 주담대 스트레스 금리 */
+  mortgageStress: Record<Region, StressRule>;
+  /** 금리 유형별 적용비율 (%) */
+  rateTypeRatioPct: Record<RateType, number>;
+  creditLoan: {
+    /** 이 잔액을 넘으면 신용대출에도 스트레스 금리 적용 (만원) */
+    stressThreshold: number;
+    stressRatePct: number;
+    /** DSR 산정 시 신용대출 원금 분할 상환 기간 (년) */
+    dsrTermYears: number;
+  };
+  /** 생애최초 취득세 감면 */
+  firstTimeTaxRelief: { maxPrice: number; maxRelief: number };
+  /** 원문 대조가 끝나지 않은 값의 경로 */
+  verify: VerifyPath[];
+}
+
+export interface BorrowerInput {
+  region: Region;
+  owner: OwnerStatus;
+  /** 연소득 (세전, 만원) */
+  annualIncome: number;
+  /** 주담대 금리 (%) */
+  ratePct: number;
+  /** 희망 만기 (년) */
+  termYears: number;
+  rateType: RateType;
+  lender: Lender;
+  /** 기존 신용대출 잔액 (만원) */
+  creditBalance: number;
+  /** 기존 신용대출 금리 (%) */
+  creditRatePct: number;
+  /** 그 밖의 대출 연 원리금 (만원) */
+  otherAnnualDebt: number;
+}
+
+export interface PurchaseInput extends BorrowerInput {
+  /** 매매가 (만원) */
+  price: number;
+  /** 보유 현금 (만원) */
+  cash: number;
+  /** 전용 85㎡ 초과 여부 */
+  over85: boolean;
+}
+
+export type LimitKind = 'ltv' | 'cap' | 'dsr';
+
+export interface LimitItem {
+  kind: LimitKind;
+  /** 한도 금액. 해당 없으면 Infinity */
+  amount: number;
+}
+
+export interface LoanLimitResult {
+  ruleSetId: string;
+  ltvPct: number;
+  limits: Record<LimitKind, number>;
+  /** 최종 대출 가능액 (100만원 단위 내림) */
+  loan: number;
+  binding: LimitKind;
+  /** 실제 계산에 쓴 만기 (규제 최장 만기로 제한) */
+  termYears: number;
+  /** 스트레스 가산금리 (%p) */
+  stressAddPct: number;
+  /** DSR 심사 금리 = 대출금리 + 가산금리 */
+  dsrRatePct: number;
+  dsrLimitPct: number;
+  /** 기존 대출 연 원리금 (신용대출 포함) */
+  existingAnnualDebt: number;
+  /** 새 주담대에 쓸 수 있는 연 원리금 여력 */
+  annualRoom: number;
+  /** 대출 실행 후 DSR (%) */
+  dsrAfterPct: number;
+  creditStressApplied: boolean;
+}
+
+export interface CostBreakdown {
+  acquisitionTax: {
+    ratePct: number;
+    base: number;
+    localEducation: number;
+    ruralSpecial: number;
+    relief: number;
+    total: number;
+  };
+  brokerage: number;
+  /** 법무비·채권 할인·인지세 등 추정 */
+  misc: number;
+  total: number;
+}
+
+export interface PurchaseResult extends LoanLimitResult {
+  price: number;
+  costs: CostBreakdown;
+  /** 필요한 총 현금 = 매매가 − 대출 + 부대비용 */
+  cashNeeded: number;
+  /** 보유 현금 − 필요 현금 (음수면 부족) */
+  cashGap: number;
+  /** 월 상환액 (원리금균등, 실제 금리) */
+  monthlyPayment: number;
+  /** 금리 2%p 상승 시 월 상환액 */
+  monthlyPaymentPlus2: number;
+}

@@ -1,0 +1,99 @@
+import type { RuleSet } from '../types';
+
+/**
+ * 2026년 하반기 현행 규칙.
+ * - 10·15 대책(2025): 서울 전역 규제지역, 규제지역 LTV 40%, 시가별 총액 한도, 수도권·규제지역 스트레스 금리 3.0%
+ * - 6·27 대책(2025): 수도권 다주택자 구입 목적 주담대 금지, 수도권·규제지역 만기 30년, 생애최초 LTV 70%
+ * - 지방 주담대 2단계 스트레스 DSR 유예(2026.7.1~12.31): 1.5% × 50%
+ * - 8·13 대책(2026): LTV·DSR·총액 한도 유지
+ */
+const H2_2026: RuleSet = {
+  id: '2026H2',
+  effectiveFrom: '2026-07-01',
+  effectiveTo: '2026-12-31',
+  provisional: false,
+  label: '2026년 하반기 현행 규제',
+  sources: [
+    '금융위원회 10·15 가계대출 수요 관리 강화 방안 (2025.10.15)',
+    '금융위원회 6·27 가계부채 관리 강화 방안 (2025.6.27)',
+    '지방 주담대 스트레스 DSR 2단계 유지 행정지도 (2026.6.30 보도)',
+    '8·13 부동산 종합대책 (2026.8.13)',
+  ],
+  ltv: {
+    regulated: { firstTime: 70, noHome: 40, oneHomeDispose: 40, oneHomeKeep: 0, multiHome: 0 },
+    metro: { firstTime: 70, noHome: 70, oneHomeDispose: 70, oneHomeKeep: 0, multiHome: 0 },
+    local: { firstTime: 80, noHome: 70, oneHomeDispose: 70, oneHomeKeep: 60, multiHome: 60 },
+  },
+  capTiers: [
+    [150_000, 60_000],
+    [250_000, 40_000],
+    [null, 20_000],
+  ],
+  capRegions: ['regulated', 'metro'],
+  maxTermYears: { regulated: 30, metro: 30, local: 40 },
+  dsrLimitPct: { bank: 40, nonBank: 50 },
+  mortgageStress: {
+    regulated: { ratePct: 3.0, basePct: 100 },
+    metro: { ratePct: 3.0, basePct: 100 },
+    local: { ratePct: 1.5, basePct: 50 },
+  },
+  rateTypeRatioPct: { variable: 100, mixed: 80, periodic: 40, fixed: 0 },
+  creditLoan: { stressThreshold: 10_000, stressRatePct: 1.5, dsrTermYears: 5 },
+  firstTimeTaxRelief: { maxPrice: 120_000, maxRelief: 200 },
+  verify: [
+    'rateTypeRatioPct.mixed',
+    'rateTypeRatioPct.periodic',
+    'ltv.local.oneHomeKeep',
+    'ltv.local.multiHome',
+    'ltv.metro.oneHomeKeep',
+    'firstTimeTaxRelief',
+  ],
+};
+
+/**
+ * 2027년 상반기 가정 규칙 (미발표).
+ * 지방 주담대 유예가 끝나 3단계(1.5% × 100%)가 적용된다고 가정한다.
+ * 금융위 발표가 나오면 수치를 고치고 provisional을 false로 바꾼다.
+ */
+const H1_2027_PROVISIONAL: RuleSet = {
+  ...H2_2026,
+  id: '2027H1-provisional',
+  effectiveFrom: '2027-01-01',
+  effectiveTo: undefined,
+  provisional: true,
+  label: '2027년 상반기 가정 (지방 유예 종료)',
+  sources: [...H2_2026.sources, '가정: 지방 주담대 스트레스 DSR 유예 종료'],
+  mortgageStress: {
+    ...H2_2026.mortgageStress,
+    local: { ratePct: 1.5, basePct: 100 },
+  },
+  verify: [...H2_2026.verify, 'mortgageStress.local'],
+};
+
+export const RULE_SETS: readonly RuleSet[] = [H2_2026, H1_2027_PROVISIONAL];
+
+/** YYYY-MM-DD 문자열을 로컬 날짜로 비교하기 위한 키 */
+function dateKey(d: Date | string): string {
+  if (typeof d === 'string') return d;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** 주어진 날짜에 적용되는 규칙. 가정 규칙은 includeProvisional일 때만 고른다. */
+export function getRuleSet(date: Date | string = new Date(), includeProvisional = false): RuleSet {
+  const key = dateKey(date);
+  const candidates = RULE_SETS.filter(
+    (r) => (includeProvisional || !r.provisional) && r.effectiveFrom <= key,
+  );
+  const picked = candidates[candidates.length - 1];
+  if (!picked) throw new Error(`${key}에 적용할 규칙이 없습니다`);
+  return picked;
+}
+
+export function getRuleSetById(id: string): RuleSet {
+  const r = RULE_SETS.find((x) => x.id === id);
+  if (!r) throw new Error(`규칙 ${id}를 찾을 수 없습니다`);
+  return r;
+}

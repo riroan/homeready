@@ -1,0 +1,49 @@
+import { purchaseCosts } from './costs';
+import { annualPayment, calcLoanLimit } from './loan';
+import type { PurchaseInput, PurchaseResult, RuleSet } from './types';
+
+/** 특정 매매가로 살 때의 대출 한도, 부대비용, 필요 현금, 월 상환액 */
+export function calcPurchase(input: PurchaseInput, rules: RuleSet): PurchaseResult {
+  const limit = calcLoanLimit(input, rules);
+  const costs = purchaseCosts(input.price, input, rules);
+  const cashNeeded = input.price - limit.loan + costs.total;
+  return {
+    ...limit,
+    price: input.price,
+    costs,
+    cashNeeded,
+    cashGap: input.cash - cashNeeded,
+    monthlyPayment: annualPayment(limit.loan, input.ratePct, limit.termYears) / 12,
+    monthlyPaymentPlus2: annualPayment(limit.loan, input.ratePct + 2, limit.termYears) / 12,
+  };
+}
+
+/**
+ * 보유 현금과 소득으로 살 수 있는 최대 매매가 (100만원 단위 내림).
+ * 필요 현금은 매매가에 대해 단조 증가하지 않을 수 있어(총액 한도 구간 경계),
+ * 이분 탐색 후 경계 아래쪽을 한 번 더 확인한다.
+ */
+export function maxAffordablePrice(
+  input: Omit<PurchaseInput, 'price'>,
+  rules: RuleSet,
+  upper = 1_000_000,
+): PurchaseResult {
+  const at = (price: number) => calcPurchase({ ...input, price }, rules);
+  const fits = (price: number) => at(price).cashGap >= 0;
+
+  let best = 0;
+  // 구간 경계마다 필요 현금이 뛰므로 경계로 나뉜 각 구간에서 따로 탐색하고 가장 큰 값을 고른다.
+  const bounds = [0, ...rules.capTiers.map(([p]) => p).filter((p): p is number => p !== null), upper];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    let lo = bounds[i]!;
+    let hi = bounds[i + 1]!;
+    if (!fits(lo)) continue;
+    for (let k = 0; k < 60 && hi - lo > 1; k++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    best = Math.max(best, lo);
+  }
+  return at(Math.floor(best / 100) * 100);
+}

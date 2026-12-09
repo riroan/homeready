@@ -1,0 +1,9 @@
+# homeready
+
+부동산 내 집 준비 앱. pnpm + turbo 모노레포.
+
+- 엔진: `packages/engine` — 순수 함수만. UI·네트워크 의존 금지. 금액 단위 만원.
+- 규제 수치를 코드 로직에 하드코딩하지 말고 `src/rules`의 `RuleSet`에 넣는다.
+- 규칙을 바꾸면 `__tests__`에 해당 사례 테스트를 추가한다.
+- 검사: `pnpm --filter @homeready/engine test`, `pnpm --filter web typecheck`, `pnpm --filter web build`
+- 나중에 Moneger(riroan/moneger), BeRich(riroan/BeRich)와 통합할 예정이므로 스택은 Moneger와 맞춘다 (Next.js, TypeScript, Tailwind 4).
