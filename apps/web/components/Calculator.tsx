@@ -26,7 +26,7 @@ import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
-import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
+import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
 type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare' | 'market';
@@ -39,6 +39,8 @@ interface State {
   scenario2027: boolean;
   /** 갈아타기: 기존 집 매도 정보 */
   sale: SaleState;
+  /** 정책대출 가구 조건 */
+  household: Household;
 }
 
 const DEFAULT_STATE: State = {
@@ -62,6 +64,7 @@ const DEFAULT_STATE: State = {
   mode: 'forward',
   scenario2027: false,
   sale: DEFAULT_SALE,
+  household: DEFAULT_HOUSEHOLD,
 };
 
 /** 지금은 매수 후 1주택이 되는 경우만 다룬다 (다주택은 이후 단계) */
@@ -124,7 +127,7 @@ function decodeState(code: string): Partial<State> | null {
 }
 function merge(saved: Partial<State> | null): State {
   if (!saved) return DEFAULT_STATE;
-  const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) }, sale: { ...DEFAULT_SALE, ...(saved.sale ?? {}) } };
+  const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) }, sale: { ...DEFAULT_SALE, ...(saved.sale ?? {}) }, household: { ...DEFAULT_HOUSEHOLD, ...(saved.household ?? {}) } };
   s.input.region = regionOf(s.province, s.district);
   s.input.owner = toSupportedOwner(s.input.owner);
   return s;
@@ -639,7 +642,7 @@ export default function Calculator() {
         <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
           <PanelBoundary key={activeTab}>
           {activeTab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, p.cash - saleCash) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.'); }} />}
-          {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} />}
+          {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} household={state.household} onHousehold={(h) => setState((st) => ({ ...st, household: h }))} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
           {activeTab === 'market' && (
@@ -652,7 +655,8 @@ export default function Calculator() {
                 const r = calcPurchase({ ...input, price, over85: areaM2 > 85 }, rules);
                 const policy = checkPolicyLoans({
                   owner: input.owner, region: input.region, price, householdIncome: input.annualIncome,
-                  newlywed: false, newborn: false, dualIncome: false, netAssets: input.cash, areaM2,
+                  newlywed: state.household.newlywed, newborn: state.household.newborn, dualIncome: state.household.dualIncome,
+                  netAssets: state.household.netAssets ?? Math.max(0, input.cash), areaM2,
                 }).filter((p) => p.eligible).map((p) => p.product.name);
                 return { cashGap: r.cashGap, monthly: r.monthlyPayment, policy };
               }}

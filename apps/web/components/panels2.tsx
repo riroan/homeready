@@ -32,11 +32,24 @@ const Stat = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => (
 );
 
 /* ───────── 정책대출 ───────── */
-export function PolicyPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
-  const [newlywed, setNewlywed] = useState(false);
-  const [newborn, setNewborn] = useState(false);
-  const [dualIncome, setDualIncome] = useState(false);
-  const [netAssets, setNetAssets] = useState(Math.max(0, input.cash));
+/** 정책대출 가구 조건 (계산기 상태에 저장, 실거래가 탭에서도 쓴다). netAssets가 null이면 보유 현금으로 본다 */
+export interface Household {
+  newlywed: boolean;
+  newborn: boolean;
+  dualIncome: boolean;
+  netAssets: number | null;
+}
+export const DEFAULT_HOUSEHOLD: Household = { newlywed: false, newborn: false, dualIncome: false, netAssets: null };
+
+export function PolicyPanel({ input, result, household, onHousehold }: {
+  input: PurchaseInput;
+  result: PurchaseResult;
+  household: Household;
+  onHousehold: (h: Household) => void;
+}) {
+  const { newlywed, newborn, dualIncome } = household;
+  const netAssets = household.netAssets ?? Math.max(0, input.cash);
+  const set = (p: Partial<Household>) => onHousehold({ ...household, ...p });
   const checks = useMemo(
     () =>
       checkPolicyLoans({
@@ -59,15 +72,15 @@ export function PolicyPanel({ input, result }: { input: PurchaseInput; result: P
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-1">
         <p className="flex items-center gap-0.5 mb-2 text-sm text-mute">가구 조건<Help term="정책대출 기준">정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봅니다. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.</Help></p>
-        <Check id="nw" label="혼인 7년 이내 신혼부부" checked={newlywed} onChange={setNewlywed} />
-        <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={setNewborn} />
-        <Check id="di" label="맞벌이" checked={dualIncome} onChange={setDualIncome} />
+        <Check id="nw" label="혼인 7년 이내 신혼부부" checked={newlywed} onChange={(v) => set({ newlywed: v })} />
+        <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={(v) => set({ newborn: v })} />
+        <Check id="di" label="맞벌이" checked={dualIncome} onChange={(v) => set({ dualIncome: v })} />
         <div className="mt-2">
           <MoneyInput
             id="netAssets"
             label="가구 순자산"
             value={netAssets}
-            onChange={setNetAssets}
+            onChange={(v) => set({ netAssets: Math.max(0, v) })}
             help={<Help term="순자산">부부의 부동산·예금·주식·자동차 등 자산에서 부채를 뺀 금액입니다. 디딤돌은 상한이 있습니다.</Help>}
           />
         </div>

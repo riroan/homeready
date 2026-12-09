@@ -221,3 +221,18 @@ test('실거래가: 휴대폰에서 구를 고르면 자세한 시세로 내려�
   await page.getByRole('button', { name: /^1\s*도봉구/ }).click();
   await expect(page.getByRole('heading', { name: /도봉구 최근 6개월/ })).toBeInViewport();
 });
+
+test('정책대출 가구 조건이 실거래가 예산 단지에도 반영되고 저장된다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await expect(page.getByText(/^신생아 특례 디딤돌/)).toHaveCount(0);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '대출' }).click();
+  await page.getByRole('tab', { name: '정책대출' }).click();
+  await page.getByLabel('2년 안에 출산(입양)').check();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await expect(page.getByText(/^신생아 특례 디딤돌/).first()).toBeVisible();
+  // 계산기 상태와 함께 저장된다
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('homeready.calculator.v2') ?? '{}'));
+  expect(saved.household).toMatchObject({ newborn: true, newlywed: false });
+});
