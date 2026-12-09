@@ -347,7 +347,8 @@ export default function Calculator() {
               mode: 'reverse',
               province: v.province,
               district: v.district,
-              input: { ...s.input, region: regionOf(v.province, v.district), owner: v.owner, cash: v.cash, annualIncome: v.annualIncome, creditBalance: 0, otherAnnualDebt: 0 },
+              // 지방은 만기를 40년까지 인정하니 최대 매매가를 볼 때 그 만기로 시작한다
+              input: { ...s.input, region: regionOf(v.province, v.district), owner: v.owner, cash: v.cash, annualIncome: v.annualIncome, creditBalance: 0, otherAnnualDebt: 0, termYears: rules.maxTermYears[regionOf(v.province, v.district)] },
             }));
             setFirstVisit(false);
             setToast(
