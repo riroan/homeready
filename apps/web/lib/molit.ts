@@ -15,6 +15,7 @@ const ROWS = 1000;
 const MAX_PAGES = 5;
 const TTL_CURRENT = 12 * 3600_000;
 const TTL_PAST = 3 * 24 * 3600_000;
+const FAIL_TTL = 60_000;
 
 export class MarketError extends Error {
   constructor(public code: 'no_key' | 'upstream', message: string) {
@@ -55,8 +56,11 @@ export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, n
   const current = ymd >= recentDealMonths(2)[0]!; // 이번 달·지난달은 신고가 계속 들어온다
   const value = fetchMonthUncached(kind, lawd, ymd);
   cache.set(k, { at: now, ttl: current ? TTL_CURRENT : TTL_PAST, value });
-  // 실패한 조회는 캐시에 남기지 않는다
-  value.catch(() => cache.delete(k));
+  // 실패는 1분만 기억한다 (호출 한도 초과 때 계속 두드리지 않게)
+  value.catch(() => {
+    const e = cache.get(k);
+    if (e?.value === value) e.ttl = FAIL_TTL;
+  });
   if (cache.size > 2000) cache.delete(cache.keys().next().value!);
   return value;
 }
