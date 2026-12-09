@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: '홈레디 · 이 집, 내가 살 수 있을까',
     short_name: '홈레디',
-    description: '주담대 한도, 필요한 현금, 내 집 마련 계획을 한 번에 계산합니다.',
+    description: '주담대 한도, 필요한 현금, 내 집 마련 계획을 한 번에 계산해요.',
     start_url: '/',
     display: 'standalone',
     background_color: '#e7e4df',
