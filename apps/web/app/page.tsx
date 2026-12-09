@@ -1,4 +1,5 @@
 import Calculator from '@/components/Calculator';
+import { DataBackup } from '@/components/DataBackup';
 
 export default function Home() {
   return (
@@ -11,6 +12,7 @@ export default function Home() {
         </p>
       </header>
       <Calculator />
+      <DataBackup />
     </main>
   );
 }
