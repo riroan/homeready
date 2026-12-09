@@ -102,6 +102,13 @@ describe('2027 종부세 가정', () => {
     expect(res.comprehensive.base).toBeCloseTo((price * 0.69 - 140_000) * 0.7, 6);
     expect(res.total).toBeLessThan(non.total);
   });
+  test('과표 6억 초과분 세율 인상 (6~12억 1.3%)', () => {
+    // 시세 40억, 공시 27.6억, 비거주: 과표 (27.6억 − 12억) × 70% = 10.92억
+    const r = holdingTax(400_000, 69, TAX_2027_PROVISIONAL, { resident: false });
+    expect(r.comprehensive.base).toBeCloseTo(109_200, 6);
+    // 150 + 210 + 4.92억 × 1.3% = 999.6, 재산세 중복분 10.92억 × 45% × 0.4% = 196.56
+    expect(r.comprehensive.gross).toBeCloseTo(999.6 - 196.56, 6);
+  });
   test('2026 규칙은 실거주여도 12억', () => {
     expect(holdingTax(250_000, 69, undefined, { resident: true }).comprehensive.deduction).toBe(120_000);
   });

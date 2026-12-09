@@ -278,11 +278,12 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
           </p>
         )}
         {t.comprehensive.creditPct > 0 && <p className="text-[13px] text-ok">종부세 세액공제 {t.comprehensive.creditPct}% 적용 (−{won(t.comprehensive.gross - t.comprehensive.tax)})</p>}
+        {t.comprehensive.propertyCredit > 0 && <p className="text-[13px] text-mute">종부세에서 재산세 겹치는 몫 −{won(t.comprehensive.propertyCredit)}</p>}
         <p className="text-[13px] text-mute">추정 공시가격 {won(t.assessed)}</p>
       </div>
       <div>
         <p className="flex items-center gap-0.5 text-sm text-mute">집을 갖고 사는 데 매달 드는 돈<Help term="보유세 계산 기준">1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 종부세에서 재산세와 겹치는 몫은 빼고 계산했어요. 세부담 상한은 반영하지 않아 공시가격이 크게 오른 해에는 실제보다 높게 나올 수 있어요.
-          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀌어요.</Help></p>
+          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고(비거주는 12억 그대로), 공정시장가액비율 하한이 70%로, 과표 6억 초과 구간 세율도 올라요(2026년 12월 국회 통과).</Help></p>
         <p className="flex flex-wrap items-baseline gap-x-2 text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
           <span className="num">{won(monthlyTotal)}원</span> <span className="num text-[0.5em] font-bold text-mute">월소득의 {monthlyIncome > 0 ? ((monthlyTotal / monthlyIncome) * 100).toFixed(0) : 0}%</span>
         </p>

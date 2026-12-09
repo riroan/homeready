@@ -139,14 +139,29 @@ export const TAX_2026: TaxRules = {
 };
 
 /**
- * 2027년 귀속 가정: 실거주 1주택 종부세 기본공제 14억, 공정시장가액비율 70% (하한 상향분을 그대로 적용한다고 가정).
- * 시행령이 나오면 수치를 확인하고 provisional을 끈다.
+ * 2027년 귀속: 종부세법 개정안 2026-12-02 본회의 가결 (실거주 1주택 공제 14억, 비거주 12억 유지, 공정시장가액비율 하한 70%).
+ * 세율은 정부안(과표 6~12억 1.0→1.3%, 12~25억 1.3→1.5%, 25~50억 1.5→2.0%)을 따랐다. 6~12억 구간은 입법예고문으로 확인했고
+ * 나머지 구간과 실제 공정시장가액비율(시행령)은 보도 기준 가정이다. 시행령이 나오면 확인하고 provisional을 끈다.
  */
 export const TAX_2027_PROVISIONAL: TaxRules = {
   ...TAX_2026,
   id: 'tax2027-provisional',
   label: '2027년 귀속 (시행령 전 가정)',
-  comprehensive: { ...TAX_2026.comprehensive, deduction: 120_000, residentDeduction: 140_000, fairRatioPct: 70 },
+  comprehensive: {
+    ...TAX_2026.comprehensive,
+    deduction: 120_000,
+    residentDeduction: 140_000,
+    fairRatioPct: 70,
+    brackets: [
+      { upTo: 30_000, ratePct: 0.5 },
+      { upTo: 60_000, ratePct: 0.7 },
+      { upTo: 120_000, ratePct: 1.3 },
+      { upTo: 250_000, ratePct: 1.5 },
+      { upTo: 500_000, ratePct: 2.0 },
+      { upTo: 940_000, ratePct: 2.0 },
+      { upTo: null, ratePct: 2.7 },
+    ],
+  },
   provisional: true,
   verify: [...TAX_2026.verify, 'comprehensive.residentDeduction', 'comprehensive.fairRatioPct'],
 };
