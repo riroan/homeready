@@ -157,10 +157,15 @@ export default function Calculator() {
   const [undoState, setUndoState] = useState<State | null>(null);
   // 되돌리기를 건 바로 그 변경은 건너뛰고, 그 뒤 다른 변경이 생기면 되돌리기를 거둔다 (나중 입력이 사라지지 않게)
   const undoArmed = useRef(false);
+  // 되돌리기를 건 버튼 (되돌린 뒤 포커스를 돌려준다)
+  const undoOrigin = useRef<HTMLElement | null>(null);
+  // 알림에 마우스나 포커스가 있으면 사라지지 않게
+  const [toastHold, setToastHold] = useState(false);
   // 알림의 바로 가기 버튼 (결과 보기, 돌아가기 등)
   const [toastAction, setToastAction] = useState<{ label: string; run: () => void } | null>(null);
   const setToast = (msg: string, undo?: State, action?: { label: string; run: () => void }) => {
     undoArmed.current = Boolean(undo);
+    if (undo) undoOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setUndoState(undo ?? null);
     setToastAction(action ?? null);
     setToastRaw(msg);
@@ -235,10 +240,31 @@ export default function Calculator() {
   }, [scenarios, loaded]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toastHold) return;
     const t = setTimeout(() => setToast(''), undoState || toastAction ? 7000 : 2600);
     return () => clearTimeout(t);
-  }, [toast, undoState, toastAction]);
+  }, [toast, undoState, toastAction, toastHold]);
+  const undo = () => {
+    if (!undoState) return;
+    setState(undoState);
+    setToast('되돌렸어요.');
+    setToastHold(false);
+    const el = undoOrigin.current;
+    if (el?.isConnected) el.focus();
+  };
+  // 키보드로는 알림까지 가기 멀어서 Ctrl+Z(⌘Z)로도 되돌린다. 입력 칸 안에서는 브라우저 기본 동작을 둔다
+  useEffect(() => {
+    if (!undoState) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const { input: rawInput, mode, scenario2027, province, district, sale } = state;
   // 오늘 날짜의 규칙 (미리 그린 화면과 맞추려고 처음엔 2026년 하반기, 화면이 뜬 뒤 오늘 기준으로 바꾼다)
@@ -352,7 +378,7 @@ export default function Calculator() {
       {firstVisit && (
         <div data-quickstart>
         <QuickStart
-          onSkip={() => setFirstVisit(false)}
+          onSkip={() => { setFirstVisit(false); resultRef.current?.focus({ preventScroll: true }); }}
           onDone={(v) => {
             setState((s) => ({
               ...s,
@@ -372,6 +398,7 @@ export default function Calculator() {
               v.sale ? { label: '기존 집 팔기', run: () => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } : undefined,
             );
             window.scrollTo({ top: 0, behavior: 'smooth' });
+            resultRef.current?.focus({ preventScroll: true });
           }}
         />
         </div>
@@ -555,7 +582,9 @@ export default function Calculator() {
         </section>
 
         {/* 결과: 모바일에서는 위로, 넓은 화면에서는 오른쪽에 붙어 따라온다. 키보드 순서는 입력 → 결과 */}
-        <section ref={resultRef} aria-live="polite" className={`${panel} order-first lg:order-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto print:static print:max-h-none print:overflow-visible`}>
+        <section ref={resultRef} tabIndex={-1} aria-label="계산 결과" className={`${panel} focus:outline-none order-first lg:order-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto print:static print:max-h-none print:overflow-visible`}>
+          {/* 결과 전체를 다시 읽지 않도록 짧은 요약만 알린다 */}
+          <p role="status" className="sr-only">{loaded ? `${mode === 'reverse' ? '최대 매매가' : '최대 주담대'} ${won(mode === 'reverse' ? result.price : result.loan)}원` : ''}</p>
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div>
               <p className="text-sm text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</p>
@@ -693,8 +722,8 @@ export default function Calculator() {
             <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink disabled:opacity-40">
               비교에 추가
             </button>
-            <button type="button" onClick={() => toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
-              도구 {TABS.length}가지 보기 ↓
+            <button type="button" onClick={() => { toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); toolsRef.current?.focus({ preventScroll: true }); }} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
+              도구 {TABS.length}가지 보기 <span aria-hidden>↓</span>
             </button>
             <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
               인쇄·PDF 저장
@@ -706,8 +735,8 @@ export default function Calculator() {
       <ReadinessStrip r={ready} policyRelevant={policyAny} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
 
       {/* 계획 도구 */}
-      <section ref={toolsRef} className={`${panel} scroll-mt-4`}>
-        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-stone p-1 print:hidden" aria-label="도구 묶음">
+      <section ref={toolsRef} tabIndex={-1} aria-label="도구" className={`${panel} scroll-mt-4 focus:outline-none`}>
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-stone p-1 print:hidden" role="group" aria-label="도구 묶음">
           {GROUPS.map(([g, label, ts]) => {
             const on = groupOf(activeTab) === g;
             return (
@@ -864,7 +893,13 @@ export default function Calculator() {
       )}
 
       {toast && (
-        <div role="status" className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto flex max-w-md items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
+        <div
+          role="status"
+          onMouseEnter={() => setToastHold(true)}
+          onMouseLeave={() => setToastHold(false)}
+          onFocus={() => setToastHold(true)}
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setToastHold(false)}
+          className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto flex max-w-md items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
           <span className="min-w-0 py-1 text-center">{toast}</span>
           {toastAction && (
             <button
@@ -881,10 +916,8 @@ export default function Calculator() {
           {undoState && (
             <button
               type="button"
-              onClick={() => {
-                setState(undoState);
-                setToast('되돌렸어요.');
-              }}
+              onClick={undo}
+              aria-keyshortcuts="Control+Z"
               className="min-h-11 shrink-0 rounded-lg px-2 font-bold text-stone underline underline-offset-2"
             >
               되돌리기

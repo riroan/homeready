@@ -55,3 +55,12 @@ input, select { font-size: 16px; }
   h2, h3 { break-after: avoid; }
 }
 .hr-returning [data-quickstart] { display: none; }
+
+/* 검은 바탕(선택된 버튼·탭)에서도 키보드 포커스가 보이게 */
+button:focus-visible,
+a:focus-visible,
+[role='tab']:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--color-brick);
+  outline-offset: 2px;
+}

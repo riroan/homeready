@@ -354,3 +354,15 @@ test('첫 방문: 깨진 공유 링크여도 빠른 시작이 보인다', async 
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
 });
+
+test('키보드: Ctrl+Z로 되돌리고 포커스는 누른 버튼으로', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#cash').fill('12345');
+  const reset = page.getByRole('button', { name: '예시값으로 되돌리기' });
+  await reset.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cash')).toHaveValue('35000');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#cash')).toHaveValue('12345');
+  await expect(reset).toBeFocused();
+});
