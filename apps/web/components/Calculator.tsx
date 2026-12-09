@@ -587,7 +587,7 @@ export default function Calculator() {
           <p role="status" className="sr-only">{loaded ? `${mode === 'reverse' ? '최대 매매가' : '최대 주담대'} ${won(mode === 'reverse' ? result.price : result.loan)}원` : ''}</p>
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div>
-              <p className="text-sm text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</p>
+              <h2 className="text-sm font-normal text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</h2>
               <p className="num text-[clamp(40px,6vw,64px)] font-extrabold leading-none tracking-tight">
                 {won(mode === 'reverse' ? result.price : result.loan)}
                 <span className="ml-1 text-[0.42em] font-bold">원</span>
