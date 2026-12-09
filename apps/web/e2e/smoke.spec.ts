@@ -278,8 +278,8 @@ test('돌려받을 전세 보증금은 잔금에 보태고 계약금에는 못 �
   await expect(page.getByText('합계 6억 5,000만원으로 계산 중')).toBeVisible();
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
-  await expect(page.getByText('이날 돌려받는 전세 보증금 6억을 보태요.')).toBeVisible();
-  await expect(page.getByText('여기서 현금이 4,000만 모자라요. 전세 보증금은 잔금일에야')).toBeVisible();
+  await expect(page.getByText('이날 돌려받는 보증금 6억을 보태요.')).toBeVisible();
+  await expect(page.getByText('여기서 현금이 4,000만 모자라요. 보증금은 잔금일에야')).toBeVisible();
 });
 
 test('정책대출: 받을 수 있는 상품은 그 대출로 살 때 현금·월 상환을 보여 준다', async ({ page }) => {
@@ -296,7 +296,7 @@ test('첫 방문: 전세 사는 중이면 보증금도 넣어 계산', async ({ 
   await page.goto('/');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.locator('#qs-cash').fill('10000');
-  await page.getByLabel('지금 전세로 살고 있어요').check();
+  await page.getByLabel('지금 전세·월세로 살고 있어요').check();
   await page.locator('#qs-lease').fill('25000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.locator('#leaseDeposit')).toHaveValue('25000');
@@ -307,7 +307,7 @@ test('첫 방문: 갈아타기면 기존 집 시세와 남은 대출을 묻고 �
   await page.goto('/');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: '1채 있음, 팔고 갈아타기' }).click();
-  await expect(page.getByLabel('지금 전세로 살고 있어요')).toHaveCount(0);
+  await expect(page.getByLabel('지금 전세·월세로 살고 있어요')).toHaveCount(0);
   await page.locator('#qs-cash').fill('10000');
   await page.locator('#qs-sale').fill('120000');
   await page.locator('#qs-saleLoan').fill('10000');
@@ -329,4 +329,14 @@ test('돈 내는 일정: 갈아타기에서 먼저 사면 판 돈을 빼고 본�
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
   await page.getByLabel(/먼저 사고 나중에 팔기/).check();
   await expect(page.getByText('먼저 사면 판 돈이 아직 없으니')).toBeVisible();
+});
+
+test('첫 방문: 단위에 안 맞는 금액(4,200만)도 제출된다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.locator('#qs-cash').fill('6500');
+  await page.locator('#qs-income').fill('4200');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.locator('#income')).toHaveValue('4200');
+  await expect(page.locator('#cash')).toHaveValue('6500');
 });

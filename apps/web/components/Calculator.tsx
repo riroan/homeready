@@ -360,6 +360,10 @@ export default function Calculator() {
         />
         </div>
       )}
+      {/* 빠른 시작을 마치기 전 아래 결과는 예시 (돌아온 사람은 빠른 시작과 함께 숨는다) */}
+      {firstVisit && (
+        <p data-quickstart className="-mb-2 text-sm font-bold text-mute">아래는 예시 조건(서울 9억)으로 계산한 결과예요. 위에 내 조건을 넣으면 바뀌어요.</p>
+      )}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* 입력 */}
         <section className={`${panel} grid grid-cols-1 content-start gap-x-3.5 gap-y-3 sm:grid-cols-2`}>
@@ -443,10 +447,10 @@ export default function Calculator() {
           <div>
             <MoneyInput
               id="leaseDeposit"
-              label="돌려받을 전세 보증금"
+              label="돌려받을 전·월세 보증금"
               value={leaseDeposit}
               onChange={(v) => setState((st) => ({ ...st, leaseDeposit: Math.max(0, v) }))}
-              help={<Help term="전세 보증금">선택 사항. 지금 전세로 살고 있다면 보증금을 넣으세요. 새 집 잔금일에 돌려받아 잔금에 보탠다고 보고, 계약금·중도금은 보유 현금으로 내야 해요. 전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</Help>}
+              help={<Help term="전세 보증금">선택 사항. 지금 전세나 월세로 살고 있다면 보증금을 넣으세요. 새 집 잔금일에 돌려받아 잔금에 보탠다고 보고, 계약금·중도금은 보유 현금으로 내야 해요. 전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</Help>}
             />
             {leaseDeposit > 0 && (
               <button type="button" onClick={() => setTab('schedule')} className="mt-1 text-left text-[13px] text-ok underline">
@@ -547,7 +551,7 @@ export default function Calculator() {
                 {place} · {REGION_NAME[input.region]}
                 {mode === 'reverse' && ` · 이때 대출 ${won(result.loan)}`}
               </p>
-              {mode === 'reverse' && result.price > 0 && (
+              {mode === 'reverse' && result.price > 0 && (province === 'seoul' || province === 'gyeonggi') && (
                 <button
                   type="button"
                   onClick={() => { setTab('market'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
@@ -777,7 +781,7 @@ export default function Calculator() {
             />
           )}
           {activeTab === 'rent' && <RentVsBuyPanel key={rentPrefill?.n ?? 0} input={effectiveInput} result={result} district={district} prefill={rentPrefill ?? undefined} />}
-          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} lateCash={leaseDeposit} saleCash={saleCash} />}
+          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} lateCash={leaseDeposit} saleCash={saleCash} rulesEnd={rules.effectiveTo} rulesLabel={rules.label} />}
           {activeTab === 'repay' && (
             <div className="grid gap-8">
               <RepaymentPanel input={effectiveInput} result={result} />

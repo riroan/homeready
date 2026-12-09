@@ -175,7 +175,7 @@ export function SubscriptionPanel() {
     ['청약통장', s.account + s.spouseBonus, 17, 'bg-ink/45'],
   ];
   const tips: string[] = [];
-  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정).`);
+  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정, 미혼이면 만 30세부터 세어요).`);
   if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 올라요.');
   if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해져요.');
   return (

@@ -22,6 +22,7 @@ import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui'
 import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
 // 보유세는 6월 1일 소유자에게 매긴다: 5월 중순~6월 1일 잔금이면 알려 준다
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nearJune1 = (d: Date) => (d.getMonth() === 4 && d.getDate() >= 15) || (d.getMonth() === 5 && d.getDate() === 1);
 
 const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR', budget: '내 월 상환 상한' } as const;
@@ -116,13 +117,16 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
 }
 
 /* ───────── 대금 일정 ───────── */
-export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0 }: {
+export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rulesEnd, rulesLabel }: {
   input: PurchaseInput;
   result: PurchaseResult;
   /** 잔금일에 돌려받는 전세 보증금 */
   lateCash?: number;
   /** 보유 현금에 더한 기존 집 판 돈 (먼저 사면 잔금에 못 쓴다) */
   saleCash?: number;
+  /** 지금 계산에 쓴 규칙이 끝나는 날 (YYYY-MM-DD) */
+  rulesEnd?: string;
+  rulesLabel?: string;
 }) {
   const [buyFirst, setBuyFirst] = useState(false);
   const cash = input.cash - (buyFirst ? saleCash : 0);
@@ -189,11 +193,14 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0 }: {
                   내 현금 {won(st.fromCash)}
                   {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
                 </p>
-                {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 전세 보증금 {won(lateCash)}을 보태요.</p>}
+                {st.id === 'balance' && contract && rulesEnd && isoDate(addDealDays(contract, st.day)) > rulesEnd && (
+                  <p className="text-[13px] text-warn">잔금일엔 지금 계산한 규칙({rulesLabel})이 끝나요. 대출 심사는 그때 규칙을 따르니 위에서 다음 해 가정도 켜 보세요.</p>
+                )}
+                {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(lateCash)}을 보태요.</p>}
                 {short && (
                   <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
                     여기서 현금이 {won(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cash - lateCash : cash))} 모자라요.
-                    {lateCash > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 전세 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
+                    {lateCash > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
                     {buyFirst && ' 먼저 사면 판 돈이 아직 없으니 기존 집 잔금일을 새 집 잔금 전으로 맞추거나 따로 마련해야 해요.'}
                   </p>
                 )}
@@ -460,6 +467,7 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-sm">
+            {rows.length > 1 && <caption className="caption-bottom pt-2 text-left text-[13px] text-mute sm:hidden">옆으로 밀면 다른 조건도 보여요 →</caption>}
             <thead>
               <tr className="border-b-2 border-ink text-left">
                 <th className="w-[8.5em] py-2 text-[13px] font-bold text-mute">항목</th>
