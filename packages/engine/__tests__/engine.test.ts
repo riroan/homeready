@@ -210,6 +210,18 @@ describe('매수 시뮬레이션', () => {
     expect(r.monthlyPaymentPlus2).toBeGreaterThan(r.monthlyPayment);
   });
 
+  test('이사·입주 비용은 필요 현금에 더해지고 최대 매수가를 낮춘다', () => {
+    const a = calcPurchase(seoul, rules);
+    const b = calcPurchase({ ...seoul, movingCost: 500 }, rules);
+    expect(a.costs.moving).toBe(0);
+    expect(b.costs.moving).toBe(500);
+    expect(b.cashNeeded - a.cashNeeded).toBeCloseTo(500, 6);
+    expect(b.loan).toBe(a.loan);
+    const { price: _p, ...rest } = seoul;
+    expect(maxAffordablePrice({ ...rest, movingCost: 500 }, rules).price).toBeLessThan(maxAffordablePrice(rest, rules).price);
+    expect(calcPurchase({ ...seoul, movingCost: -100 }, rules).costs.moving).toBe(0);
+  });
+
   test('최대 매수가에서는 현금이 맞고, 조금 더 비싸면 부족', () => {
     const { price: _p, ...rest } = seoul;
     const best = maxAffordablePrice(rest, rules);

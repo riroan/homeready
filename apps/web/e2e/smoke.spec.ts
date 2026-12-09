@@ -161,3 +161,12 @@ test('전월세 vs 매수: 전세보증보험료를 전세 비용에 넣고 뺄 
   await page.getByRole('checkbox', { name: /전세보증보험 가입/ }).uncheck();
   await expect(row).toHaveCount(0);
 });
+
+test('이사·입주 비용을 넣으면 필요 현금 내역에 더해진다', async ({ page }) => {
+  await openWithExample(page);
+  await expect(page.getByText(/^세금·중개·법무 /)).toBeVisible();
+  await page.locator('#moving').fill('500');
+  await expect(page.getByText(/^세금·중개·법무·이사 /)).toBeVisible();
+  await page.getByText('계산 과정 보기').click();
+  await expect(page.getByText(/이사·입주 500만/)).toBeVisible();
+});

@@ -21,6 +21,11 @@ describe('전세 vs 매수', () => {
     expect(x.buyAdvantage).toBeCloseTo(x.rent.net - x.buy.net, 6);
   });
 
+  test('이사 비용은 전세로 살아도 드니 비교에서 뺀다', () => {
+    const withMove = calcPurchase({ ...seoul, movingCost: 800 }, rules);
+    expect(rentVsBuy(withMove, base).buy.net).toBeCloseTo(rentVsBuy(r, base).buy.net, 6);
+  });
+
   test('전세보증보험 보증료는 보증금 × 요율 × 기간', () => {
     const x = rentVsBuy(r, base);
     const y = rentVsBuy(r, { ...base, depositInsurancePct: 0.12 });

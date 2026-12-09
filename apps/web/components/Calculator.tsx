@@ -377,7 +377,7 @@ export default function Calculator() {
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 현금 {won(ownCash)}</span>
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />세금·중개·법무 {won(result.costs.total)}</span>
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />{result.costs.moving > 0 ? '세금·중개·법무·이사' : '세금·중개·법무'} {won(result.costs.total)}</span>
           </div>
 
           <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
@@ -437,6 +437,7 @@ export default function Calculator() {
                 취득세 {result.costs.acquisitionTax.ratePct}% 기준 {won(result.costs.acquisitionTax.total)}
                 {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
                 {won(result.costs.brokerage)} · 법무·기타 추정 {won(result.costs.misc)}
+                {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
               </p>
             </div>
           </details>
@@ -567,6 +568,7 @@ export default function Calculator() {
             options={[['bank', '은행 (DSR 40%)'], ['nonBank', '2금융권 (DSR 50%)']] as const}
             onChange={(v) => set('lender', v)}
           />
+          <MoneyInput id="moving" label="이사·입주 비용 (선택)" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 집값에 반영돼요.</Help>} />
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
             <input type="checkbox" className="h-5 w-5 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)

@@ -64,9 +64,10 @@ function buyNet(r: PurchaseResult, i: RentVsBuyInput, growthPct: number) {
   const interest = a.years.slice(0, n).reduce((s, y) => s + y.interest, 0);
   const holdingTax = i.annualHoldingTax * n;
   const extra = i.extraMonthlyCost * 12 * n;
-  const oneTime = r.costs.total;
+  // 이사 비용은 전세로 옮겨도 드니 양쪽에서 뺀다
+  const oneTime = r.costs.total - r.costs.moving;
   // 집에 들어간 내 돈 = 매매가 − 대출 + 부대비용. 원금 상환분은 매년 조금씩 늘지만 단순화해 처음 금액으로 본다.
-  const ownMoney = Math.max(0, r.price - r.loan + r.costs.total);
+  const ownMoney = Math.max(0, r.price - r.loan + oneTime);
   const opportunity = ownMoney * (Math.pow(1 + i.opportunityPct / 100, n) - 1);
   const appreciation = r.price * (Math.pow(1 + growthPct / 100, n) - 1);
   return { interest, holdingTax, extra, oneTime, opportunity, appreciation, net: interest + holdingTax + extra + oneTime + opportunity - appreciation };

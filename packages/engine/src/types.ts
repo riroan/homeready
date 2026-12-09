@@ -113,6 +113,8 @@ export interface PurchaseInput extends BorrowerInput {
   over85: boolean;
   /** 인구감소지역 주택 (생애최초 취득세 감면 한도 300만) */
   depopulated?: boolean;
+  /** 이사·입주 청소·간단한 수리 등 잔금 무렵 따로 드는 돈 (만원, 선택) */
+  movingCost?: number;
 }
 
 export type LimitKind = 'ltv' | 'cap' | 'dsr';
@@ -158,6 +160,8 @@ export interface CostBreakdown {
   brokerage: number;
   /** 법무비·채권 할인·인지세 등 추정 */
   misc: number;
+  /** 이사·입주 비용 (사용자 입력, 없으면 0) */
+  moving: number;
   total: number;
 }
 
