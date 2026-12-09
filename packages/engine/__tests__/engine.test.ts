@@ -180,6 +180,14 @@ describe('취득세와 부대비용', () => {
     const big = acquisitionTax(130_000, { owner: 'firstTime', region: 'regulated', over85: false }, rules);
     expect(big.relief).toBe(0);
   });
+  test('인구감소지역 생애최초 취득세 감면은 300만까지', () => {
+    const base = acquisitionTax(40_000, { owner: 'firstTime', region: 'local', over85: false }, rules);
+    const dep = acquisitionTax(40_000, { owner: 'firstTime', region: 'local', over85: false, depopulated: true }, rules);
+    expect(base.relief).toBe(200);
+    expect(dep.relief).toBe(300);
+    // 생애최초가 아니면 감면 없음
+    expect(acquisitionTax(40_000, { owner: 'noHome', region: 'local', over85: false, depopulated: true }, rules).relief).toBe(0);
+  });
 
   test('85㎡ 초과는 농어촌특별세 0.2%', () => {
     const t = acquisitionTax(100_000, { owner: 'noHome', region: 'regulated', over85: true }, rules);

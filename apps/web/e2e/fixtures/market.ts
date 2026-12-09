@@ -84,7 +84,7 @@ export function detail(lawd: string) {
     summary: {
       count: 180,
       // 4억부터 1억 칸 (노원구 기준 대략 4억 미만 ~ 11억 이상)
-      hist: { start: 40_000, step: 10_000, counts: [10, 25, 40, 45, 30, 15, 10, 5] },
+      hist: { start: 40_000, step: 10_000, counts: [10, 25, 40, 45, 30, 15, 10, 5], max: 150_000 },
       medianPerPyeong: Math.round(4_000 * lv),
       bands: {
         small: { count: 70, median: Math.round(lv * 62_000) },

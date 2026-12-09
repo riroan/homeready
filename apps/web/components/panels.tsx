@@ -8,7 +8,6 @@ import {
   findLevers,
   formatManwon as won,
   getRuleSetById,
-  getRuleSet,
   purchaseSchedule,
   readiness,
   savingsPlan,
@@ -347,15 +346,17 @@ export interface Scenario {
   district: string;
 }
 
-export function ComparePanel({ scenarios, current, onSave, onLoad, onRemove }: {
+export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemove }: {
   scenarios: Scenario[];
+  /** 지금 화면이 쓰는 오늘의 규칙 (자정을 넘겨도 위 결과와 같은 규칙으로) */
+  rules: RuleSet;
   current: { name: string };
   onSave: (name: string) => void;
   onLoad: (s: Scenario) => void;
   onRemove: (id: string) => void;
 }) {
   const [name, setName] = useState('');
-  const rows = scenarios.map((s) => ({ s, r: calcPurchase(s.input, (s.scenario2027 ? getRuleSetById('2027H1-provisional') : getRuleSet())) }));
+  const rows = scenarios.map((s) => ({ s, r: calcPurchase(s.input, (s.scenario2027 && !rules.provisional ? getRuleSetById('2027H1-provisional') : rules)) }));
   const bestLoan = Math.max(0, ...rows.map((x) => x.r.loan));
   const bestCash = Math.min(...rows.map((x) => x.r.cashNeeded));
   const metrics: Array<[string, (x: (typeof rows)[number]) => React.ReactNode]> = [

@@ -79,7 +79,8 @@ export interface RuleSet {
     dsrTermYears: number;
   };
   /** 생애최초 취득세 감면 */
-  firstTimeTaxRelief: { maxPrice: number; maxRelief: number };
+  /** 생애최초 취득세 감면. 인구감소지역은 한도가 더 크다 (2026.1.1부터) */
+  firstTimeTaxRelief: { maxPrice: number; maxRelief: number; maxReliefDepopulated?: number };
   /** 원문 대조가 끝나지 않은 값의 경로 */
   verify: VerifyPath[];
 }
@@ -110,6 +111,8 @@ export interface PurchaseInput extends BorrowerInput {
   cash: number;
   /** 전용 85㎡ 초과 여부 */
   over85: boolean;
+  /** 인구감소지역 주택 (생애최초 취득세 감면 한도 300만) */
+  depopulated?: boolean;
 }
 
 export type LimitKind = 'ltv' | 'cap' | 'dsr';

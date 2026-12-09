@@ -571,6 +571,13 @@ export default function Calculator() {
             <input type="checkbox" className="h-5 w-5 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
           </label>
+          {input.owner === 'firstTime' && input.region !== 'regulated' && (
+            <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
+              <input type="checkbox" className="h-5 w-5 accent-brick" checked={Boolean(input.depopulated)} onChange={(e) => set('depopulated', e.target.checked)} />
+              인구감소지역 주택 (생애최초 취득세 감면 300만까지)
+              <Help term="인구감소지역">행정안전부가 정한 인구감소지역(지방 시·군 대부분과 경기 가평·연천, 인천 강화·옹진 등)의 주택을 생애최초로 사면 2026년부터 취득세를 최대 300만 원까지 감면해요. 다른 곳은 200만 원까지예요.</Help>
+            </label>
+          )}
           {current.provisional ? (
             // 현행 규칙 기한이 지났는데 새 규칙이 아직 반영되지 않았을 때
             <p className="rounded-lg bg-warn/10 px-3 py-2 text-[13px] text-ink sm:col-span-2" role="note">
@@ -720,6 +727,7 @@ export default function Calculator() {
           {activeTab === 'compare' && <RegionComparePanel input={input} rules={rules} />}
           {activeTab === 'compare' && (
             <ComparePanel
+              rules={current}
               scenarios={scenarios}
               current={{ name: `${place} ${won(effectiveInput.price)}` }}
               onSave={saveScenario}

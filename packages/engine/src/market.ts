@@ -139,6 +139,8 @@ export interface PriceHistogram {
   /** 칸 너비 (만원) */
   step: number;
   counts: number[];
+  /** 가장 비싼 거래 (맨 뒤 칸의 끝) */
+  max: number;
 }
 
 const HIST_STEPS = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000];
@@ -155,7 +157,7 @@ export function priceHistogram(prices: number[], maxBins = 10): PriceHistogram |
   const n = Math.max(1, Math.floor((hi - start) / step) + 1);
   const counts = new Array<number>(n).fill(0);
   for (const p of xs) counts[Math.min(n - 1, Math.max(0, Math.floor((p - start) / step)))]!++;
-  return { start, step, counts };
+  return { start, step, counts, max: xs[xs.length - 1]! };
 }
 
 export function summarizeTrades(trades: Trade[], recentLimit = 20): MarketSummary {

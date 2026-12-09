@@ -1,11 +1,15 @@
 // 홈레디 서비스 워커: 오프라인에서도 앱을 열 수 있게 한다.
-// - 화면(HTML): 네트워크 먼저, 안 되면 마지막으로 받은 화면
+// - 화면(HTML): 네트워크 먼저 (3초 넘게 걸리면 저장해 둔 화면), 안 되면 마지막으로 받은 화면
 // - /_next/static, /fonts: 이름에 내용이 들어 있어 캐시 먼저
-// - /api/market: 네트워크 먼저, 안 되면 마지막으로 받은 시세 (오류 응답은 저장하지 않는다)
-const VERSION = 'v1';
+// - /api/market: 네트워크 먼저, 안 되면 마지막으로 받은 시세 (오류 응답은 저장하지 않는다).
+//   no-store여도 저장한다: 온라인에서는 늘 새로 받고, 저장본은 오프라인일 때만 쓰기 때문
+//   (오프라인에서 받아 둔 적 없는 지역은 '불러오지 못했어요'로 나온다)
+const VERSION = 'v2';
 const SHELL = `shell-${VERSION}`;
 const STATIC = `static-${VERSION}`;
 const DATA = `data-${VERSION}`;
+const STATIC_MAX = 300;
+const NAV_TIMEOUT = 3000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.add('/')).then(() => self.skipWaiting()));
@@ -20,35 +24,73 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-async function networkFirst(req, cacheName, fallbackUrl) {
-  const cache = await caches.open(cacheName);
+/** 저장할 만한 응답인지: 같은 출처의 200 */
+const storable = (res) => res.status === 200 && res.type === 'basic';
+
+/** 저장 실패(저장 공간 부족 등)가 응답을 망치지 않게 */
+async function safePut(cache, key, res) {
   try {
-    const res = await fetch(req);
-    if (res.ok) cache.put(fallbackUrl ?? req, res.clone());
+    await cache.put(key, res);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function networkFirst(req, cacheName, key, timeoutMs) {
+  const cache = await caches.open(cacheName);
+  const net = fetch(req).then((res) => {
+    if (storable(res)) safePut(cache, key, res.clone());
     return res;
+  });
+  net.catch(() => {}); // 저장본을 먼저 돌려준 뒤 실패해도 처리되지 않은 오류로 남지 않게
+  if (timeoutMs) {
+    // 느린 연결: 일정 시간 안에 오지 않으면 저장해 둔 것을 먼저 보여 준다 (없으면 계속 기다린다)
+    const slow = new Promise((resolve) => setTimeout(resolve, timeoutMs, 'slow'));
+    const first = await Promise.race([net.catch(() => 'failed'), slow]);
+    if (first !== 'slow' && first !== 'failed') return first;
+    const hit = await cache.match(key);
+    if (hit) return hit;
+    return net;
+  }
+  try {
+    return await net;
   } catch (err) {
-    const hit = await cache.match(fallbackUrl ?? req);
+    const hit = await cache.match(key);
     if (hit) return hit;
     throw err;
   }
 }
 
+// 이번 서비스 워커가 살아 있는 동안 한 번씩만 '최근에 씀'으로 다시 넣는다 (오래 넣은 것부터 지우므로)
+const touched = new Set();
+
 async function cacheFirst(req) {
   const cache = await caches.open(STATIC);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  if (hit) {
+    if (!touched.has(req.url)) {
+      touched.add(req.url);
+      cache.delete(req).then(() => safePut(cache, req, hit.clone()));
+    }
+    return hit;
+  }
   const res = await fetch(req);
-  if (res.ok) {
-    await cache.put(req, res.clone());
-    trim(cache, 300);
+  if (storable(res)) {
+    touched.add(req.url);
+    if (await safePut(cache, req, res.clone())) trim(cache, STATIC_MAX);
   }
   return res;
 }
 
-/** 배포가 바뀌면 예전 파일이 쌓이므로 오래 넣은 것부터 지운다 */
+/** 배포가 바뀌면 예전 파일이 쌓이므로 오래 쓰지 않은 것부터 지운다 */
 async function trim(cache, max) {
-  const keys = await cache.keys();
-  for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k);
+  try {
+    const keys = await cache.keys();
+    for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k);
+  } catch {
+    /* 다음 기회에 */
+  }
 }
 
 self.addEventListener('fetch', (e) => {
@@ -57,8 +99,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // 주소의 ?q= 같은 조건은 화면이 읽으므로 화면 자체는 '/' 하나로 저장한다
-    e.respondWith(networkFirst(req, SHELL, url.pathname === '/' ? '/' : undefined));
+    // 주소의 ?q= 같은 조건은 화면이 읽으므로 '/' 화면은 하나로 저장한다
+    e.respondWith(networkFirst(req, SHELL, url.pathname === '/' ? '/' : req, NAV_TIMEOUT));
     return;
   }
   if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/fonts/')) {
@@ -66,6 +108,6 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.pathname.startsWith('/api/market/')) {
-    e.respondWith(networkFirst(req, DATA));
+    e.respondWith(networkFirst(req, DATA, req));
   }
 });

@@ -39,7 +39,8 @@ const H2_2026: RuleSet = {
   },
   rateTypeRatioPct: { variable: 100, mixed: 80, periodic: 40, fixed: 0 },
   creditLoan: { stressThreshold: 10_000, stressRatePct: 1.5, dsrTermYears: 5 },
-  firstTimeTaxRelief: { maxPrice: 120_000, maxRelief: 200 },
+  // 2028.12.31까지 연장. 인구감소지역은 2026.1.1부터 300만
+  firstTimeTaxRelief: { maxPrice: 120_000, maxRelief: 200, maxReliefDepopulated: 300 },
   verify: [
     'rateTypeRatioPct.mixed',
     'rateTypeRatioPct.periodic',

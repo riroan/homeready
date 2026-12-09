@@ -353,6 +353,8 @@ const eok = (v: number) => `${Number((v / 10_000).toFixed(v % 10_000 === 0 ? 0 :
 function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const { start, step, counts } = hist;
+  // 예전 응답(max 없음)이면 마지막 칸 끝을 모르는 것으로 본다
+  const top = hist.max ?? Infinity;
   const n = counts.length;
   const total = counts.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...counts);
@@ -360,8 +362,8 @@ function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number 
     i === 0 && n > 1 ? `${eok(start + step)} 미만` : i === n - 1 && n > 1 ? `${eok(start + step * i)} 이상` : `${eok(start + step * i)}~${eok(start + step * (i + 1))}`;
   // 최대 매매가가 몇 번째 칸의 어디쯤인지 (0~n)
   const markAt = Math.min(n, Math.max(0, (maxPrice - start) / step));
-  // 칸 전체가 최대 매매가 안이면 초록 (맨 뒤 칸은 끝이 열려 있어 제외)
-  const inBudget = (i: number) => start + step * (i + 1) <= maxPrice && !(i === n - 1 && n > 1);
+  // 칸 전체가 최대 매매가 안이면 초록 (맨 뒤 칸의 끝은 가장 비싼 거래)
+  const inBudget = (i: number) => (i === n - 1 ? top : start + step * (i + 1)) <= maxPrice;
   const below = counts.reduce((a, c, i) => a + (inBudget(i) ? c : 0), 0);
   const every = n > 6 ? 2 : 1;
   const shown = hover ?? null;
@@ -377,7 +379,12 @@ function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number 
         {shown !== null ? `${label(shown)} · ${counts[shown]}건 (${pct(counts[shown]! / total)})` : `최대 매매가 안의 가격대 거래 ${pct(below / total)}`}
       </p>
       <div className="relative mt-1">
-        <ol className="flex h-20 items-end gap-0.5" aria-label="가격대별 매매 건수" onPointerLeave={() => setHover(null)}>
+        <ol
+          className="flex h-20 items-end gap-0.5"
+          aria-label="가격대별 매매 건수"
+          // 터치는 손을 떼면 바로 leave가 와서 읽은 값이 사라지므로 마우스일 때만 지운다
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(null); }}
+        >
           {counts.map((c, i) => {
             const ok = inBudget(i);
             return (
@@ -406,12 +413,15 @@ function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number 
           />
         )}
       </div>
-      <div aria-hidden className="num mt-1 flex text-[11px] text-mute">
-        {counts.map((_, i) => (
-          <span key={i} className="flex-1 whitespace-nowrap">
-            {i > 0 && i % every === 0 && <span className="inline-block -translate-x-1/2">{eok(start + step * i)}</span>}
-          </span>
-        ))}
+      {/* 칸 경계 아래 가운데에 가격 */}
+      <div aria-hidden className="num relative mt-1 h-4 text-[11px] text-mute">
+        {counts.map((_, i) =>
+          i > 0 && i % every === 0 ? (
+            <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(i / n) * 100}%` }}>
+              {eok(start + step * i)}
+            </span>
+          ) : null,
+        )}
       </div>
     </div>
   );

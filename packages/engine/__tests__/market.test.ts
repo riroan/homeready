@@ -165,6 +165,7 @@ test('매매가 분포', () => {
   const h2 = priceHistogram([...xs, 900_000])!;
   expect(h2.counts.reduce((a, b) => a + b, 0)).toBe(42);
   expect(h2.start + h2.step * h2.counts.length).toBeLessThan(900_000);
+  expect(h2.max).toBe(900_000);
 });
 
 test('기간 안 최고가', () => {
