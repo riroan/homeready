@@ -82,7 +82,8 @@ test('실거래가: 경기 규제지역 순위에서 고르기', async ({ page }
   await openMarket(page);
   await page.getByRole('button', { name: '경기 규제지역' }).click();
   await expect(page.locator('svg[aria-label="서울 구 지도"]')).toBeHidden();
-  await page.getByRole('button', { name: /성남시 분당구/ }).click();
+  await expect(page.locator('svg[aria-label="경기 규제지역 지도"]')).toBeVisible();
+  await page.locator('svg[aria-label="경기 규제지역 지도"]').getByRole('button', { name: /^성남시 분당구/ }).click();
   await expect(page.locator('#province')).toContainText('경기');
   await expect(page.locator('#district')).toContainText('성남시 분당구');
   await expect(page.getByRole('heading', { name: /성남시 분당구 최근 6개월/ })).toBeVisible();

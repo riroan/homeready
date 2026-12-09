@@ -20,6 +20,7 @@ import {
   type Trade,
 } from '@homeready/engine';
 import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
+import { CAPITAL_CONTEXT, CAPITAL_MAP, CAPITAL_SEOUL, GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { Help, LineChart, Select, field, labelCls } from './ui';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'no_key' } | { state: 'error' };
@@ -148,13 +149,14 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
 }
 
 type ColorBy = 'share' | 'perPyeong';
-/** 경기 규제지역 (지도 없이 순위만) */
-const GYEONGGI_PLACES = Object.entries(LAWD_CODES)
-  .filter(([, code]) => code.startsWith('41'))
-  .map(([name, code]) => ({ name, code }));
 type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
-const shortName = (n: string) => (n.length > 2 ? n.replace(/구$/, '') : n);
+/** 지도 라벨: '강남구' → '강남', '성남시 분당구' → '분당', '중구'는 그대로 */
+const shortName = (n: string) => {
+  const last = n.split(' ').pop()!;
+  return last.length > 2 ? last.replace(/[구시]$/, '') : n.includes(' ') || /시$/.test(last) ? last.replace(/[구시]$/, '') : last;
+};
+const CAPITAL_SEOUL_LABEL = { x: 404, y: 300 };
 /** 받침이 있으면 '은', 없으면 '는' */
 const eunNeun = (w: string) => {
   const c = w.charCodeAt(w.length - 1) - 0xac00;
@@ -181,7 +183,8 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   useEffect(() => {
     if (province === 'seoul' || province === 'gyeonggi') setArea(province);
   }, [province]);
-  const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_PLACES;
+  const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_DISTRICTS;
+  const mapSize = area === 'seoul' ? SEOUL_MAP : CAPITAL_MAP;
   const lawd = LAWD_CODES[district];
   const status = useJson<{ available: boolean }>('/api/market/status');
   const available = status?.state === 'ok' && status.data.available;
@@ -221,8 +224,8 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
     .map((d) => ({ d, v: values.get(d.code)! }))
     .sort((a, b) => b.v - a.v);
   const rankMax = Math.max(1e-9, ...ranking.map((r) => r.v));
-  const selected = SEOUL_DISTRICTS.find((d) => d.name === district && province === 'seoul');
-  const pickedPlace = places.find((d) => d.name === district && province === area);
+  const selected = places.find((d) => d.name === district && province === area);
+  const pickedPlace = selected;
   const pick = (name: string) => onPickDistrict(area, name);
 
   return (
@@ -277,16 +280,21 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
           </p>
         )}
 
-        <div className={`mt-3 grid items-start gap-5 ${area === 'seoul' ? 'lg:grid-cols-[minmax(0,1fr)_240px]' : ''}`}>
-        {area === 'seoul' && (
+        <div className="mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div>
         <svg
-          viewBox={`0 0 ${SEOUL_MAP.width} ${SEOUL_MAP.height}`}
-          className="w-full max-w-[680px]"
+          viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
+          className={`w-full ${area === 'seoul' ? 'max-w-[680px]' : 'max-w-[560px]'}`}
           role="group"
-          aria-label="서울 구 지도"
+          aria-label={area === 'seoul' ? '서울 구 지도' : '경기 규제지역 지도'}
         >
-          {SEOUL_DISTRICTS.map((d) => {
+          {area === 'gyeonggi' && (
+            <g aria-hidden pointerEvents="none">
+              <path d={CAPITAL_CONTEXT} fill="none" stroke="var(--color-line)" strokeWidth={1} strokeLinejoin="round" />
+              <path d={CAPITAL_SEOUL} fill="var(--color-line)" fillOpacity={0.35} stroke="var(--color-line)" strokeWidth={1} strokeLinejoin="round" />
+            </g>
+          )}
+          {places.map((d) => {
             const v = values.get(d.code);
             const o = byCode.get(d.code);
             const on = d === selected;
@@ -328,7 +336,12 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
           })}
           {/* 선택한 구 테두리가 이웃에 가리지 않게 맨 위에 다시 그린다 */}
           {selected && <path d={selected.d} fill="none" stroke="var(--color-ink)" strokeWidth={4} strokeLinejoin="round" pointerEvents="none" />}
-          {SEOUL_DISTRICTS.map((d) => (
+          {area === 'gyeonggi' && (
+            <text x={CAPITAL_SEOUL_LABEL.x} y={CAPITAL_SEOUL_LABEL.y} textAnchor="middle" aria-hidden pointerEvents="none" className="fill-mute text-[30px] font-bold">
+              서울
+            </text>
+          )}
+          {places.map((d) => (
             <text
               key={d.code}
               x={d.cx}
@@ -355,10 +368,9 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
           </ul>
         )}
         </div>
-        )}
         {ranking.length > 0 && (
-          <div className={area === 'gyeonggi' ? 'max-w-xl' : ''}>
-            <p className="text-sm font-bold">{colorBy === 'share' ? '살 수 있는 비율이 높은 구' : '평당 가격이 높은 구'}</p>
+          <div>
+            <p className="text-sm font-bold">{colorBy === 'share' ? '살 수 있는 비율이 높은 ' : '평당 가격이 높은 '}{area === 'seoul' ? '구' : '곳'}</p>
             <ol className="mt-1">
               {(allRanks || area === 'gyeonggi' ? ranking : ranking.slice(0, 8)).map(({ d, v }, i) => (
                 <li key={d.code}>
