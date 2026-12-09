@@ -187,3 +187,15 @@ test('단지 중앙값보다 크게 낮은 거래에 표시', async ({ page }) =
   await openMarket(page);
   await expect(page.getByText(/단지 중앙값보다 1\d% 낮음/)).toHaveCount(1);
 });
+
+test('관심 단지: 담은 뒤 가격 변화', async ({ page }) => {
+  await mockMarket(page);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'homeready.watch.v1',
+      JSON.stringify([{ key: '연습동|푸른숲마을|1995', lawd: '11350', province: 'seoul', district: '노원구', aptName: '푸른숲마을', dong: '연습동', base: { areaM2: 59, median: 50_000, at: '2026-01-01' } }]),
+    ),
+  );
+  await openMarket(page);
+  await expect(page.getByRole('region', { name: '관심 단지' }).getByText(/담은 뒤 \+\d+\.\d%/)).toBeVisible();
+});

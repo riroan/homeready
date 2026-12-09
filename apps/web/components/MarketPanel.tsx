@@ -102,8 +102,16 @@ interface Watch {
   district: string;
   aptName: string;
   dong: string;
+  /** 담을 때 거래가 가장 많던 면적의 중앙값 (이후 변화 비교용) */
+  base?: { areaM2: number; median: number; at: string };
 }
+/** 거래가 가장 많은 면적 (같으면 작은 면적) */
+const topArea = (c: Complex) => [...complexAreas(c)].sort((a, b) => b.count - a.count)[0];
 const WATCH_KEY = 'homeready.watch.v1';
+const baseOf = (c: Complex): Watch['base'] => {
+  const t = topArea(c);
+  return t ? { areaM2: t.areaM2, median: t.median, at: new Date().toISOString().slice(0, 10) } : undefined;
+};
 function useWatchlist(): [Watch[], (w: Watch[]) => void] {
   const [list, setList] = useState<Watch[]>([]);
   useEffect(() => {
@@ -147,7 +155,8 @@ function WatchList({ items, maxPrice, onOpen, onRemove }: {
 function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: number; onOpen: (w: Watch) => void; onRemove: (key: string) => void }) {
   const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6`);
   const c = load?.state === 'ok' ? load.data.complexes?.find((x) => sameComplex(w.key, x)) : undefined;
-  const top = c ? [...complexAreas(c)].sort((a, b) => b.count - a.count)[0] : undefined;
+  const top = c ? topArea(c) : undefined;
+  const since = top && w.base && w.base.areaM2 === top.areaM2 && w.base.median > 0 ? top.median / w.base.median - 1 : null;
   return (
     <li className="flex items-center gap-3 py-2.5">
       <button type="button" onClick={() => onOpen(w)} className="min-h-11 min-w-0 flex-1 text-left">
@@ -159,7 +168,16 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
           {top && ` · 전용 ${top.areaM2}㎡ ${top.count}건`}
         </span>
       </button>
-      {top && <span className={`num flex-none text-[15px] font-bold ${top.median > maxPrice ? 'text-mute' : ''}`}>{won(top.median)}</span>}
+      {top && (
+        <span className="flex-none text-right">
+          <span className={`num block text-[15px] font-bold ${top.median > maxPrice ? 'text-mute' : ''}`}>{won(top.median)}</span>
+          {since !== null && Math.abs(since) >= 0.005 && (
+            <span className={`num block text-[12px] font-bold ${since > 0 ? 'text-brick' : 'text-ok'}`}>
+              담은 뒤 {since > 0 ? '+' : '−'}{(Math.abs(since) * 100).toFixed(1)}%
+            </span>
+          )}
+        </span>
+      )}
       <button type="button" onClick={() => onRemove(w.key)} aria-label={`관심 단지에서 빼기: ${w.aptName}`} className="min-h-11 min-w-11 flex-none text-mute hover:text-ink">
         ✕
       </button>
@@ -479,7 +497,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           setWatch(
             watch.some((x) => sameComplex(x.key, c))
               ? watch.filter((x) => !sameComplex(x.key, c))
-              : [...watch, { key, lawd, province: (province === 'gyeonggi' ? 'gyeonggi' : 'seoul') as Watch['province'], district, aptName: c.aptName, dong: c.dong }].slice(-8),
+              : [...watch, { key, lawd, province: (province === 'gyeonggi' ? 'gyeonggi' : 'seoul') as Watch['province'], district, aptName: c.aptName, dong: c.dong, base: baseOf(c) }].slice(-8),
           );
         }}
       />
