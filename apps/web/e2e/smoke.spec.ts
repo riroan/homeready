@@ -73,3 +73,15 @@ test('헬스체크', async ({ request }) => {
   expect(r.ok()).toBe(true);
   expect(await r.text()).toBe('ok');
 });
+
+test('키보드: 화살표로 탭 이동', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('tab', { name: '한도 늘리기' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: '정책대출' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: '정책대출' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: '상환 계획' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: '한도 늘리기' })).toBeFocused();
+});

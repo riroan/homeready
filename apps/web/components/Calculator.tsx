@@ -553,7 +553,21 @@ export default function Calculator() {
             );
           })}
         </div>
-        <div role="tablist" aria-label="계획 도구" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3 print:hidden">
+        <div
+          role="tablist"
+          aria-label="계획 도구"
+          className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3 print:hidden"
+          onKeyDown={(e) => {
+            // 화살표·Home·End로 같은 묶음 안의 탭을 옮긴다 (WAI-ARIA 탭 패턴)
+            const ts = visibleTabs.filter(([t]) => groupOf(t) === groupOf(activeTab)).map(([t]) => t);
+            const i = ts.indexOf(activeTab);
+            const next = e.key === 'ArrowRight' ? ts[(i + 1) % ts.length] : e.key === 'ArrowLeft' ? ts[(i - 1 + ts.length) % ts.length] : e.key === 'Home' ? ts[0] : e.key === 'End' ? ts[ts.length - 1] : undefined;
+            if (!next) return;
+            e.preventDefault();
+            setTab(next);
+            requestAnimationFrame(() => document.getElementById(`tab-${next}`)?.focus());
+          }}
+        >
           {visibleTabs.filter(([t]) => groupOf(t) === groupOf(activeTab)).map(([t, label]) => (
             <button
               key={t}
@@ -562,6 +576,7 @@ export default function Calculator() {
               id={`tab-${t}`}
               aria-selected={activeTab === t}
               aria-controls={`panel-${t}`}
+              tabIndex={activeTab === t ? 0 : -1}
               onClick={() => setTab(t)}
               className={`min-h-11 flex-none rounded-full px-4 text-[15px] ${activeTab === t ? 'bg-ink font-bold text-stone' : 'text-mute hover:text-ink'}`}
             >
