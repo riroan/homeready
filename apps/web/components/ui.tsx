@@ -361,7 +361,14 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
         width={w}
         height={H}
         role="img"
-        aria-label={series.map((s) => s.label).join(', ')}
+        aria-label={series
+          .map((s) => {
+            const i0 = s.values.findIndex((v) => Number.isFinite(v));
+            let i1 = s.values.length - 1;
+            while (i1 > i0 && !Number.isFinite(s.values[i1])) i1--;
+            return i0 < 0 ? s.label : `${s.label}: ${xLabels[i0] ?? ''} ${format(s.values[i0]!)}에서 ${xLabels[i1] ?? ''} ${format(s.values[i1]!)}`;
+          })
+          .join(', ')}
         className="block touch-pan-y"
         onPointerMove={onMove}
         onPointerDown={onMove}

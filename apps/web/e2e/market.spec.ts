@@ -209,6 +209,7 @@ test('실거래가: 월별 거래량', async ({ page }) => {
   await openMarket(page);
   const bars = page.getByRole('list', { name: '월별 거래량' }).getByRole('listitem');
   await expect(bars).toHaveCount(6);
+  await expect(page.getByRole('img', { name: /^평당 중앙값: \d+월 .+에서 \d+월 .+$/ })).toBeVisible();
   await expect(bars.first()).toContainText(/\d+월 30건/);
   await expect(bars.last()).toContainText('(신고 중)');
 });
