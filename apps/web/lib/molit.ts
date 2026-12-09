@@ -105,12 +105,14 @@ export function errorResponse(e: unknown) {
   return Response.json({ error: 'upstream' }, { status: 502 });
 }
 
-/** 지도 첫 화면(서울 25개 구, 최근 3개월)을 미리 받는다 */
+/** 지도 첫 화면(서울 25개 구와 경기 규제지역, 최근 3개월)을 미리 받는다 */
 export async function warmOverview() {
   const { SEOUL_DISTRICTS } = await import('./seoulMap');
+  const { GYEONGGI_DISTRICTS } = await import('./capitalMap');
   const t0 = Date.now();
-  const results = await pool(SEOUL_DISTRICTS, 4, (d) => fetchTrades(d.code, 3).then(() => true, () => false));
+  const all = [...SEOUL_DISTRICTS, ...GYEONGGI_DISTRICTS];
+  const results = await pool(all, 4, (d) => fetchTrades(d.code, 3).then(() => true, () => false));
   const failed = results.filter((ok) => !ok).length;
   if (failed) console.warn(`[market] 미리 받기 ${failed}곳 실패`);
-  console.log(`[market] 서울 실거래가 미리 받기 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+  console.log(`[market] 실거래가 미리 받기 ${all.length}곳 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
 }

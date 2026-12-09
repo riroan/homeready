@@ -1,17 +1,16 @@
-import { LAWD_CODES, districtOverview } from '@homeready/engine';
+import { districtOverview } from '@homeready/engine';
 import { SEOUL_DISTRICTS } from '@/lib/seoulMap';
+import { GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { clampMonths, errorResponse, fetchTrades, hasKey, pool } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
-
-const GYEONGGI = Object.values(LAWD_CODES).filter((c) => c.startsWith('41')).map((code) => ({ code }));
 
 /** 서울 25개 구(지도 색칠용) 또는 경기 규제지역 요약 */
 export async function GET(req: Request) {
   if (!hasKey()) return Response.json({ error: 'no_key' }, { status: 503 });
   const params = new URL(req.url).searchParams;
   const months = clampMonths(params.get('months'), 3);
-  const places = params.get('region') === 'gyeonggi' ? GYEONGGI : SEOUL_DISTRICTS;
+  const places = params.get('region') === 'gyeonggi' ? GYEONGGI_DISTRICTS : SEOUL_DISTRICTS;
   try {
     // 한 곳이 실패해도 나머지는 보여 준다 (실패한 곳은 빼고, 모두 실패하면 오류)
     let failed = 0;
