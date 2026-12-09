@@ -32,7 +32,8 @@ function keyParam(): string {
   return key.includes('%') ? key : encodeURIComponent(key);
 }
 
-const cache = new Map<string, { at: number; ttl: number; value: Promise<unknown[]> }>();
+/** ok: 마지막으로 성공한 값 (새로 받다 실패하면 이걸 대신 준다) */
+const cache = new Map<string, { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[] }>();
 
 async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<Row<K>[]> {
   const out: Row<K>[] = [];
@@ -53,16 +54,33 @@ export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, n
   const k = `${kind}:${lawd}:${ymd}`;
   const hit = cache.get(k);
   if (hit && now - hit.at < hit.ttl) return hit.value as Promise<Row<K>[]>;
+  const stale = hit?.ok;
   const current = ymd >= recentDealMonths(2)[0]!; // 이번 달·지난달은 신고가 계속 들어온다
-  const value = fetchMonthUncached(kind, lawd, ymd);
-  cache.set(k, { at: now, ttl: current ? TTL_CURRENT : TTL_PAST, value });
-  // 실패는 1분만 기억한다 (호출 한도 초과 때 계속 두드리지 않게)
-  value.catch(() => {
-    const e = cache.get(k);
-    if (e?.value === value) e.ttl = FAIL_TTL;
-  });
+  const entry: { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[] } = {
+    at: now,
+    ttl: current ? TTL_CURRENT : TTL_PAST,
+    ok: stale,
+    value: Promise.resolve([]),
+  };
+  entry.value = fetchMonthUncached(kind, lawd, ymd).then(
+    (rows) => {
+      entry.ok = rows;
+      return rows;
+    },
+    (e: unknown) => {
+      // 실패는 1분만 기억한다 (호출 한도 초과 때 계속 두드리지 않게). 예전 값이 있으면 그걸 준다
+      entry.ttl = FAIL_TTL;
+      if (stale) {
+        console.warn(`[market] ${k} 새로 받기 실패, 예전 자료 사용:`, e instanceof Error ? e.message : e);
+        return stale;
+      }
+      throw e;
+    },
+  );
+  cache.delete(k); // 최근에 쓴 것을 뒤로 (오래된 것부터 지운다)
+  cache.set(k, entry);
   if (cache.size > 2000) cache.delete(cache.keys().next().value!);
-  return value;
+  return entry.value as Promise<Row<K>[]>;
 }
 
 /** 동시에 n개까지만 실행 */
