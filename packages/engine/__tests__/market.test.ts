@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, highJeonseUnits, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, highJeonseUnits, searchComplexes, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -173,6 +173,20 @@ test('전세가율 높은 단지·면적', () => {
   const r = highJeonseUnits(cs, by);
   // 가 59㎡: 90% (주의), 가 84㎡: 60% (빠짐), 나: 매매 1건이라 빠짐
   expect(r.map((u) => [u.complex.aptName, u.areaM2, Math.round(u.ratio * 100)])).toEqual([['가', 59, 90]]);
+});
+
+test('여러 구에서 단지 찾기', () => {
+  const t = (name: string, dong: string, areaM2: number, price: number) => ({ aptName: name, dong, jibun: '', areaM2, floor: 3, price, date: '2026-10-01', buildYear: 2000 });
+  const groups = [
+    { code: '11680', trades: [t('래미안 대치팰리스', '대치동', 84.9, 300_000), t('래미안대치팰리스', '대치동', 84.9, 310_000)] },
+    { code: '11350', trades: [t('상계 래미안', '상계동', 59.9, 60_000), t('상계 래미안', '상계동', 84.9, 80_000), t('상계 래미안', '상계동', 84.9, 82_000), t('주공', '래미동', 59.9, 1)] },
+  ];
+  const r = searchComplexes(groups, '래미안');
+  // 이름이 '래미안'으로 시작하는 단지가 먼저, 공백은 무시하고 찾는다
+  expect(r.map((h) => [h.code, h.aptName])).toEqual([['11680', '래미안 대치팰리스'], ['11680', '래미안대치팰리스'], ['11350', '상계 래미안']]);
+  expect(r[2]).toMatchObject({ areaM2: 84, median: 81_000, count: 3 });
+  expect(searchComplexes(groups, '래미동').map((h) => h.aptName)).toEqual(['주공']); // 동 이름으로도
+  expect(searchComplexes(groups, '  ')).toEqual([]);
 });
 
 test('매매가 분포', () => {

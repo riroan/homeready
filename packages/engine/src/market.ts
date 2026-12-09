@@ -565,3 +565,35 @@ export function highJeonseUnits(complexes: Complex[], byComplexArea: Record<stri
   }
   return out.sort((x, y) => y.ratio - x.ratio);
 }
+
+export interface ComplexHit {
+  /** 시군구 코드 */
+  code: string;
+  aptName: string;
+  dong: string;
+  buildYear: number;
+  count: number;
+  /** 거래가 가장 많은 면적과 그 중앙값 */
+  areaM2: number;
+  median: number;
+}
+
+/** 여러 시군구의 거래에서 단지명(또는 동 이름)으로 찾는다. 이름이 앞에서 맞는 것, 거래가 많은 것 먼저 */
+export function searchComplexes(groups: Array<{ code: string; trades: Trade[] }>, q: string, limit = 20): ComplexHit[] {
+  const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+  const n = norm(q);
+  if (!n) return [];
+  const hits: Array<ComplexHit & { prefix: boolean }> = [];
+  for (const g of groups) {
+    for (const c of groupByComplex(g.trades)) {
+      const name = norm(c.aptName);
+      if (!name.includes(n) && !norm(c.dong).includes(n)) continue;
+      const top = [...complexAreas(c)].sort((a, b) => b.count - a.count || a.areaM2 - b.areaM2)[0]!;
+      hits.push({ code: g.code, aptName: c.aptName, dong: c.dong, buildYear: c.buildYear, count: c.count, areaM2: top.areaM2, median: top.median, prefix: name.startsWith(n) });
+    }
+  }
+  return hits
+    .sort((a, b) => Number(b.prefix) - Number(a.prefix) || b.count - a.count)
+    .slice(0, limit)
+    .map(({ prefix: _p, ...h }) => h);
+}

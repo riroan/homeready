@@ -12,6 +12,7 @@ import {
   highJeonseUnits,
   type PriceHistogram,
   type Complex,
+  type ComplexHit,
   type JeonseSummary,
   jeonseKey,
   formatManwon as won,
@@ -38,6 +39,7 @@ export function looksValid(url: string, d: unknown): boolean {
   const path = new URL(url, 'http://x').pathname;
   if (path.endsWith('/status')) return typeof d.available === 'boolean';
   if (path.endsWith('/overview')) return Array.isArray(d.districts) && d.districts.every((x) => isObj(x) && typeof x.code === 'string');
+  if (path.endsWith('/search')) return Array.isArray(d.hits) && d.hits.every((x) => isObj(x) && typeof x.code === 'string' && typeof x.aptName === 'string');
   const s = d.summary;
   return (
     isObj(s) && typeof s.count === 'number' && isObj(s.bands) && Array.isArray(s.monthly) && Array.isArray(s.recent) &&
@@ -357,6 +359,62 @@ function VolumeBars({ monthly: given, months }: { monthly: MarketSummary['monthl
         })}
       </ol>
     </div>
+  );
+}
+
+/** 서울·경기 규제지역 전체에서 이름으로 단지 찾기 */
+function SearchAll({ houseType, maxPrice, onOpen }: { houseType: HouseType; maxPrice: number; onOpen: (h: ComplexHit) => void }) {
+  const unit = houseType === 'villa' ? '건물' : '단지';
+  const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const ready = debounced.replace(/\s+/g, '').length >= 2;
+  const load = useJson<{ hits: ComplexHit[]; partial?: boolean }>(ready ? `/api/market/search?q=${encodeURIComponent(debounced)}${typeQ(houseType)}` : null);
+  const nameOf = (code: string) => [...SEOUL_DISTRICTS, ...GYEONGGI_DISTRICTS].find((d) => d.code === code)?.name ?? '';
+  return (
+    <section className="border-t border-line pt-5" aria-labelledby="search-all-h">
+      <label id="search-all-h" htmlFor="search-all" className="flex items-center gap-0.5 text-base font-bold">
+        {unit} 이름으로 찾기
+        <Help term={`${unit} 이름으로 찾기`}>{`서울 25개 구와 경기 규제지역에서 최근 3개월에 거래된 ${unit}를 이름이나 동 이름으로 찾아요. 누르면 그 지역으로 옮겨 ${unit} 시세를 열어요.`}</Help>
+      </label>
+      <input
+        id="search-all"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={houseType === 'villa' ? '예: 현대빌라, 상계동' : '예: 래미안, 상계동'}
+        className={`${field} mt-2`}
+        autoComplete="off"
+      />
+      {ready && load?.state === 'loading' && <p className="mt-2 text-sm text-mute" role="status">찾는 중…</p>}
+      {ready && load?.state === 'error' && <p className="mt-2 text-sm text-warn" role="status">찾지 못했어요. 잠시 뒤 다시 해 보세요.</p>}
+      {ready && load?.state === 'ok' && (
+        load.data.hits.length === 0 ? (
+          <p className="mt-2 text-sm text-mute" role="status">최근 3개월에 거래된 &lsquo;{debounced}&rsquo; {unit}{unit === '건물' ? '이' : '가'} 없어요.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-line" aria-label={`전체에서 찾은 ${unit}`}>
+            {load.data.hits.map((h) => (
+              <li key={`${h.code}|${complexId(h)}`}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(h)}
+                  className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-2 text-left hover:bg-stone"
+                >
+                  <span className="line-clamp-2 text-[15px] font-bold">{h.aptName}</span>
+                  <span className={`num text-right text-[15px] font-bold ${h.median > maxPrice ? 'text-mute' : ''}`}>{won(h.median)}</span>
+                  <span className="text-[13px] text-mute">{nameOf(h.code)} {h.dong}</span>
+                  <span className="num text-right text-[12px] text-mute">전용 {h.areaM2}㎡ · {h.count}건</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      {ready && load?.state === 'ok' && load.data.partial && <p className="mt-1 text-[13px] text-warn">일부 지역 자료를 받지 못해 빠졌을 수 있어요.</p>}
+    </section>
   );
 }
 
@@ -847,6 +905,21 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           </p>
         )}
       </div>
+
+      {available && (
+        <SearchAll
+          houseType={houseType}
+          maxPrice={maxPrice}
+          onOpen={(h) => {
+            const place = [...SEOUL_DISTRICTS.map((d) => ['seoul', d] as const), ...GYEONGGI_DISTRICTS.map((d) => ['gyeonggi', d] as const)].find(([, d]) => d.code === h.code);
+            if (!place) return;
+            setArea(place[0]);
+            onPickDistrict(place[0], place[1].name);
+            setFocus(complexId(h));
+            requestAnimationFrame(() => document.getElementById('market-detail-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+          }}
+        />
+      )}
 
       {watch.length > 0 && (
         <WatchList

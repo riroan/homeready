@@ -391,3 +391,18 @@ test('실거래가: 전세가율 80% 넘는 단지 주의 목록', async ({ page
   // 단지 면적 표에도 전세가율이 붙는다
   await expect(page.locator('table').getByText(/^전세가율 8\d%$/)).toBeVisible();
 });
+
+test('실거래가: 단지 이름으로 전체에서 찾아 열기', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('searchbox', { name: /단지 이름으로 찾기/ }).fill('테스트단지3');
+  const list = page.getByRole('list', { name: '전체에서 찾은 단지' });
+  await expect(list.getByRole('button')).toHaveCount(2); // 노원구·강남구
+  await list.getByRole('button', { name: /강남구/ }).click();
+  await expect(page.locator('#district')).toContainText('강남구');
+  await expect(page.getByRole('button', { name: '☆ 관심 단지' })).toBeVisible();
+  await expect(page.locator('#complex-q').locator('xpath=ancestor::section[1]')).toContainText('테스트단지3');
+  // 찾는 말이 없으면 안내
+  await page.getByRole('searchbox', { name: /단지 이름으로 찾기/ }).fill('없는단지');
+  await expect(page.getByText(/거래된 ‘없는단지’ 단지가 없어요/)).toBeVisible();
+});

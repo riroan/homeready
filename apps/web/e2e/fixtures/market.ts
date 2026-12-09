@@ -158,6 +158,16 @@ export async function mockMarket(page: Page, opts: { noKey?: boolean } = {}) {
     // 빌라는 같은 모양에 이름만 바꿔 준다 (푸른숲마을 → 햇살빌라)
     const villa = url.searchParams.get('type') === 'villa';
     const asVilla = <T,>(v: T): T => (villa ? JSON.parse(JSON.stringify(v).replaceAll('푸른숲마을', '햇살빌라')) : v);
+    if (last === 'search') {
+      // 노원구·강남구 단지에서 이름으로 찾는다
+      const q = (url.searchParams.get('q') ?? '').replace(/\s+/g, '');
+      const hits = ['11350', '11680'].flatMap((code) =>
+        detail(code).complexes
+          .filter((c) => c.aptName.includes(q))
+          .map((c) => ({ code, aptName: c.aptName, dong: c.dong, buildYear: c.buildYear, count: c.count, areaM2: 59, median: c.trades[0]![3] as number })),
+      );
+      return route.fulfill({ json: asVilla({ q, hits, partial: false }) });
+    }
     if (last === 'overview') return route.fulfill({ json: asVilla(overview(url.searchParams.get('region') ?? 'seoul')) });
     return route.fulfill({ json: asVilla({ ...detail(last), months: Number(url.searchParams.get('months') ?? 6) }) });
   });
