@@ -351,3 +351,16 @@ test('실거래가: 빌라 선택은 다시 열어도 기억한다', async ({ pa
   await expect(page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#market-detail')).toContainText('빌라');
 });
+
+test('실거래가: 매매가 분포와 최대 매매가 표시', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const bars = page.getByRole('list', { name: '가격대별 매매 건수' });
+  await expect(bars.getByRole('listitem')).toHaveCount(8);
+  await expect(bars.getByText('5억 미만 10건')).toBeAttached();
+  await expect(bars.getByText('11억 이상 5건')).toBeAttached();
+  // 최대 매매가 7억 1,000만 → 5~6억, 6~7억 칸까지 (10+25+40 = 75/180)
+  await expect(page.getByText('최대 매매가 안의 가격대 거래 42%')).toBeVisible();
+  await bars.getByRole('listitem').nth(3).hover();
+  await expect(page.getByText('7억~8억 · 45건 (25%)')).toBeVisible();
+});

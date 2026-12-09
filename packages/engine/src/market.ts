@@ -129,6 +129,33 @@ export interface MarketSummary {
   monthly: Array<{ month: string; count: number; medianPerPyeong: number }>;
   /** 최근 거래 (최신순) */
   recent: Trade[];
+  /** 매매가 분포. 맨 앞 칸은 start 미만, 맨 뒤 칸은 그 이상을 함께 센다 */
+  hist?: PriceHistogram;
+}
+
+export interface PriceHistogram {
+  /** 첫 칸 시작 (만원) */
+  start: number;
+  /** 칸 너비 (만원) */
+  step: number;
+  counts: number[];
+}
+
+const HIST_STEPS = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000];
+
+/** 5~95% 범위를 반듯한 너비(1천만·2천만·5천만·1억…)의 칸 maxBins개 이하로 나눈다 */
+export function priceHistogram(prices: number[], maxBins = 10): PriceHistogram | undefined {
+  const xs = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b);
+  if (xs.length < 5) return undefined;
+  const at = (q: number) => xs[Math.min(xs.length - 1, Math.floor(q * (xs.length - 1)))]!;
+  const lo = at(0.05);
+  const hi = at(0.95);
+  const step = HIST_STEPS.find((s) => Math.floor(hi / s) - Math.floor(lo / s) + 1 <= maxBins) ?? HIST_STEPS[HIST_STEPS.length - 1]!;
+  const start = Math.floor(lo / step) * step;
+  const n = Math.max(1, Math.floor((hi - start) / step) + 1);
+  const counts = new Array<number>(n).fill(0);
+  for (const p of xs) counts[Math.min(n - 1, Math.max(0, Math.floor((p - start) / step)))]!++;
+  return { start, step, counts };
 }
 
 export function summarizeTrades(trades: Trade[], recentLimit = 20): MarketSummary {
@@ -151,6 +178,7 @@ export function summarizeTrades(trades: Trade[], recentLimit = 20): MarketSummar
     },
     monthly: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, xs]) => ({ month, count: xs.length, medianPerPyeong: median(xs) })),
     recent: [...trades].sort((a, b) => b.date.localeCompare(a.date) || b.price - a.price).slice(0, recentLimit),
+    hist: priceHistogram(trades.map((t) => t.price)),
   };
 }
 

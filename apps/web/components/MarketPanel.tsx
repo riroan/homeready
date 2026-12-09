@@ -9,6 +9,7 @@ import {
   matchComplex,
   vsComplexMedian,
   isPeriodHigh,
+  type PriceHistogram,
   type Complex,
   type JeonseSummary,
   jeonseKey,
@@ -341,6 +342,77 @@ function VolumeBars({ monthly: given, months }: { monthly: MarketSummary['monthl
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/** 억 단위 짧은 표기: 65000 → '6.5억', 120000 → '12억' */
+const eok = (v: number) => `${Number((v / 10_000).toFixed(v % 10_000 === 0 ? 0 : 1))}억`;
+
+/** 매매가 분포. 최대 매매가 이하 칸은 초록, 최대 매매가 자리에 세로선 */
+function PriceHist({ hist, maxPrice }: { hist: PriceHistogram; maxPrice: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const { start, step, counts } = hist;
+  const n = counts.length;
+  const total = counts.reduce((a, b) => a + b, 0);
+  const max = Math.max(1, ...counts);
+  const label = (i: number) =>
+    i === 0 && n > 1 ? `${eok(start + step)} 미만` : i === n - 1 && n > 1 ? `${eok(start + step * i)} 이상` : `${eok(start + step * i)}~${eok(start + step * (i + 1))}`;
+  // 최대 매매가가 몇 번째 칸의 어디쯤인지 (0~n)
+  const markAt = Math.min(n, Math.max(0, (maxPrice - start) / step));
+  // 칸 전체가 최대 매매가 안이면 초록 (맨 뒤 칸은 끝이 열려 있어 제외)
+  const inBudget = (i: number) => start + step * (i + 1) <= maxPrice && !(i === n - 1 && n > 1);
+  const below = counts.reduce((a, c, i) => a + (inBudget(i) ? c : 0), 0);
+  const every = n > 6 ? 2 : 1;
+  const shown = hover ?? null;
+  return (
+    <div className="mt-4">
+      <p className="flex items-center gap-0.5 text-sm font-bold">
+        매매가 분포
+        <Help term="매매가 분포">
+          {`이 기간 매매 ${total}건을 가격대별로 셌어요. 맨 앞·맨 뒤 칸은 그보다 싸거나 비싼 거래를 함께 셉니다. 초록 칸은 지금 최대 매매가(${won(maxPrice)}) 안에 드는 가격대, 세로선은 최대 매매가 자리예요.`}
+        </Help>
+      </p>
+      <p className="num mt-0.5 h-5 text-[13px] text-mute" aria-live="polite">
+        {shown !== null ? `${label(shown)} · ${counts[shown]}건 (${pct(counts[shown]! / total)})` : `최대 매매가 안의 가격대 거래 ${pct(below / total)}`}
+      </p>
+      <div className="relative mt-1">
+        <ol className="flex h-20 items-end gap-0.5" aria-label="가격대별 매매 건수" onPointerLeave={() => setHover(null)}>
+          {counts.map((c, i) => {
+            const ok = inBudget(i);
+            return (
+              <li
+                key={i}
+                className="flex h-full flex-1 items-end"
+                onPointerEnter={() => setHover(i)}
+                onPointerDown={() => setHover(i)}
+              >
+                <span
+                  aria-hidden
+                  className={`w-full rounded-t ${ok ? 'bg-ok/70' : 'bg-mute/40'} ${hover === i ? 'outline outline-2 outline-ink' : ''}`}
+                  style={{ height: `${Math.max(c ? 3 : 1, (c / max) * 72)}px` }}
+                />
+                <span className="sr-only">{`${label(i)} ${c}건`}</span>
+              </li>
+            );
+          })}
+        </ol>
+        {maxPrice > start && markAt < n && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-ink"
+            style={{ left: `calc(${(markAt / n) * 100}% - 1px)` }}
+            title={`최대 매매가 ${won(maxPrice)}`}
+          />
+        )}
+      </div>
+      <div aria-hidden className="num mt-1 flex text-[11px] text-mute">
+        {counts.map((_, i) => (
+          <span key={i} className="flex-1 whitespace-nowrap">
+            {i > 0 && i % every === 0 && <span className="inline-block -translate-x-1/2">{eok(start + step * i)}</span>}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -870,6 +942,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
                 series={[{ label: '평당 중앙값', values: s.monthly.map((m) => m.medianPerPyeong), color: 'var(--color-brick)', area: true }]}
               />
               <VolumeBars monthly={s.monthly} months={load.data.months} />
+              {s.hist && <PriceHist hist={s.hist} maxPrice={maxPrice} />}
             </div>
           )}
 

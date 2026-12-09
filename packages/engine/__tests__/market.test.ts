@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -150,6 +150,21 @@ test('빌라는 이름에 지번을 붙여 같은 이름 건물을 나눈다', (
   ]);
   expect(ts.map((t) => t.aptName)).toEqual(['현대빌라 (100-1)', '현대빌라 (200-3)', '이름 없는 빌라 (300)', '그린빌라']);
   expect(groupByComplex(ts)).toHaveLength(4);
+});
+
+test('매매가 분포', () => {
+  expect(priceHistogram([1, 2, 3])).toBeUndefined(); // 5건 미만
+  // 5억~9억 사이 고르게 → 5천만 칸
+  const xs = Array.from({ length: 41 }, (_, i) => 50_000 + i * 1_000);
+  const h = priceHistogram(xs)!;
+  expect(h.step).toBe(5_000);
+  expect(h.start).toBe(50_000);
+  expect(h.counts.reduce((a, b) => a + b, 0)).toBe(41); // 끝의 튀는 값도 빠짐없이 센다
+  expect(h.counts.length).toBeLessThanOrEqual(10);
+  // 아주 비싼 한 건은 마지막 칸에 들어간다
+  const h2 = priceHistogram([...xs, 900_000])!;
+  expect(h2.counts.reduce((a, b) => a + b, 0)).toBe(42);
+  expect(h2.start + h2.step * h2.counts.length).toBeLessThan(900_000);
 });
 
 test('기간 안 최고가', () => {
