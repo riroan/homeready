@@ -7,7 +7,8 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'off' },
+  // 서비스 워커가 요청을 가로채면 page.route 가짜 응답이 안 먹으므로 막는다 (오프라인 테스트만 따로 허용)
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'off', serviceWorkers: 'block' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },
