@@ -301,7 +301,7 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
       <h3 id="market-detail" className="flex items-center gap-0.5 text-base font-bold">
         {name} 최근 {load.data.months}개월
         <Help term="시세 요약">
-          가격은 거래 금액의 중앙값이에요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도입니다. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나옵니다.
+          가격은 거래 금액의 중앙값이에요. 거래 신고 기한이 30일이라 이번 달은 거래가 덜 잡혀 있어요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도입니다. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나옵니다.
         </Help>
       </h3>
       {s.count === 0 ? (

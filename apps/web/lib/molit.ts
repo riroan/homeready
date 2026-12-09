@@ -100,3 +100,11 @@ export function errorResponse(e: unknown) {
   console.error('[market]', e);
   return Response.json({ error: 'upstream' }, { status: 502 });
 }
+
+/** 지도 첫 화면(서울 25개 구, 최근 3개월)을 미리 받는다 */
+export async function warmOverview() {
+  const { SEOUL_DISTRICTS } = await import('./seoulMap');
+  const t0 = Date.now();
+  await pool(SEOUL_DISTRICTS, 4, (d) => fetchTrades(d.code, 3));
+  console.log(`[market] 서울 실거래가 미리 받기 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+}
