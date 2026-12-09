@@ -107,16 +107,26 @@ export function capitalGainsOnSale(s: SaleInput, rules: TaxRules = TAX_2026): Sa
 export interface HoldingTaxResult {
   assessed: number;
   property: { fairRatioPct: number; base: number; tax: number; city: number; edu: number; special: boolean; total: number };
-  comprehensive: { base: number; tax: number; rural: number; total: number };
+  comprehensive: { base: number; gross: number; creditPct: number; tax: number; rural: number; total: number };
   total: number;
 }
 
+export interface HoldingTaxOptions {
+  /** 만 나이 (고령자 세액공제) */
+  age?: number;
+  /** 보유 연수 (장기보유 세액공제) */
+  holdYears?: number;
+}
+
+const stepPct = (v: number | undefined, table: Array<[number, number]>) =>
+  v === undefined ? 0 : table.reduce((acc, [from, pct]) => (v >= from ? pct : acc), 0);
+
 /**
- * 1세대 1주택 보유세 추정. 세부담 상한, 고령자·장기보유 세액공제는 반영하지 않는다(실제보다 높게 나올 수 있음).
+ * 1세대 1주택 보유세 추정. 세부담 상한과 종부세의 재산세 중복분 공제는 반영하지 않는다(실제보다 조금 높게 나올 수 있음).
  * @param price 시세
  * @param assessedRatioPct 공시가격 ÷ 시세 (%)
  */
-export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxRules = TAX_2026): HoldingTaxResult {
+export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxRules = TAX_2026, opts: HoldingTaxOptions = {}): HoldingTaxResult {
   const ratio = assessedRatioPct ?? rules.assessedRatioPct;
   const assessed = (price * ratio) / 100;
   const p = rules.property;
@@ -130,13 +140,15 @@ export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxR
 
   const c = rules.comprehensive;
   const cBase = Math.max(0, ((assessed - c.deduction) * c.fairRatioPct) / 100);
-  const cTax = progressive(cBase, c.brackets);
+  const gross = progressive(cBase, c.brackets);
+  const creditPct = Math.min(c.creditMaxPct, stepPct(opts.age, c.seniorCredit) + stepPct(opts.holdYears, c.longHoldCredit));
+  const cTax = (gross * (100 - creditPct)) / 100;
   const rural = (cTax * c.ruralPct) / 100;
 
   return {
     assessed,
     property: { fairRatioPct, base, tax, city, edu, special, total: propertyTotal },
-    comprehensive: { base: cBase, tax: cTax, rural, total: cTax + rural },
+    comprehensive: { base: cBase, gross, creditPct, tax: cTax, rural, total: cTax + rural },
     total: propertyTotal + cTax + rural,
   };
 }

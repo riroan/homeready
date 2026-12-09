@@ -56,6 +56,12 @@ export interface TaxRules {
     brackets: Bracket[];
     /** 농어촌특별세 (종부세의 %) */
     ruralPct: number;
+    /** 1세대 1주택 고령자 세액공제: [만 나이 이상, %] */
+    seniorCredit: Array<[number, number]>;
+    /** 1세대 1주택 장기보유 세액공제: [보유 연수 이상, %] */
+    longHoldCredit: Array<[number, number]>;
+    /** 두 공제 합산 한도 (%) */
+    creditMaxPct: number;
   };
   /** 공동주택 공시가격 ÷ 시세 기본 가정 (%) */
   assessedRatioPct: number;
@@ -120,6 +126,9 @@ export const TAX_2026: TaxRules = {
       { upTo: null, ratePct: 2.7 },
     ],
     ruralPct: 20,
+    seniorCredit: [[60, 20], [65, 30], [70, 40]],
+    longHoldCredit: [[5, 20], [10, 40], [15, 50]],
+    creditMaxPct: 80,
   },
   assessedRatioPct: 69,
   verify: ['property.fairRatio', 'assessedRatioPct', 'comprehensive.brackets'],

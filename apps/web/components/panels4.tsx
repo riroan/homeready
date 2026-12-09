@@ -1,0 +1,280 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  amortize,
+  familyLoan,
+  formatManwon as won,
+  giftTax,
+  GIFT_2026,
+  refinance,
+  subscriptionScore,
+  type PurchaseInput,
+  type PurchaseResult,
+} from '@homeready/engine';
+import { Help, MoneyInput, NumberInput } from './ui';
+
+const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (
+  <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-[15px]">
+    <input id={id} type="checkbox" className="h-5 w-5 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    {label}
+  </label>
+);
+
+const Stat = ({ k, v, tone }: { k: string; v: string; tone?: 'ok' | 'bad' }) => (
+  <div className="border-t-2 border-ink pt-1.5">
+    <b className={`num block text-xl ${tone === 'ok' ? 'text-ok' : tone === 'bad' ? 'text-brick' : ''}`}>{v}</b>
+    <span className="text-[13px] text-mute">{k}</span>
+  </div>
+);
+
+/* ───────── 자금 마련: 부모님 지원 ───────── */
+type Mode = 'gift' | 'loan' | 'mix';
+
+export function FundingPanel({ input, result, onApply }: { input: PurchaseInput; result: PurchaseResult; onApply: (addCash: number) => void }) {
+  const [amount, setAmount] = useState(10_000);
+  const [mode, setMode] = useState<Mode>('mix');
+  const [marriage, setMarriage] = useState(false);
+  const [prior, setPrior] = useState(0);
+  const [loanRate, setLoanRate] = useState(0);
+
+  const deduction = GIFT_2026.deduction.adultChild + (marriage ? GIFT_2026.deduction.marriageBirth : 0);
+  const loanInfo0 = familyLoan(1, loanRate);
+  // 섞기: 비과세 한도만큼 증여, 나머지는 빌리기
+  const giftPart = mode === 'gift' ? amount : mode === 'loan' ? 0 : Math.min(amount, Math.max(0, deduction - prior));
+  const loanPart = amount - giftPart;
+  const g = useMemo(() => giftTax({ amount: giftPart, marriageBirth: marriage, prior10y: prior }), [giftPart, marriage, prior]);
+  const l = useMemo(() => familyLoan(loanPart, loanRate), [loanPart, loanRate]);
+  const net = amount - g.total;
+  const gapAfter = result.cashGap + net;
+  const monthlyInterest = l.actualInterest / 12;
+  const over = loanPart > 0 && l.deemedGiftPerYear > 0;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <MoneyInput id="f-amount" label="부모님께 받을 돈" value={amount} onChange={setAmount} steps={[1_000, 5_000]} />
+        <div>
+          <span className="mb-1 block text-sm text-mute">받는 방식</span>
+          <div className="flex gap-1.5">
+            {(
+              [
+                ['gift', '모두 증여'],
+                ['mix', '증여 + 빌리기'],
+                ['loan', '모두 빌리기'],
+              ] as const
+            ).map(([m, t]) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-11 flex-1 rounded-lg border px-2 text-[14px] leading-tight ${mode === m ? 'border-ink bg-ink text-stone' : 'border-line bg-stone'}`}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {mode === 'mix' && <p className="mt-1 text-[13px] text-mute">세금이 안 붙는 만큼만 증여받고 나머지는 빌립니다.</p>}
+        </div>
+        <Check id="f-marriage" label="혼인신고 전후 2년 또는 출산 2년 안" checked={marriage} onChange={setMarriage} />
+        <MoneyInput
+          id="f-prior"
+          label="최근 10년 안에 부모님께 받은 돈"
+          value={prior}
+          onChange={setPrior}
+          steps={[1_000, 5_000]}
+          help={<Help term="10년 합산">증여재산공제(성인 자녀 5천만)는 10년 동안 부모님 두 분이 준 돈을 합쳐서 한 번만 적용됩니다.</Help>}
+        />
+        {loanPart > 0 && (
+          <NumberInput
+            id="f-rate"
+            label="부모님께 드릴 이자율"
+            unit="%"
+            value={loanRate}
+            step={0.5}
+            onChange={(v) => setLoanRate(Math.max(0, v))}
+            help={<Help term="가족 간 차용">세법상 적정이자율 {GIFT_2026.loan.appropriateRatePct}%와 실제 이자의 차이가 1년에 1천만 원 미만이면 증여로 보지 않습니다. 차용증을 쓰고 이자를 실제로 계좌이체해야 인정받기 쉽습니다.</Help>}
+          />
+        )}
+      </div>
+      <div>
+        <p className="text-sm text-mute">세금 내고 손에 쥐는 돈</p>
+        <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
+          {won(net)}원
+          <span className={`ml-2 text-[0.45em] font-bold ${gapAfter >= 0 ? 'text-ok' : 'text-brick'}`}>
+            반영하면 현금 {gapAfter >= 0 ? `여유 ${won(gapAfter)}` : `부족 ${won(-gapAfter)}`}
+          </span>
+        </p>
+        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
+          <Stat k="증여로 받는 돈" v={won(giftPart)} />
+          <Stat k="증여세 (신고공제 후)" v={won(g.total)} tone={g.total > 0 ? 'bad' : 'ok'} />
+          <Stat k="빌리는 돈" v={won(loanPart)} />
+          <Stat k="부모님께 매달 이자" v={won(monthlyInterest)} />
+        </div>
+        <div className="mt-4 grid gap-2 text-sm">
+          {giftPart > 0 && (
+            <p className={`border-l-[3px] px-3 py-1.5 ${g.total > 0 ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`}>
+              {g.total > 0
+                ? `증여 ${won(giftPart)} 중 공제 후 ${won(g.base)}에 세금이 붙습니다. 증여일이 속한 달 말일부터 3개월 안에 신고하면 3% 깎아 줍니다.`
+                : `공제 ${won(deduction)} 안이라 증여세가 없습니다. 그래도 신고해 두면 나중에 자금 출처를 설명하기 쉽습니다.`}
+            </p>
+          )}
+          {loanPart > 0 && (
+            <p className={`border-l-[3px] px-3 py-1.5 ${over ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`}>
+              {over
+                ? `이자율 ${loanRate}%로 ${won(loanPart)}을 빌리면 1년 이자 차이가 ${won(l.gap)}이라 그만큼 매년 증여로 봅니다. 이 이자율이면 ${won(loanInfo0.safeMax === Infinity ? loanPart : loanInfo0.safeMax)}까지가 안전합니다.`
+                : `1년 이자 차이 ${won(l.gap)}이 1천만 원 미만이라 증여로 보지 않습니다.${loanInfo0.safeMax !== Infinity ? ` 이 이자율이면 ${won(loanInfo0.safeMax)}까지 빌릴 수 있습니다.` : ''} 차용증, 이자 이체 기록, 원금 상환 계획을 남겨 두세요.`}
+            </p>
+          )}
+          <p className="border-l-[3px] border-line px-3 py-1.5 text-mute">
+            가족에게 빌린 돈은 은행 DSR에 들어가지 않지만, 규제지역이나 6억 이상 주택은 자금조달계획서에 적고 증빙을 내야 합니다.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onApply(net)}
+          disabled={net <= 0}
+          className="mt-4 min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone disabled:opacity-40"
+        >
+          보유 현금에 {won(net)} 더하기
+        </button>
+        <p className="mt-2 text-[13px] text-mute">
+          2026년 세법 기준 추정입니다. 증여 직후 주택을 사면 세무서가 자금 출처를 확인할 수 있으니 큰 금액이면 세무사와 상담하세요. 현재 보유 현금 {won(input.cash)}.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 청약 가점 ───────── */
+export function SubscriptionPanel() {
+  const [age, setAge] = useState(35);
+  const [married, setMarried] = useState(true);
+  const [marriedYears, setMarriedYears] = useState(3);
+  const [dependents, setDependents] = useState(2);
+  const [account, setAccount] = useState(7);
+  const [spouseAccount, setSpouseAccount] = useState(0);
+  const s = useMemo(
+    () => subscriptionScore({ age, married, marriedYears, dependents, accountYears: account, spouseAccountYears: spouseAccount }),
+    [age, married, marriedYears, dependents, account, spouseAccount],
+  );
+  const parts: Array<[string, number, number, string]> = [
+    ['무주택 기간', s.homeless, 32, 'bg-brick'],
+    ['부양가족', s.dependents, 35, 'bg-ink'],
+    ['청약통장', s.account + s.spouseBonus, 17, 'bg-ink/45'],
+  ];
+  const tips: string[] = [];
+  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 오릅니다 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정).`);
+  if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 오릅니다.');
+  if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해집니다.');
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(v) => setAge(Math.max(19, Math.round(v)))} />
+        <Check id="sub-married" label="기혼" checked={married} onChange={setMarried} />
+        {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" value={marriedYears} step={1} onChange={(v) => setMarriedYears(Math.max(0, Math.round(v)))} />}
+        <NumberInput
+          id="sub-dep"
+          label="부양가족 수 (본인 제외)"
+          unit="명"
+          value={dependents}
+          step={1}
+          onChange={(v) => setDependents(Math.max(0, Math.round(v)))}
+          help={<Help term="부양가족">배우자, 자녀, 3년 이상 같은 주민등록에 올라 있는 부모님 등이 해당합니다.</Help>}
+        />
+        <NumberInput id="sub-acc" label="청약통장 가입 기간" unit="년" value={account} step={1} onChange={(v) => setAccount(Math.max(0, v))} />
+        {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간" unit="년" value={spouseAccount} step={1} onChange={(v) => setSpouseAccount(Math.max(0, v))} />}
+      </div>
+      <div>
+        <p className="text-sm text-mute">민영주택 청약 가점</p>
+        <p className="text-[clamp(36px,5vw,56px)] font-extrabold leading-none">
+          <span className="num">{s.total}</span>
+          <span className="ml-1 text-[0.4em] font-bold text-mute">/ 84점</span>
+        </p>
+        <div className="mt-4 grid gap-2.5">
+          {parts.map(([k, v, max, c]) => (
+            <div key={k} className="grid grid-cols-[6em_minmax(0,1fr)_4.5em] items-center gap-3 text-sm">
+              <span>{k}</span>
+              <div className="h-5 overflow-hidden rounded bg-line/60">
+                <div className={`h-full rounded ${c}`} style={{ width: `${(v / max) * 100}%` }} />
+              </div>
+              <span className="num text-right">
+                {v}/{max}
+              </span>
+            </div>
+          ))}
+        </div>
+        {tips.length > 0 && (
+          <ul className="mt-4 grid gap-1.5 text-sm">
+            {tips.map((t) => (
+              <li key={t} className="border-l-[3px] border-line px-3 py-1">
+                {t}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-[13px] text-mute">
+          무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 셉니다. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑습니다. 실제 점수는 청약홈에서 확인하세요.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 대출 갈아타기 ───────── */
+export function RefinancePanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  // 기본값: 3년 동안 갚은 뒤 (중도상환수수료가 없어지는 시점)
+  const [balance, setBalance] = useState(() => Math.round(amortize(result.loan, input.ratePct, result.termYears, 'equalPayment').years[2]?.balance ?? 0));
+  const [remaining, setRemaining] = useState(Math.max(1, result.termYears - 3));
+  const [oldRate, setOldRate] = useState(input.ratePct);
+  const [newRate, setNewRate] = useState(Math.max(0, Math.round((input.ratePct - 0.7) * 100) / 100));
+  const [fee, setFee] = useState(0);
+  const [costs, setCosts] = useState(30);
+  const x = useMemo(
+    () => refinance({ balance, remainingYears: remaining, oldRatePct: oldRate, newRatePct: newRate, prepayFeePct: fee, newCosts: costs }),
+    [balance, remaining, oldRate, newRate, fee, costs],
+  );
+  const good = x.netSaving > 0;
+  return (
+    <div>
+      <h3 className="text-base font-bold">갈아타면</h3>
+      <p className="mt-1 text-sm text-mute">지금 대출을 남은 기간 그대로 더 낮은 금리 대출로 바꿀 때입니다. 은행 앱의 대환대출 서비스로 비교할 수 있습니다.</p>
+      <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="grid content-start gap-3">
+          <MoneyInput id="rf-bal" label="남은 대출" value={balance} onChange={setBalance} steps={[1_000, 5_000]} />
+          <NumberInput id="rf-rem" label="남은 기간" unit="년" value={remaining} step={1} onChange={(v) => setRemaining(Math.max(1, Math.round(v)))} />
+          <div className="grid grid-cols-2 gap-3">
+            <NumberInput id="rf-old" label="지금 금리" unit="%" value={oldRate} step={0.05} onChange={setOldRate} />
+            <NumberInput id="rf-new" label="새 금리" unit="%" value={newRate} step={0.05} onChange={setNewRate} />
+          </div>
+          <NumberInput
+            id="rf-fee"
+            label="지금 대출 중도상환수수료"
+            unit="%"
+            value={fee}
+            step={0.1}
+            onChange={(v) => setFee(Math.max(0, v))}
+            help={<Help term="수수료">대출 후 3년이 지났으면 보통 0입니다. 3년 안이면 약정 수수료율 × 남은 기간 비율을 넣으세요.</Help>}
+          />
+          <MoneyInput id="rf-cost" label="새 대출 부대비용" value={costs} onChange={setCosts} steps={[10, 50]} help={<Help term="부대비용">인지세(5천만 초과 시 절반 부담), 감정료, 설정 비용 등. 은행이 대신 내 주는 경우도 많습니다.</Help>} />
+        </div>
+        <div>
+          <p className="text-sm text-mute">남은 기간 동안</p>
+          <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
+            {good ? (
+              <>
+                <span className="num text-brick">{won(x.netSaving)}원</span> 아낍니다
+              </>
+            ) : (
+              <>갈아타도 이득이 없습니다</>
+            )}
+          </p>
+          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
+            <Stat k="월 상환액" v={`${won(x.oldMonthly)} → ${won(x.newMonthly)}`} />
+            <Stat k="매달 줄어드는 돈" v={won(Math.max(0, x.monthlySaving))} tone={x.monthlySaving > 0 ? 'ok' : undefined} />
+            <Stat k="드는 돈 (수수료+비용)" v={won(x.upfront)} />
+            <Stat k="본전 찾는 시점" v={x.breakEvenMonths === null ? '없음' : `${x.breakEvenMonths}개월`} />
+          </div>
+          <p className="mt-3 text-[13px] text-mute">
+            갈아탈 때는 그 시점 규제로 DSR을 다시 심사합니다. 소득이 줄었거나 규제가 강해졌으면 같은 금액이 안 나올 수 있습니다.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,91 @@
+import { familyLoan, giftTax, holdingTax, refinance, subscriptionScore } from '../src';
+
+describe('종부세 1세대 1주택 세액공제', () => {
+  test('공제 없으면 기존과 같고, 65세·10년 보유면 30+40=70%', () => {
+    const base = holdingTax(250_000);
+    expect(base.comprehensive.creditPct).toBe(0);
+    expect(base.comprehensive.tax).toBeCloseTo(base.comprehensive.gross, 6);
+    const c = holdingTax(250_000, undefined, undefined, { age: 65, holdYears: 10 });
+    expect(c.comprehensive.creditPct).toBe(70);
+    expect(c.comprehensive.tax).toBeCloseTo(base.comprehensive.gross * 0.3, 6);
+  });
+  test('합산 한도 80%', () => {
+    expect(holdingTax(250_000, undefined, undefined, { age: 72, holdYears: 16 }).comprehensive.creditPct).toBe(80);
+  });
+});
+
+describe('증여세', () => {
+  test('성인 자녀 5천만까지 비과세', () => {
+    const g = giftTax({ amount: 5_000 });
+    expect(g.total).toBe(0);
+    expect(g.taxFreeLeft).toBe(5_000);
+  });
+  test('1억 증여: 과세표준 5천 × 10%, 신고공제 3%', () => {
+    const g = giftTax({ amount: 10_000 });
+    expect(g.base).toBe(5_000);
+    expect(g.tax).toBeCloseTo(500, 6);
+    expect(g.total).toBeCloseTo(485, 6);
+  });
+  test('혼인 공제 더하면 1.5억까지 비과세', () => {
+    expect(giftTax({ amount: 15_000, marriageBirth: true }).total).toBe(0);
+  });
+  test('10년 안에 받은 돈이 있으면 공제가 줄어듦', () => {
+    const g = giftTax({ amount: 5_000, prior10y: 3_000 });
+    expect(g.base).toBe(3_000);
+    expect(g.taxFreeLeft).toBe(2_000);
+  });
+  test('3억: 1억까지 10%, 나머지 20%', () => {
+    const g = giftTax({ amount: 35_000 });
+    expect(g.tax).toBeCloseTo(1_000 + 20_000 * 0.2, 6);
+  });
+});
+
+describe('부모님께 빌리기', () => {
+  test('무이자면 약 2.17억까지 증여 아님', () => {
+    const l = familyLoan(20_000, 0);
+    expect(l.deemedGiftPerYear).toBe(0);
+    expect(l.safeMax).toBe(21_700);
+    expect(familyLoan(22_000, 0).deemedGiftPerYear).toBeCloseTo(1_012, 6);
+  });
+  test('적정이자율 이상이면 한도 없음', () => {
+    expect(familyLoan(50_000, 4.6).safeMax).toBe(Infinity);
+  });
+});
+
+describe('청약 가점', () => {
+  test('만점 84', () => {
+    const s = subscriptionScore({ age: 50, married: true, marriedYears: 20, dependents: 6, accountYears: 20 });
+    expect(s.total).toBe(84);
+  });
+  test('29세 미혼은 무주택 점수 0', () => {
+    const s = subscriptionScore({ age: 29, married: false, dependents: 0, accountYears: 3 });
+    expect(s.homeless).toBe(0);
+    expect(s.dependents).toBe(5);
+    expect(s.account).toBe(5);
+  });
+  test('35세 기혼, 부양 2명, 통장 7년, 배우자 통장 4년', () => {
+    const s = subscriptionScore({ age: 35, married: true, marriedYears: 3, dependents: 2, accountYears: 7, spouseAccountYears: 4 });
+    expect(s.homeless).toBe(12); // 5년 → 2×6
+    expect(s.dependents).toBe(15);
+    expect(s.account).toBe(9);
+    expect(s.spouseBonus).toBe(3); // 배우자 6점의 절반
+    expect(s.total).toBe(39);
+  });
+  test('28세에 혼인했으면 혼인일부터', () => {
+    const s = subscriptionScore({ age: 31, married: true, marriedYears: 3, dependents: 1, accountYears: 2 });
+    expect(s.homelessYearsCounted).toBe(3);
+  });
+});
+
+describe('대출 갈아타기', () => {
+  test('금리 1%p 낮추면 월 상환이 줄고, 비용 회수 개월 계산', () => {
+    const r = refinance({ balance: 30_000, remainingYears: 25, oldRatePct: 5, newRatePct: 4, prepayFeePct: 0.4, newCosts: 30 });
+    expect(r.monthlySaving).toBeGreaterThan(0);
+    expect(r.upfront).toBeCloseTo(150, 6);
+    expect(r.breakEvenMonths).toBe(Math.ceil(150 / r.monthlySaving));
+    expect(r.netSaving).toBeCloseTo(r.interestSaving - 150, 6);
+  });
+  test('금리가 같으면 회수 못 함', () => {
+    expect(refinance({ balance: 30_000, remainingYears: 25, oldRatePct: 4, newRatePct: 4, prepayFeePct: 0, newCosts: 30 }).breakEvenMonths).toBeNull();
+  });
+});

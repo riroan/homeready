@@ -26,9 +26,13 @@ export { savingsPlan, type SavingsPlanInput, type SavingsPlan, type SavingsPoint
 export { TAX_2026, type TaxRules, type Bracket } from './rules/tax';
 export { POLICY_PRODUCTS, POLICY_VERIFY, type PolicyProduct } from './rules/policy';
 export { checkPolicyLoans, type HouseholdInput, type PolicyCheck } from './policy';
-export { progressive, capitalGainsOnSale, holdingTax, type SaleInput, type SaleResult, type HoldingTaxResult } from './tax';
+export { progressive, capitalGainsOnSale, holdingTax, type SaleInput, type SaleResult, type HoldingTaxResult, type HoldingTaxOptions } from './tax';
 export { rentVsBuy, type RentVsBuyInput, type RentVsBuyResult } from './rentVsBuy';
 export { readiness, READINESS_STAGES, type Readiness, type ReadinessCheck, type ReadinessStage, type ReadinessOptions } from './readiness';
 export { rateShock, RATE_RESET_YEARS, type RateShock, type RateShockRow } from './rateShock';
 export { prepay, type PrepayInput, type PrepayResult } from './prepay';
 export { affordableByRegion, equityPath, type RegionAffordability, type EquityPoint } from './regionCompare';
+export { GIFT_2026, type GiftRules } from './rules/gift';
+export { SUBSCRIPTION_SCORE } from './rules/subscription';
+export { giftTax, familyLoan, subscriptionScore, type GiftInput, type GiftResult, type FamilyLoanResult, type SubscriptionInput, type SubscriptionScore } from './family';
+export { refinance, type RefinanceInput, type RefinanceResult } from './refinance';

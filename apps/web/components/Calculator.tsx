@@ -20,11 +20,12 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
+import { FundingPanel, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
-type Tab = 'levers' | 'policy' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare';
+type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare';
 
 interface State {
   input: PurchaseInput;
@@ -77,6 +78,8 @@ const RATE_TYPES: Array<[RateType, string]> = [
 const TABS: Array<[Tab, string]> = [
   ['levers', '한도 늘리기'],
   ['policy', '정책대출'],
+  ['funding', '부모님 지원'],
+  ['subscription', '청약 가점'],
   ['sale', '기존 집 팔기'],
   ['schedule', '돈 내는 일정'],
   ['repay', '상환 계획'],
@@ -196,8 +199,9 @@ export default function Calculator() {
     }
     return calcPurchase(input, rules);
   }, [input, mode, rules]);
-  const visibleTabs = TABS.filter(([t]) => t !== 'sale' || switching);
-  const activeTab: Tab = tab === 'sale' && !switching ? 'levers' : tab;
+  const hidden = (t: Tab) => (t === 'sale' && !switching) || (t === 'subscription' && switching);
+  const visibleTabs = TABS.filter(([t]) => !hidden(t));
+  const activeTab: Tab = hidden(tab) ? 'levers' : tab;
   // 아래 탭은 역산 모드에서는 찾은 최대 매매가를 기준으로 계산
   const effectiveInput: PurchaseInput = mode === 'reverse' ? { ...input, price: result.price } : input;
   const ready = readiness(effectiveInput, result);
@@ -527,8 +531,20 @@ export default function Calculator() {
               <RepaymentPanel input={effectiveInput} result={result} />
               <div className="border-t border-line pt-6"><RateShockPanel input={effectiveInput} result={result} /></div>
               <div className="border-t border-line pt-6"><PrepayPanel input={effectiveInput} result={result} /></div>
+              <div className="border-t border-line pt-6"><RefinancePanel input={effectiveInput} result={result} /></div>
             </div>
           )}
+          {activeTab === 'funding' && (
+            <FundingPanel
+              input={input}
+              result={result}
+              onApply={(add) => {
+                set('cash', rawInput.cash + Math.round(add));
+                setToast(`보유 현금에 ${won(add)}원을 더했어요.`);
+              }}
+            />
+          )}
+          {activeTab === 'subscription' && <SubscriptionPanel />}
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} />}
           {activeTab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}
           {activeTab === 'compare' && <RegionComparePanel input={input} rules={rules} />}
