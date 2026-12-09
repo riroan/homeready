@@ -157,6 +157,15 @@ const shortName = (n: string) => {
   return last.length > 2 ? last.replace(/[구시]$/, '') : n.includes(' ') || /시$/.test(last) ? last.replace(/[구시]$/, '') : last;
 };
 const CAPITAL_SEOUL_LABEL = { x: 404, y: 300 };
+/** 최근 3개월 평균 ÷ 그 앞 3개월 평균 − 1 (월별 거래가 6달 이상일 때) */
+function recentChange(monthly: MarketSummary['monthly']): number | null {
+  const m = monthly.filter((x) => x.count > 0);
+  if (m.length < 6) return null;
+  const avg = (xs: typeof m) => xs.reduce((a, x) => a + x.medianPerPyeong, 0) / xs.length;
+  const prev = avg(m.slice(-6, -3));
+  return prev > 0 ? avg(m.slice(-3)) / prev - 1 : null;
+}
+
 /** 받침이 있으면 '은', 없으면 '는' */
 const eunNeun = (w: string) => {
   const c = w.charCodeAt(w.length - 1) - 0xac00;
@@ -165,9 +174,14 @@ const eunNeun = (w: string) => {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
 
-export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUsePrice }: {
+/** 이 가격으로 사면: 남거나 모자라는 현금(+면 남음)과 월 상환액 */
+export type Evaluate = (price: number, over85: boolean) => { cashGap: number; monthly: number };
+
+export function MarketPanel({ province, district, maxPrice, annualIncome, evaluate, onPickDistrict, onUsePrice }: {
   province: Province;
   district: string;
+  annualIncome: number;
+  evaluate: Evaluate;
   /** 지금 조건으로 살 수 있는 최대 매매가 */
   maxPrice: number;
   onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
@@ -430,6 +444,8 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
         load={detail}
         months={months}
         onMonths={setMonths}
+        annualIncome={annualIncome}
+        evaluate={evaluate}
         maxPrice={maxPrice}
         onUsePrice={onUsePrice}
         focus={focus}
@@ -452,13 +468,15 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   );
 }
 
-function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice, onUsePrice, focus, onFocus, watch, onToggleWatch }: {
+function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, focus, onFocus, watch, onToggleWatch }: {
   name: string;
   province: Province;
   lawd: string | undefined;
   load: Load<DetailData> | null;
   months: 6 | 12;
   onMonths: (m: 6 | 12) => void;
+  annualIncome: number;
+  evaluate: Evaluate;
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
   focus: string | null;
@@ -483,6 +501,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
 
   const s = load.data.summary;
   const j = load.data.jeonse ?? null;
+  const change = recentChange(s.monthly);
   const recent = s.recent.filter((t) => band === 'all' || (t.areaM2 > AREA_BANDS[band].min && t.areaM2 <= AREA_BANDS[band].max));
   const shown = more ? recent : recent.slice(0, 5);
   const affordable = s.recent.length ? s.recent.filter((t) => t.price <= maxPrice).length / s.recent.length : 0;
@@ -521,11 +540,20 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
                 <dd className="num mt-1 text-base font-extrabold sm:text-lg">{s.bands[b].count ? won(s.bands[b].median) : '–'}</dd>
                 <dd className="num text-[12px] text-mute">{s.bands[b].count}건</dd>
                 {j && j.bands[b].count > 0 && <dd className="num mt-1 text-[12px] text-mute">전세 {won(j.bands[b].median)}</dd>}
+                {annualIncome > 0 && s.bands[b].count > 0 && (
+                  <dd className="num text-[12px] text-mute">연소득 {(s.bands[b].median / annualIncome).toFixed(1)}년치</dd>
+                )}
               </div>
             ))}
           </dl>
           <p className="mt-3 text-sm text-mute">
             거래 <b className="num text-ink">{s.count}</b>건 · 평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b>
+            {change !== null && (
+              <>
+                {' '}· 직전 3개월보다 <b className={`num ${change >= 0 ? 'text-brick' : 'text-ok'}`}>{change >= 0 ? '+' : ''}{(change * 100).toFixed(1)}%</b>
+                <Help term="가격 변화">최근 3개월 월별 평당 중앙값의 평균을 그 앞 3개월과 비교했어요. 거래가 적으면 크게 흔들릴 수 있어요.</Help>
+              </>
+            )}
             {j && j.pairs > 0 && (
               <>
                 {' '}· 전세가율 <b className="num text-ink">{pct(j.ratio)}</b>
@@ -552,7 +580,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
-            <AffordableList complexes={load.data.complexes} maxPrice={maxPrice} onOpen={onFocus} />
+            <AffordableList complexes={load.data.complexes} maxPrice={maxPrice} evaluate={evaluate} onOpen={onFocus} />
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
@@ -735,7 +763,12 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
 }
 
 /** 예산 안의 단지 (중앙값 기준) */
-function AffordableList({ complexes, maxPrice, onOpen }: { complexes: Complex[]; maxPrice: number; onOpen: (key: string) => void }) {
+function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
+  complexes: Complex[];
+  maxPrice: number;
+  evaluate: Evaluate;
+  onOpen: (key: string) => void;
+}) {
   const units = useMemo(() => affordableUnits(complexes, maxPrice), [complexes, maxPrice]);
   return (
     <div className="mt-6">
@@ -758,13 +791,26 @@ function AffordableList({ complexes, maxPrice, onOpen }: { complexes: Complex[];
                     {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
                   </span>
                 </span>
-                <span className="num flex-none text-[15px] font-bold">{won(u.median)}</span>
+                <CashBadge price={u.median} over85={u.areaM2 > 85} evaluate={evaluate} />
               </button>
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** 가격 + 그 값으로 샀을 때 현금 여유/부족과 월 상환액 */
+function CashBadge({ price, over85, evaluate }: { price: number; over85: boolean; evaluate: Evaluate }) {
+  const e = evaluate(price, over85);
+  return (
+    <span className="flex-none text-right">
+      <span className="num block text-[15px] font-bold">{won(price)}</span>
+      <span className={`num block text-[12px] ${e.cashGap < 0 ? 'text-brick' : 'text-mute'}`}>
+        {e.cashGap < 0 ? `현금 ${won(-e.cashGap)} 부족` : `현금 ${won(e.cashGap)} 남음`} · 월 {won(e.monthly)}
+      </span>
+    </span>
   );
 }
 

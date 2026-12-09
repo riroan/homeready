@@ -153,3 +153,12 @@ test('키가 없으면 매매가 시세 버튼도 없다', async ({ page }) => {
   await expect(page.getByRole('group', { name: /^매매가를/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('실거래가: 예산 안의 단지에 필요 현금, 연소득 배수, 가격 변화', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const list = page.getByRole('list', { name: '예산 안의 단지' });
+  await expect(list.getByText(/현금 .+ (부족|남음) · 월 /).first()).toBeVisible();
+  await expect(page.getByText(/연소득 \d+\.\d년치/).first()).toBeVisible();
+  await expect(page.getByText(/직전 3개월보다 [+-]\d/)).toBeVisible();
+});

@@ -644,6 +644,11 @@ export default function Calculator() {
               province={province}
               district={district}
               maxPrice={maxPrice}
+              annualIncome={input.annualIncome}
+              evaluate={(price, over85) => {
+                const r = calcPurchase({ ...input, price, over85 }, rules);
+                return { cashGap: r.cashGap, monthly: r.monthlyPayment };
+              }}
               onPickDistrict={(p, d) => setPlace(p, d)}
               onUsePrice={(t) => {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
