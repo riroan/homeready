@@ -6,7 +6,7 @@
   --color-mute: #5d5750;
   --color-line: #cfc9c1;
   --color-panel: #ffffff;
-  --color-brick: #c8371e;
+  --color-brick: #b02f18;
   --color-brick-soft: #f6d9d2;
   --color-ok: #2f6b3a;
   --color-warn: #9a5b00;
@@ -36,7 +36,7 @@ input, select { font-size: 16px; }
 @media print {
   :root {
     --color-stone: #fff; --color-ink: #141210; --color-mute: #5d5750; --color-line: #cfc9c1;
-    --color-panel: #fff; --color-brick: #c8371e; --color-brick-soft: #f6d9d2; --color-ok: #2f6b3a;
+    --color-panel: #fff; --color-brick: #b02f18; --color-brick-soft: #f6d9d2; --color-ok: #2f6b3a;
   }
   html { color-scheme: light; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
