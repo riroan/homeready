@@ -202,6 +202,8 @@ export default function Calculator() {
       }
     }
     setFirstVisit(first);
+    // 깨진 공유 링크로 처음 온 사람도 빠른 시작이 보이게 (<head> 스크립트는 #s= 만 보고 숨긴다)
+    document.documentElement.classList.toggle('hr-returning', !first);
     setState(merge(saved));
     try {
       const raw = localStorage.getItem(SCENARIO_KEY);
@@ -213,13 +215,14 @@ export default function Calculator() {
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    // 첫 방문에서 아무것도 안 바꿨으면 저장하지 않는다 (새로고침해도 빠른 시작이 다시 나오게)
+    if (!loaded || (firstVisit && state === DEFAULT_STATE)) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       /* 무시 */
     }
-  }, [state, loaded]);
+  }, [state, loaded, firstVisit]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -266,6 +269,18 @@ export default function Calculator() {
     return maxAffordablePrice(rest, rules).price;
   }, [input, mode, rules, result.price]);
   const ready = readiness(effectiveInput, result);
+  // 지금 조건으로 받을 수 있는 정책대출이 하나라도 있으면 준비 단계에서 정책대출로 안내한다
+  const policyAny = checkPolicyLoans({
+    owner: input.owner,
+    region: input.region,
+    price: effectiveInput.price,
+    householdIncome: input.annualIncome,
+    newlywed: state.household.newlywed,
+    newborn: state.household.newborn,
+    dualIncome: state.household.dualIncome,
+    netAssets: state.household.netAssets ?? Math.max(0, input.cash),
+    areaM2: input.over85 ? 85.01 : undefined,
+  }).some((c) => c.eligible);
 
   const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) =>
     setState((s) => ({ ...s, input: { ...s.input, [key]: value } }));
@@ -327,7 +342,7 @@ export default function Calculator() {
 
   const saveScenario = (name: string) =>
     setScenarios((list) =>
-      list.length >= 6 ? list : [...list, { id: `${Date.now()}`, name, input: effectiveInput, scenario2027, place, province, district }],
+      list.length >= 6 ? list : [...list, { id: `${Date.now()}`, name, input: effectiveInput, scenario2027, place, province, district, leaseDeposit }],
     );
 
   return (
@@ -688,7 +703,7 @@ export default function Calculator() {
         </section>
       </div>
 
-      <ReadinessStrip r={ready} policyRelevant={input.owner !== 'oneHomeDispose' && effectiveInput.price <= 90_000} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      <ReadinessStrip r={ready} policyRelevant={policyAny} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
 
       {/* 계획 도구 */}
       <section ref={toolsRef} className={`${panel} scroll-mt-4`}>
@@ -818,7 +833,7 @@ export default function Calculator() {
               onSave={saveScenario}
               onLoad={(s) => {
                 // 저장된 현금에 매도 대금·보증금이 이미 들어 있어 따로 더하지 않는다
-                setState((st) => ({ ...st, sale: { ...st.sale, include: false }, leaseDeposit: 0, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
+                setState((st) => ({ ...st, sale: { ...st.sale, include: false }, leaseDeposit: s.leaseDeposit ?? 0, input: { ...s.input, cash: s.input.cash - (s.leaseDeposit ?? 0), owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
                 setToast(`"${s.name}" 조건을 불러왔어요.`, state);
               }}
               onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}

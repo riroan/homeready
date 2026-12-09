@@ -102,7 +102,7 @@ export function MoneyInput(props: {
           type="number"
           inputMode="numeric"
           min={0}
-          step="any"
+          step={steps[0]}
           value={props.value}
           onChange={(e) => props.onChange(Math.max(0, parseFloat(e.target.value) || 0))}
           className={`${field} pr-12`}
@@ -151,7 +151,7 @@ export function NumberInput(props: {
           type="number"
           inputMode="decimal"
           min={0}
-          step="any"
+          step={props.step}
           value={props.value}
           onChange={(e) => props.onChange(Math.max(0, parseFloat(e.target.value) || 0))}
           className={`${field} pr-12`}

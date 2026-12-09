@@ -428,6 +428,8 @@ export interface Scenario {
   place: string;
   province: Province;
   district: string;
+  /** effectiveInput.cash에 들어 있는 돌려받을 보증금 */
+  leaseDeposit?: number;
 }
 
 export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemove }: {

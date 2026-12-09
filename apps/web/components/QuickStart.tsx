@@ -39,6 +39,8 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
       <h2 id="qs-h" className="text-xl font-extrabold">처음이면 네 가지만 알려 주세요</h2>
       <p className="mt-1 text-[15px] text-mute">얼마짜리 집까지 살 수 있는지 바로 계산해요.</p>
       <form
+        // 금액이 증감 단위(500만 등)에 안 맞아도 제출되게
+        noValidate
         className="mt-4 grid gap-3.5 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
