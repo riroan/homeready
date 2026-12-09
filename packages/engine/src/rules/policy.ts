@@ -1,0 +1,75 @@
+/**
+ * 주택구입 정책대출 (주택도시기금 디딤돌, 주택금융공사 보금자리론).
+ * 금액 단위 만원. 2025.6.27 대책 이후 한도 기준.
+ * 공식 원문(기금e든든, 한국주택금융공사)과 대조하지 못한 값이 많아 verify에 모두 적었다.
+ */
+export interface PolicyProduct {
+  id: 'newborn' | 'didimdol' | 'bogeumjari';
+  name: string;
+  provider: string;
+  /** 부부합산 연소득 상한 */
+  income: { base: number; firstTime?: number; newlywed?: number; dualIncome?: number };
+  /** 주택가격 상한 */
+  priceLimit: { base: number; newlywed?: number };
+  /** 대출 한도 */
+  cap: { base: number; firstTime?: number; newlywed?: number };
+  /** 순자산 상한 (없으면 심사 안 함) */
+  netAssetLimit?: number;
+  /** 무주택만 가능한지 (보금자리론은 처분조건부 1주택 가능) */
+  noHomeOnly: boolean;
+  /** 출생 2년 이내 자녀 필요 */
+  requiresNewborn: boolean;
+  /** 대략의 금리 범위 (안내용) */
+  rateNote: string;
+  notes: string[];
+  officialSite: string;
+}
+
+export const POLICY_PRODUCTS: PolicyProduct[] = [
+  {
+    id: 'newborn',
+    name: '신생아 특례 디딤돌',
+    provider: '주택도시기금',
+    income: { base: 13_000, dualIncome: 20_000 },
+    priceLimit: { base: 90_000 },
+    cap: { base: 40_000 },
+    netAssetLimit: 51_100,
+    noHomeOnly: true,
+    requiresNewborn: true,
+    rateNote: '연 1%대 후반~4%대, 소득과 만기에 따라 다름',
+    notes: ['대출 신청일 기준 2년 안에 출산(입양)한 무주택 가구', '수도권은 전용 85㎡ 이하'],
+    officialSite: '기금e든든 (enhuf.molit.go.kr)',
+  },
+  {
+    id: 'didimdol',
+    name: '디딤돌 대출',
+    provider: '주택도시기금',
+    income: { base: 6_000, firstTime: 7_000, newlywed: 8_500 },
+    priceLimit: { base: 50_000, newlywed: 60_000 },
+    cap: { base: 20_000, firstTime: 24_000, newlywed: 32_000 },
+    netAssetLimit: 51_100,
+    noHomeOnly: true,
+    requiresNewborn: false,
+    rateNote: '연 2%대 중반~3%대, 소득과 만기에 따라 다름',
+    notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내'],
+    officialSite: '기금e든든 (enhuf.molit.go.kr)',
+  },
+  {
+    id: 'bogeumjari',
+    name: '보금자리론',
+    provider: '한국주택금융공사',
+    income: { base: 7_000, newlywed: 8_500 },
+    priceLimit: { base: 60_000 },
+    cap: { base: 36_000 },
+    noHomeOnly: false,
+    requiresNewborn: false,
+    rateNote: '연 3%대 후반~4%대 고정금리',
+    notes: ['처분조건부 1주택도 가능', '만기까지 고정금리'],
+    officialSite: '한국주택금융공사 (hf.go.kr)',
+  },
+];
+
+export const POLICY_VERIFY = ['income', 'priceLimit', 'cap', 'netAssetLimit', 'rateNote'];
+
+/** 정책대출의 LTV: 생애최초는 지방 80%, 그 밖은 70% */
+export const POLICY_LTV = { firstTimeLocal: 80, default: 70 };

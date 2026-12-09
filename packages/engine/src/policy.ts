@@ -1,0 +1,61 @@
+import { POLICY_LTV, POLICY_PRODUCTS, type PolicyProduct } from './rules/policy';
+import type { OwnerStatus, Region } from './types';
+
+export interface HouseholdInput {
+  owner: OwnerStatus;
+  region: Region;
+  price: number;
+  /** 부부합산 연소득 */
+  householdIncome: number;
+  /** 혼인 7년 이내 신혼 */
+  newlywed: boolean;
+  /** 2년 이내 출산 */
+  newborn: boolean;
+  /** 맞벌이 */
+  dualIncome: boolean;
+  /** 가구 순자산 (부동산·금융자산 − 부채) */
+  netAssets: number;
+}
+
+export interface PolicyCheck {
+  product: PolicyProduct;
+  eligible: boolean;
+  /** 자격이 안 되는 이유 */
+  reasons: string[];
+  /** 적용한 소득 상한 */
+  incomeLimit: number;
+  priceLimit: number;
+  /** 대출 가능액 = min(상품 한도, 매매가 × LTV), 자격이 없으면 0 */
+  amount: number;
+  ltvPct: number;
+}
+
+const won = (m: number) => (m >= 10_000 ? `${m / 10_000}억` : `${m.toLocaleString('ko-KR')}만`);
+
+export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
+  const firstTime = h.owner === 'firstTime';
+  const noHome = h.owner === 'firstTime' || h.owner === 'noHome';
+  const ltvPct = firstTime && h.region === 'local' ? POLICY_LTV.firstTimeLocal : POLICY_LTV.default;
+
+  return POLICY_PRODUCTS.map((p) => {
+    const reasons: string[] = [];
+    let incomeLimit = p.income.base;
+    if (firstTime && p.income.firstTime) incomeLimit = Math.max(incomeLimit, p.income.firstTime);
+    if (h.newlywed && p.income.newlywed) incomeLimit = Math.max(incomeLimit, p.income.newlywed);
+    if (h.dualIncome && p.income.dualIncome) incomeLimit = Math.max(incomeLimit, p.income.dualIncome);
+    const priceLimit = h.newlywed && p.priceLimit.newlywed ? p.priceLimit.newlywed : p.priceLimit.base;
+    let cap = p.cap.base;
+    if (firstTime && p.cap.firstTime) cap = Math.max(cap, p.cap.firstTime);
+    if (h.newlywed && p.cap.newlywed) cap = Math.max(cap, p.cap.newlywed);
+
+    if (p.noHomeOnly && !noHome) reasons.push('무주택 가구만 신청할 수 있어요');
+    if (p.requiresNewborn && !h.newborn) reasons.push('2년 안에 출산(입양)한 가구만 신청할 수 있어요');
+    if (h.householdIncome > incomeLimit) reasons.push(`부부합산 소득이 ${won(incomeLimit)}원을 넘어요`);
+    if (h.price > priceLimit) reasons.push(`집값이 ${won(priceLimit)}원을 넘어요`);
+    if (p.netAssetLimit !== undefined && h.netAssets > p.netAssetLimit) reasons.push(`순자산이 ${won(p.netAssetLimit)}원을 넘어요`);
+
+    const eligible = reasons.length === 0;
+    const amount = eligible ? Math.floor(Math.min(cap, (h.price * ltvPct) / 100) / 100) * 100 : 0;
+    return { product: p, eligible, reasons, incomeLimit, priceLimit, amount, ltvPct };
+  });
+}

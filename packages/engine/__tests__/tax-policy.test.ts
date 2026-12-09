@@ -1,0 +1,105 @@
+import { capitalGainsOnSale, checkPolicyLoans, holdingTax, progressive, TAX_2026, type HouseholdInput, type SaleInput } from '../src';
+
+describe('누진세율', () => {
+  test('양도세 구간', () => {
+    expect(progressive(1_400, TAX_2026.capitalGains.brackets)).toBeCloseTo(84, 6);
+    expect(progressive(5_000, TAX_2026.capitalGains.brackets)).toBeCloseTo(84 + 540, 6);
+    expect(progressive(0, TAX_2026.capitalGains.brackets)).toBe(0);
+  });
+});
+
+describe('양도소득세 (1세대 1주택)', () => {
+  const base: SaleInput = { salePrice: 100_000, acquisitionCost: 60_000, holdYears: 5, resideYears: 5, adjustedAtPurchase: true, loanBalance: 30_000 };
+
+  test('12억 이하 + 요건 충족이면 비과세', () => {
+    const r = capitalGainsOnSale(base);
+    expect(r.exempt).toBe(true);
+    expect(r.totalTax).toBe(0);
+    expect(r.sellBrokerage).toBeCloseTo(550, 6);
+    expect(r.netProceeds).toBeCloseTo(100_000 - 30_000 - 550, 6);
+  });
+
+  test('12억 초과분만 과세, 10년 보유·거주 장기보유공제 80%', () => {
+    const r = capitalGainsOnSale({ ...base, salePrice: 150_000, acquisitionCost: 80_000, holdYears: 10, resideYears: 10 });
+    expect(r.gain).toBeCloseTo(68_845, 6);
+    expect(r.taxableGain).toBeCloseTo(13_769, 6);
+    expect(r.ltdPct).toBe(80);
+    expect(r.incomeTax).toBeCloseTo(84 + (2_503.8 - 1_400) * 0.15, 4);
+    expect(r.totalTax).toBeCloseTo(r.incomeTax * 1.1, 6);
+    expect(r.exempt).toBe(false);
+  });
+
+  test('조정대상지역에서 2년 안 살았으면 비과세 안 됨, 일반 장기보유공제', () => {
+    const r = capitalGainsOnSale({ ...base, holdYears: 3, resideYears: 0 });
+    expect(r.exemptFailReason).toMatch(/살아야/);
+    expect(r.ltdPct).toBe(6);
+    expect(r.totalTax).toBeGreaterThan(0);
+  });
+
+  test('비조정지역이면 거주 없이도 2년 보유로 비과세', () => {
+    expect(capitalGainsOnSale({ ...base, holdYears: 2, resideYears: 0, adjustedAtPurchase: false }).exempt).toBe(true);
+  });
+
+  test('2년 미만 보유는 단기세율 60%, 1년 미만 70%', () => {
+    const r = capitalGainsOnSale({ ...base, holdYears: 1.5 });
+    expect(r.incomeTax).toBeCloseTo(r.taxBase * 0.6, 6);
+    const r2 = capitalGainsOnSale({ ...base, holdYears: 0.5 });
+    expect(r2.incomeTax).toBeCloseTo(r2.taxBase * 0.7, 6);
+  });
+
+  test('손해 보고 팔면 세금 없음', () => {
+    expect(capitalGainsOnSale({ ...base, salePrice: 50_000, holdYears: 1 }).totalTax).toBe(0);
+  });
+});
+
+describe('보유세 (1세대 1주택)', () => {
+  test('시세 9억: 재산세 특례세율, 종부세 없음', () => {
+    const r = holdingTax(90_000);
+    expect(r.assessed).toBeCloseTo(62_100, 6);
+    expect(r.property.fairRatioPct).toBe(45);
+    expect(r.property.special).toBe(true);
+    expect(r.property.tax).toBeCloseTo(3 + 9 + (27_945 - 15_000) * 0.002, 6);
+    expect(r.comprehensive.total).toBe(0);
+  });
+  test('시세 25억: 공시 12억 초과분에 종부세', () => {
+    const r = holdingTax(250_000);
+    expect(r.property.special).toBe(false);
+    expect(r.comprehensive.base).toBeCloseTo(31_500, 6);
+    expect(r.comprehensive.tax).toBeCloseTo(160.5, 6);
+    expect(r.comprehensive.rural).toBeCloseTo(32.1, 6);
+  });
+  test('공시가격 비율을 바꿀 수 있음', () => {
+    expect(holdingTax(90_000, 80).assessed).toBeCloseTo(72_000, 6);
+  });
+});
+
+describe('정책대출 자격', () => {
+  const h: HouseholdInput = { owner: 'firstTime', region: 'regulated', price: 90_000, householdIncome: 9_000, newlywed: false, newborn: false, dualIncome: false, netAssets: 30_000 };
+  const byId = (r: ReturnType<typeof checkPolicyLoans>, id: string) => r.find((x) => x.product.id === id)!;
+
+  test('9억, 소득 9천: 출산 가구가 아니면 모두 불가', () => {
+    const r = checkPolicyLoans(h);
+    expect(r.every((x) => !x.eligible)).toBe(true);
+    expect(byId(r, 'didimdol').reasons.length).toBeGreaterThanOrEqual(2);
+  });
+  test('2년 내 출산이면 신생아 특례 4억', () => {
+    const n = byId(checkPolicyLoans({ ...h, newborn: true }), 'newborn');
+    expect(n.eligible).toBe(true);
+    expect(n.amount).toBe(40_000);
+  });
+  test('5억, 소득 6,500 생애최초: 디딤돌 2.4억 한도와 LTV 70% 중 작은 값', () => {
+    const r = checkPolicyLoans({ ...h, price: 30_000, householdIncome: 6_500 });
+    const d = byId(r, 'didimdol');
+    expect(d.eligible).toBe(true);
+    expect(d.amount).toBe(21_000);
+    expect(byId(r, 'bogeumjari').amount).toBe(21_000);
+  });
+  test('1주택 처분조건은 보금자리론만', () => {
+    const r = checkPolicyLoans({ ...h, owner: 'oneHomeDispose', price: 50_000, householdIncome: 6_000 });
+    expect(byId(r, 'didimdol').eligible).toBe(false);
+    expect(byId(r, 'bogeumjari').eligible).toBe(true);
+  });
+  test('지방 생애최초는 LTV 80%', () => {
+    expect(byId(checkPolicyLoans({ ...h, region: 'local', price: 30_000, householdIncome: 6_000 }), 'didimdol').ltvPct).toBe(80);
+  });
+});
