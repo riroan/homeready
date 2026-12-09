@@ -183,9 +183,11 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   }, [province]);
   const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_PLACES;
   const lawd = LAWD_CODES[district];
-  const overview = useJson<{ months: number; districts: DistrictOverview[] }>(`/api/market/overview?months=3&region=${area}`);
-  const detail = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=${months}` : null);
-  const noKey = overview?.state === 'no_key' || detail?.state === 'no_key';
+  const status = useJson<{ available: boolean }>('/api/market/status');
+  const available = status?.state === 'ok' && status.data.available;
+  const overview = useJson<{ months: number; districts: DistrictOverview[] }>(available ? `/api/market/overview?months=3&region=${area}` : null);
+  const detail = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=${months}` : null);
+  const noKey = (status?.state === 'ok' && !available) || overview?.state === 'no_key' || detail?.state === 'no_key';
   const byCode = useMemo(
     () => new Map(overview?.state === 'ok' ? overview.data.districts.map((d) => [d.code, d] as const) : []),
     [overview],
