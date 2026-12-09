@@ -7,3 +7,4 @@
 - 규칙을 바꾸면 `__tests__`에 해당 사례 테스트를 추가한다.
 - 검사: `pnpm --filter @homeready/engine test`, `pnpm --filter web typecheck`, `pnpm --filter web build`
 - 나중에 Moneger(riroan/moneger), BeRich(riroan/BeRich)와 통합할 예정이므로 스택은 Moneger와 맞춘다 (Next.js, TypeScript, Tailwind 4).
+- 범위: 지금은 매수 후 1주택(무주택, 처분조건부 1주택)만 화면에 노출한다. 다주택(oneHomeKeep, multiHome)은 엔진에만 남겨 둔다.

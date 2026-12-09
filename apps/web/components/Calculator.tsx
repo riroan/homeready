@@ -52,13 +52,15 @@ const DEFAULT_STATE: State = {
   scenario2027: false,
 };
 
+/** 지금은 매수 후 1주택이 되는 경우만 다룬다 (다주택은 이후 단계) */
 const OWNERS: Array<[OwnerStatus, string]> = [
   ['firstTime', '무주택, 생애최초 구입'],
-  ['noHome', '무주택 (일반)'],
-  ['oneHomeDispose', '1주택, 기존 집 처분 조건'],
-  ['oneHomeKeep', '1주택, 기존 집 유지'],
-  ['multiHome', '2주택 이상'],
+  ['noHome', '무주택 (생애최초 아님)'],
+  ['oneHomeDispose', '1주택, 기존 집 팔고 갈아타기'],
 ];
+const SUPPORTED_OWNERS = new Set<OwnerStatus>(OWNERS.map(([o]) => o));
+/** 지원하지 않는 보유 상태(예전에 저장된 다주택 조건)는 처분조건부 1주택으로 바꾼다 */
+const toSupportedOwner = (o: OwnerStatus): OwnerStatus => (SUPPORTED_OWNERS.has(o) ? o : 'oneHomeDispose');
 const RATE_TYPES: Array<[RateType, string]> = [
   ['variable', '변동형'],
   ['mixed', '혼합형 (5년 고정 후 변동)'],
@@ -94,6 +96,7 @@ function merge(saved: Partial<State> | null): State {
   if (!saved) return DEFAULT_STATE;
   const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) } };
   s.input.region = regionOf(s.province, s.district);
+  s.input.owner = toSupportedOwner(s.input.owner);
   return s;
 }
 function placeName(p: Province, d: string) {
@@ -135,7 +138,7 @@ export default function Calculator() {
     setState(merge(saved));
     try {
       const raw = localStorage.getItem(SCENARIO_KEY);
-      if (raw) setScenarios(JSON.parse(raw) as Scenario[]);
+      if (raw) setScenarios((JSON.parse(raw) as Scenario[]).map((sc) => ({ ...sc, input: { ...sc.input, owner: toSupportedOwner(sc.input.owner) } })));
     } catch {
       /* 무시 */
     }
@@ -395,7 +398,12 @@ export default function Calculator() {
             options={OWNERS}
             onChange={(v) => set('owner', v)}
             className="sm:col-span-2"
-            help={<Help term="생애최초">본인과 배우자 모두 지금까지 주택을 가진 적이 없어야 합니다. 상속·증여로 가졌던 적이 있어도 인정되지 않습니다.</Help>}
+            help={
+              <Help term="주택 보유 상태">
+                지금은 집을 산 뒤 1주택이 되는 경우만 계산합니다. 생애최초는 본인과 배우자 모두 주택을 가진 적이 없어야 하고, 상속·증여로 가졌던 적이 있어도 인정되지 않습니다.
+                갈아타기는 기존 집을 정해진 기한 안에 판다는 조건으로 대출을 받습니다.
+              </Help>
+            }
           />
           {mode === 'forward' && <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} />}
           <MoneyInput id="cash" label="보유 현금" value={input.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈입니다. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
@@ -484,7 +492,7 @@ export default function Calculator() {
               current={{ name: `${place} ${won(effectiveInput.price)}` }}
               onSave={saveScenario}
               onLoad={(s) => {
-                setState((st) => ({ ...st, input: s.input, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
+                setState((st) => ({ ...st, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
                 setToast(`"${s.name}" 조건을 불러왔어요.`);
               }}
               onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}
