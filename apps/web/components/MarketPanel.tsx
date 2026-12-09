@@ -58,9 +58,15 @@ function useJson<T>(url: string | null): Load<T> | null {
 }
 
 /** 다른 탭에서 쓰는 지역 시세 (같은 주소라 지도 탭과 한 번만 받는다) */
+export function useMarketAvailable(): boolean {
+  const s = useJson<{ available: boolean }>('/api/market/status');
+  return s?.state === 'ok' && s.data.available;
+}
+
 export function useDistrictMarket(district: string): DetailData | null {
   const lawd = LAWD_CODES[district];
-  const load = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=6` : null);
+  const available = useMarketAvailable();
+  const load = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=6` : null);
   return load?.state === 'ok' ? load.data : null;
 }
 
@@ -852,6 +858,29 @@ function ComplexDots({ complex, maxPrice }: { complex: Complex; maxPrice: number
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 매매가 입력 아래: 이 구의 면적대별 중앙값으로 바로 채우기 */
+export function PriceHint({ district, onPick }: { district: string; onPick: (price: number, over85: boolean) => void }) {
+  const m = useDistrictMarket(district);
+  if (!m || m.summary.count === 0) return null;
+  const bands = (Object.keys(AREA_BANDS) as AreaBand[]).filter((b) => m.summary.bands[b].count >= 3);
+  if (bands.length === 0) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-mute print:hidden" role="group" aria-label={`매매가를 ${district} 시세 중앙값으로`}>
+      <span aria-hidden>{district} 중앙값</span>
+      {bands.map((b) => (
+        <button
+          key={b}
+          type="button"
+          onClick={() => onPick(Math.round(m.summary.bands[b].median), b === 'large')}
+          className="num min-h-9 rounded-full border border-line px-2.5 hover:border-ink hover:text-ink"
+        >
+          {AREA_BANDS[b].short} {won(m.summary.bands[b].median)}
+        </button>
+      ))}
     </div>
   );
 }

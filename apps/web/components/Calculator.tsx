@@ -21,7 +21,7 @@ import {
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
 import { QuickStart } from './QuickStart';
-import { MarketPanel } from './MarketPanel';
+import { MarketPanel, PriceHint } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
@@ -502,7 +502,18 @@ export default function Calculator() {
               </Help>
             }
           />
-          {mode === 'forward' && <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} />}
+          {mode === 'forward' && (
+            <div>
+              <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} />
+              <PriceHint
+                district={district}
+                onPick={(price, over85) => {
+                  patch({ price, over85 });
+                  setToast(`${district} 시세 ${won(price)}으로 계산했어요.`);
+                }}
+              />
+            </div>
+          )}
           <div>
             <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈입니다. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
             {saleCash > 0 && (

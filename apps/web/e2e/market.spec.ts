@@ -131,3 +131,24 @@ test('실거래가: 예산 안의 단지에서 단지 열기', async ({ page }) 
   await page.getByRole('list', { name: '예산 안의 단지' }).getByRole('button', { name: /^푸른숲마을/ }).click();
   await expect(page.getByRole('button', { name: '☆ 관심 단지' })).toBeVisible();
 });
+
+test('매매가: 지역 시세 중앙값으로 채우기', async ({ page }) => {
+  await mockMarket(page);
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await page.getByRole('group', { name: '매매가를 노원구 시세 중앙값으로' }).getByRole('button', { name: /^60~85㎡/ }).click();
+  // 노원 수준 0.85 × 96,000
+  await expect(page.locator('#price')).toHaveValue('81600');
+});
+
+test('키가 없으면 매매가 시세 버튼도 없다', async ({ page }) => {
+  await mockMarket(page, { noKey: true });
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await expect(page.locator('#price')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('group', { name: /^매매가를/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

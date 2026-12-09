@@ -99,9 +99,10 @@ export function detail(lawd: string) {
 /** 브라우저의 /api/market 요청을 가짜 자료로 바꾼다. noKey면 키가 없는 서버처럼 답한다 */
 export async function mockMarket(page: Page, opts: { noKey?: boolean } = {}) {
   await page.route('**/api/market/**', async (route) => {
-    if (opts.noKey) return route.fulfill({ status: 503, json: { error: 'no_key' } });
     const url = new URL(route.request().url());
     const last = url.pathname.split('/').pop()!;
+    if (last === 'status') return route.fulfill({ json: { available: !opts.noKey } });
+    if (opts.noKey) return route.fulfill({ status: 503, json: { error: 'no_key' } });
     if (last === 'overview') return route.fulfill({ json: overview(url.searchParams.get('region') ?? 'seoul') });
     return route.fulfill({ json: { ...detail(last), months: Number(url.searchParams.get('months') ?? 6) } });
   });
