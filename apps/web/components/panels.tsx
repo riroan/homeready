@@ -98,7 +98,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>
               </div>
               {(Math.abs(priceGain[l.id] ?? 0) >= 1 || l.cashCost > 0) && (
-                <p className="num mt-0.5 text-sm">
+                <p className="mt-0.5 text-sm tabular-nums">
                   {l.cashCost > 0 && <span className="text-mute">현금 −{won(l.cashCost)} · </span>}
                   {(priceGain[l.id] ?? 0) >= 1 ? (
                     <>살 수 있는 집 <b>+{won(priceGain[l.id]!)}</b></>
