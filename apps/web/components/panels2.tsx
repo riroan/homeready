@@ -392,7 +392,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
     ...(wolse ? [['월세', x.rent.rentPaid] as [string, number]] : []),
     [wolse ? '보증금 대출 이자' : '전세대출 이자', x.rent.loanInterest],
     ['보증금 기회비용', x.rent.opportunity],
-    ...(insured ? [['전세보증보험', x.rent.insurance] as [string, number]] : []),
+    ...(insured ? [[wolse ? '보증금 반환보증' : '전세보증보험', x.rent.insurance] as [string, number]] : []),
     ['중개보수', x.rent.brokerage],
   ];
   const jeonseEstimate = jeonseRatio > 0 ? Math.round((result.price * jeonseRatio) / 1000) * 1000 : 0;
@@ -471,9 +471,9 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           onChange={setOpp}
           help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈이에요. 예금 금리 정도로 두면 보수적이에요.</Help>}
         />
-        <NumberInput id="rvb-jrate" label="전세대출 금리" unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
+        <NumberInput id="rvb-jrate" label={wolse ? '보증금 대출 금리' : '전세대출 금리'} unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
         <div className="flex items-center gap-0.5 sm:col-span-2">
-          <Check id="rvb-ins" label={`전세보증보험 가입 (보증금의 연 ${DEPOSIT_INSURANCE_PCT}%)`} checked={insured} onChange={setInsured} />
+          <Check id="rvb-ins" label={`${wolse ? '보증금 반환보증' : '전세보증보험'} 가입 (보증금의 연 ${DEPOSIT_INSURANCE_PCT}%)`} checked={insured} onChange={setInsured} />
           <Help term="전세보증보험">보증금을 돌려받지 못할 때 보증기관(HUG·HF·SGI)이 대신 돌려주는 보험이에요. 아파트는 보증금의 연 0.1~0.15% 안팎이고, 보증금이 집값의 90%(공시가격 기준 126%)를 넘으면 가입이 안 될 수 있어요.</Help>
         </div>
       </div>

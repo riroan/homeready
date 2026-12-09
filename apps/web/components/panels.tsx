@@ -97,8 +97,17 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
                 <span className="num font-bold text-brick">+{won(l.gain)}</span>
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>
               </div>
-              {(priceGain[l.id] ?? 0) > 0 && (
-                <p className="num mt-0.5 text-sm">살 수 있는 집 <b>+{won(priceGain[l.id]!)}</b></p>
+              {(Math.abs(priceGain[l.id] ?? 0) >= 1 || l.cashCost > 0) && (
+                <p className="num mt-0.5 text-sm">
+                  {l.cashCost > 0 && <span className="text-mute">현금 −{won(l.cashCost)} · </span>}
+                  {(priceGain[l.id] ?? 0) >= 1 ? (
+                    <>살 수 있는 집 <b>+{won(priceGain[l.id]!)}</b></>
+                  ) : (priceGain[l.id] ?? 0) <= -1 ? (
+                    <>살 수 있는 집 <b>−{won(-priceGain[l.id]!)}</b> (현금이 줄어서)</>
+                  ) : (
+                    <>살 수 있는 집은 그대로</>
+                  )}
+                </p>
               )}
               <div className="mt-1.5 h-2 overflow-hidden rounded bg-line/60">
                 <div className="h-full rounded bg-brick" style={{ width: `${(l.gain / maxGain) * 100}%` }} />
