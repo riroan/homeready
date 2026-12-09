@@ -16,7 +16,12 @@ test('좁은 화면(320px)에서 모든 탭이 가로로 넘치지 않는다', a
     const tabs = page.getByRole('tab');
     for (let t = 0; t < (await tabs.count()); t++) {
       await tabs.nth(t).click();
-      if ((await tabs.nth(t).innerText()).includes('실거래가')) await page.getByRole('heading', { name: /최근 6개월/ }).waitFor();
+      if ((await tabs.nth(t).innerText()).includes('실거래가')) {
+        await page.getByRole('heading', { name: /최근 6개월/ }).waitFor();
+        // 단지 하나를 열고 월세만 보기로 바꾼 상태까지 본다
+        await page.getByRole('list', { name: '찾은 단지' }).getByRole('button').first().click();
+        await page.getByRole('group', { name: '전월세 종류' }).getByRole('button', { name: '월세' }).click();
+      }
       const over = await page.evaluate(() => {
         // 부모 상자 밖으로 삐져나온 요소 (가로 스크롤 영역, 그래프, 절대 위치·화면 낭독기 전용은 뺀다)
         const skip = (e: Element) => {

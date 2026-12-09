@@ -947,7 +947,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
               <p className="font-bold">{picked.aptName}</p>
               <p className="text-[13px] text-mute">{picked.dong}{picked.buildYear ? ` · ${picked.buildYear}년 준공` : ''} · 거래 {picked.count}건</p>
             </div>
-            <div className="-ml-2 flex flex-none items-center sm:ml-0">
+            <div className="flex flex-none items-center gap-1">
               <button
                 type="button"
                 aria-pressed={watched(picked)}
