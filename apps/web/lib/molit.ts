@@ -121,13 +121,18 @@ export async function fetchTrades(lawd: string, months: number): Promise<Trade[]
   return list.flat();
 }
 
+let lastRentWarn = 0;
 /** 전월세. 활용 신청을 따로 해야 하는 API라 실패하면 null (매매 시세는 그대로 보여 준다) */
 export async function fetchRentsOrNull(lawd: string, months: number): Promise<Rent[] | null> {
   try {
     const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth('rent', lawd, ymd));
     return list.flat();
   } catch (e) {
-    console.warn('[market] 전월세 조회 실패', e instanceof Error ? e.message : e);
+    // 전월세 API를 신청하지 않았으면 모든 구가 실패하므로 10분에 한 번만 남긴다
+    if (Date.now() - lastRentWarn > 600_000) {
+      lastRentWarn = Date.now();
+      console.warn('[market] 전월세 조회 실패 (전세 정보 없이 보여 줌)', e instanceof Error ? e.message : e);
+    }
     return null;
   }
 }
