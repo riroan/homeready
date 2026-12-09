@@ -142,7 +142,7 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
       <h3 className="flex items-center gap-0.5 text-base font-bold">더 갚으면<Help term="중도상환 계산">월 상환액은 그대로 두고 만기를 줄이는 방식으로 계산해요.</Help></h3>
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
-          <MoneyInput id="pp-extra" label="매달 더 갚을 돈" value={extra} onChange={setExtra} steps={[10, 50]} />
+          <MoneyInput id="pp-extra" label="매달 더 갚을 돈" value={extra} onChange={setExtra} steps={[10, 50]} help={<Help term="매달 더 갚을 돈">예시로 50만 원을 넣어 두었어요. 매달 여유 있게 더 낼 수 있는 금액으로 바꿔 보세요.</Help>} />
           <MoneyInput id="pp-lump" label="한 번에 갚을 돈" value={lump} onChange={setLump} steps={[1000, 5000]} />
           {lump > 0 && <NumberInput id="pp-lumpYear" label="한 번에 갚는 시점" unit="년째" value={lumpYear} step={1} onChange={(v) => setLumpYear(Math.max(1, Math.round(v)))} />}
           <NumberInput

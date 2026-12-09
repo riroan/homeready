@@ -253,7 +253,7 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
       <h3 className="flex items-center gap-0.5 text-base font-bold">갈아타면<Help term="대환대출">지금 대출을 남은 기간 그대로 더 낮은 금리 대출로 바꿀 때예요. 은행 앱의 대환대출 서비스로 비교할 수 있어요.</Help></h3>
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
-          <MoneyInput id="rf-bal" label="남은 대출" value={balance} onChange={setBalance} steps={[1_000, 5_000]} />
+          <MoneyInput id="rf-bal" label="남은 대출" value={balance} onChange={setBalance} steps={[1_000, 5_000]} help={<Help term="남은 대출">처음엔 지금 계산한 대출을 3년 갚았을 때 남는 돈으로 채워 두었어요. 이미 대출이 있으면 실제 잔액으로 바꾸세요.</Help>} />
           <NumberInput id="rf-rem" label="남은 기간" unit="년" value={remaining} step={1} onChange={(v) => setRemaining(Math.max(1, Math.round(v)))} />
           <div className="grid grid-cols-2 gap-3">
             <NumberInput id="rf-old" label="지금 금리" unit="%" value={oldRate} step={0.05} onChange={setOldRate} />
