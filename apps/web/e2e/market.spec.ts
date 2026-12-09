@@ -87,3 +87,29 @@ test('실거래가: 경기 규제지역 순위에서 고르기', async ({ page }
   await expect(page.locator('#district')).toContainText('성남시 분당구');
   await expect(page.getByRole('heading', { name: /성남시 분당구 최근 6개월/ })).toBeVisible();
 });
+
+test('실거래가: 관심 단지 저장, 다시 열기, 빼기', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른숲');
+  await page.getByRole('button', { name: /푸른숲마을/ }).click();
+  await page.getByRole('button', { name: '☆ 관심 단지' }).click();
+  await expect(page.getByRole('heading', { name: '관심 단지' })).toBeVisible();
+  // 다른 구로 옮겼다가 관심 단지에서 다시 열기
+  await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^강남구/ }).click();
+  await page.reload();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await page.getByRole('region', { name: '관심 단지' }).getByRole('button', { name: /^푸른숲마을/ }).click();
+  await expect(page.locator('#district')).toContainText('노원구');
+  await expect(page.getByRole('button', { name: '★ 관심 단지' })).toBeVisible();
+  await page.getByRole('button', { name: '관심 단지에서 빼기: 푸른숲마을' }).click();
+  await expect(page.getByRole('heading', { name: '관심 단지' })).toBeHidden();
+});
+
+test('실거래가: 기간 1년', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('group', { name: '기간' }).getByRole('button', { name: '1년' }).click();
+  await expect(page.getByRole('heading', { name: /노원구 최근 1년/ })).toBeVisible();
+});

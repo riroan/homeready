@@ -63,6 +63,81 @@ export function useDistrictMarket(district: string): DetailData | null {
   return load?.state === 'ok' ? load.data : null;
 }
 
+const complexId = (c: { dong: string; aptName: string }) => `${c.dong}|${c.aptName}`;
+
+/** 관심 단지 (기기에 저장) */
+interface Watch {
+  key: string;
+  lawd: string;
+  province: 'seoul' | 'gyeonggi';
+  district: string;
+  aptName: string;
+  dong: string;
+}
+const WATCH_KEY = 'homeready.watch.v1';
+function useWatchlist(): [Watch[], (w: Watch[]) => void] {
+  const [list, setList] = useState<Watch[]>([]);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(WATCH_KEY) ?? '[]');
+      if (Array.isArray(v)) setList(v.filter((x) => x && typeof x.key === 'string' && typeof x.lawd === 'string'));
+    } catch {
+      /* 깨진 값은 무시 */
+    }
+  }, []);
+  const save = (w: Watch[]) => {
+    setList(w);
+    try {
+      localStorage.setItem(WATCH_KEY, JSON.stringify(w));
+    } catch {
+      /* 저장 공간이 없으면 이번 화면에서만 */
+    }
+  };
+  return [list, save];
+}
+
+function WatchList({ items, maxPrice, onOpen, onRemove }: {
+  items: Watch[];
+  maxPrice: number;
+  onOpen: (w: Watch) => void;
+  onRemove: (key: string) => void;
+}) {
+  return (
+    <section className="border-t border-line pt-5" aria-labelledby="watch-h">
+      <h3 id="watch-h" className="flex items-center gap-0.5 text-base font-bold">
+        관심 단지
+        <Help term="관심 단지">단지 찾기에서 ☆를 누르면 여기 모여요. 최근 6개월 거래로 보여 주고, 이 기기에만 저장돼요.</Help>
+      </h3>
+      <ul className="mt-2 divide-y divide-line">
+        {items.map((w) => <WatchRow key={w.key} w={w} maxPrice={maxPrice} onOpen={onOpen} onRemove={onRemove} />)}
+      </ul>
+    </section>
+  );
+}
+
+function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: number; onOpen: (w: Watch) => void; onRemove: (key: string) => void }) {
+  const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6`);
+  const c = load?.state === 'ok' ? load.data.complexes?.find((x) => complexId(x) === w.key) : undefined;
+  const top = c ? [...complexAreas(c)].sort((a, b) => b.count - a.count)[0] : undefined;
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <button type="button" onClick={() => onOpen(w)} className="min-h-11 min-w-0 flex-1 text-left">
+        <span className="block truncate text-[15px] font-bold">{w.aptName}</span>
+        <span className="num block truncate text-[13px] text-mute">
+          {w.district} {w.dong}
+          {load?.state === 'loading' && ' · 불러오는 중…'}
+          {load?.state === 'ok' && !c && ' · 최근 6개월 거래 없음'}
+          {top && ` · 전용 ${top.areaM2}㎡ ${top.count}건`}
+        </span>
+      </button>
+      {top && <span className={`num flex-none text-[15px] font-bold ${top.median > maxPrice ? 'text-mute' : ''}`}>{won(top.median)}</span>}
+      <button type="button" onClick={() => onRemove(w.key)} aria-label={`관심 단지에서 빼기: ${w.aptName}`} className="min-h-11 min-w-11 flex-none text-mute hover:text-ink">
+        ✕
+      </button>
+    </li>
+  );
+}
+
 type ColorBy = 'share' | 'perPyeong';
 /** 경기 규제지역 (지도 없이 순위만) */
 const GYEONGGI_PLACES = Object.entries(LAWD_CODES)
@@ -88,11 +163,14 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   onUsePrice: (t: Trade) => void;
 }) {
   const [colorBy, setColorBy] = useState<ColorBy>('share');
+  const [months, setMonths] = useState<6 | 12>(6);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [watch, setWatch] = useWatchlist();
   const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
   const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_PLACES;
   const lawd = LAWD_CODES[district];
   const overview = useJson<{ months: number; districts: DistrictOverview[] }>(`/api/market/overview?months=3&region=${area}`);
-  const detail = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=6` : null);
+  const detail = useJson<DetailData>(lawd ? `/api/market/${lawd}?months=${months}` : null);
   const noKey = overview?.state === 'no_key' || detail?.state === 'no_key';
   const byCode = useMemo(
     () => new Map(overview?.state === 'ok' ? overview.data.districts.map((d) => [d.code, d] as const) : []),
@@ -292,25 +370,56 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
         {overview?.state === 'error' && <p className="mt-2 text-sm text-warn" role="status">실거래가를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
       </div>
 
+      {watch.length > 0 && (
+        <WatchList
+          items={watch}
+          maxPrice={maxPrice}
+          onOpen={(w) => {
+            onPickDistrict(w.province, w.district);
+            setFocus(w.key);
+            requestAnimationFrame(() => document.getElementById('complex-q')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+          }}
+          onRemove={(key) => setWatch(watch.filter((x) => x.key !== key))}
+        />
+      )}
+
       <DistrictDetail
         name={district}
         province={province}
         lawd={lawd}
         load={detail}
+        months={months}
+        onMonths={setMonths}
         maxPrice={maxPrice}
         onUsePrice={onUsePrice}
+        focus={focus}
+        watch={watch}
+        onToggleWatch={(c) => {
+          if (!lawd) return;
+          const key = complexId(c);
+          setWatch(
+            watch.some((x) => x.key === key)
+              ? watch.filter((x) => x.key !== key)
+              : [...watch, { key, lawd, province: (province === 'gyeonggi' ? 'gyeonggi' : 'seoul') as Watch['province'], district, aptName: c.aptName, dong: c.dong }].slice(-8),
+          );
+        }}
       />
     </div>
   );
 }
 
-function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
+function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice, onUsePrice, focus, watch, onToggleWatch }: {
   name: string;
   province: Province;
   lawd: string | undefined;
   load: Load<DetailData> | null;
+  months: 6 | 12;
+  onMonths: (m: 6 | 12) => void;
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
+  focus: string | null;
+  watch: Watch[];
+  onToggleWatch: (c: Complex) => void;
 }) {
   const [band, setBand] = useState<AreaBand | 'all'>('all');
   const [more, setMore] = useState(false);
@@ -335,12 +444,27 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
 
   return (
     <section className="border-t border-line pt-5" aria-labelledby="market-detail">
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 id="market-detail" className="flex items-center gap-0.5 text-base font-bold">
-        {name} 최근 {load.data.months}개월
+        {name} 최근 {load.data.months === 12 ? '1년' : `${load.data.months}개월`}
         <Help term="시세 요약">
           가격은 거래 금액의 중앙값이에요. 거래 신고 기한이 30일이라 이번 달은 거래가 덜 잡혀 있어요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도입니다. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나옵니다.
         </Help>
       </h3>
+      <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="기간">
+        {([6, 12] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={months === m}
+            onClick={() => onMonths(m)}
+            className={`min-h-9 rounded-md px-3 text-sm ${months === m ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+          >
+            {m === 6 ? '6개월' : '1년'}
+          </button>
+        ))}
+      </div>
+      </div>
       {s.count === 0 ? (
         <p className="mt-2 text-sm text-mute">이 기간에 신고된 아파트 매매가 없어요.</p>
       ) : (
@@ -383,7 +507,16 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
-            <ComplexFinder key={name} complexes={load.data.complexes} jeonse={j} maxPrice={maxPrice} onUsePrice={onUsePrice} />
+            <ComplexFinder
+              key={`${name}|${focus ?? ''}`}
+              complexes={load.data.complexes}
+              jeonse={j}
+              maxPrice={maxPrice}
+              onUsePrice={onUsePrice}
+              initial={focus}
+              watched={(c) => watch.some((w) => w.key === complexId(c))}
+              onToggleWatch={onToggleWatch}
+            />
           )}
 
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
@@ -439,14 +572,17 @@ function DistrictDetail({ name, province, lawd, load, maxPrice, onUsePrice }: {
   );
 }
 
-function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice }: {
+function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watched, onToggleWatch }: {
   complexes: Complex[];
   jeonse: JeonseSummary | null;
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
+  initial: string | null;
+  watched: (c: Complex) => boolean;
+  onToggleWatch: (c: Complex) => void;
 }) {
   const [q, setQ] = useState('');
-  const [picked, setPicked] = useState<Complex | null>(null);
+  const [picked, setPicked] = useState<Complex | null>(() => complexes.find((c) => complexId(c) === initial) ?? null);
   const hits = complexes.filter((c) => matchComplex(c, q));
   const shown = hits.slice(0, 6);
   return (
@@ -489,9 +625,19 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice }: {
               <p className="truncate font-bold">{picked.aptName}</p>
               <p className="text-[13px] text-mute">{picked.dong}{picked.buildYear ? ` · ${picked.buildYear}년 준공` : ''} · 거래 {picked.count}건</p>
             </div>
-            <button type="button" onClick={() => setPicked(null)} className="min-h-11 flex-none px-2 text-sm text-mute underline underline-offset-4">
-              다른 단지
-            </button>
+            <div className="flex flex-none items-center">
+              <button
+                type="button"
+                aria-pressed={watched(picked)}
+                onClick={() => onToggleWatch(picked)}
+                className={`min-h-11 rounded-lg px-2 text-sm ${watched(picked) ? 'font-bold text-brick' : 'text-mute hover:text-ink'}`}
+              >
+                {watched(picked) ? '★ 관심 단지' : '☆ 관심 단지'}
+              </button>
+              <button type="button" onClick={() => setPicked(null)} className="min-h-11 px-2 text-sm text-mute underline underline-offset-4">
+                다른 단지
+              </button>
+            </div>
           </div>
           <table className="mt-3 w-full text-sm">
             <thead>

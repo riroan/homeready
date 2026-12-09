@@ -96,6 +96,7 @@ export async function mockMarket(page: Page, opts: { noKey?: boolean } = {}) {
     if (opts.noKey) return route.fulfill({ status: 503, json: { error: 'no_key' } });
     const url = new URL(route.request().url());
     const last = url.pathname.split('/').pop()!;
-    return route.fulfill({ json: last === 'overview' ? overview(url.searchParams.get('region') ?? 'seoul') : detail(last) });
+    if (last === 'overview') return route.fulfill({ json: overview(url.searchParams.get('region') ?? 'seoul') });
+    return route.fulfill({ json: { ...detail(last), months: Number(url.searchParams.get('months') ?? 6) } });
   });
 }
