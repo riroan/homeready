@@ -104,3 +104,10 @@ describe('전세', () => {
     expect(j.bands.large).toEqual({ count: 1, median: 70_000 });
   });
 });
+
+test('예전 한글 태그 응답도 읽는다', () => {
+  const old = `<response><header><resultCode>00</resultCode></header><body><items><item><거래금액>    95,000</거래금액><건축년도>2001</건축년도><년>2026</년><법정동> 목동</법정동><아파트>옛단지</아파트><월>9</월><일>7</일><전용면적>84.9</전용면적><지번>9</지번><층>5</층><해제여부> </해제여부></item></items><totalCount>1</totalCount></body></response>`;
+  expect(parseTradesXml(old).trades[0]).toEqual({ aptName: '옛단지', dong: '목동', jibun: '9', areaM2: 84.9, floor: 5, price: 95_000, date: '2026-09-07', buildYear: 2001 });
+  const oldRent = `<response><body><items><item><보증금액>40,000</보증금액><월세금액>0</월세금액><년>2026</년><월>9</월><일>1</일><아파트>옛단지</아파트><법정동>목동</법정동><전용면적>84.9</전용면적><층>3</층></item></items></body></response>`;
+  expect(parseRentsXml(oldRent).rents[0]).toMatchObject({ deposit: 40_000, monthlyRent: 0, aptName: '옛단지' });
+});

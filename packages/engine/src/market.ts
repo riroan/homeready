@@ -35,6 +35,31 @@ const tag = (xml: string, name: string) => {
   return m ? m[1]!.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : '';
 };
 
+/** 여러 이름 중 처음 값이 있는 태그 (예전 API는 한글 태그를 썼다) */
+const pick = (xml: string, names: string[]) => {
+  for (const n of names) {
+    const v = tag(xml, n);
+    if (v) return v;
+  }
+  return '';
+};
+const F = {
+  aptName: ['aptNm', '아파트'],
+  dong: ['umdNm', '법정동'],
+  jibun: ['jibun', '지번'],
+  area: ['excluUseAr', '전용면적'],
+  floor: ['floor', '층'],
+  amount: ['dealAmount', '거래금액'],
+  year: ['dealYear', '년'],
+  month: ['dealMonth', '월'],
+  day: ['dealDay', '일'],
+  buildYear: ['buildYear', '건축년도'],
+  cancel: ['cdealType', '해제여부'],
+  deposit: ['deposit', '보증금액'],
+  rent: ['monthlyRent', '월세금액'],
+};
+const dateOf = (it: string) => `${pick(it, F.year)}-${pick(it, F.month).padStart(2, '0')}-${pick(it, F.day).padStart(2, '0')}`;
+
 export interface ParsedTrades {
   ok: boolean;
   /** 오류 코드·메시지 (ok가 false일 때) */
@@ -54,22 +79,19 @@ export function parseTradesXml(xml: string): ParsedTrades {
   const trades: Trade[] = [];
   for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1]!;
-    if (tag(it, 'cdealType') === 'O') continue; // 해제된 거래
-    const price = Number(tag(it, 'dealAmount').replace(/,/g, ''));
-    const areaM2 = Number(tag(it, 'excluUseAr'));
+    if (pick(it, F.cancel) === 'O') continue; // 해제된 거래
+    const price = Number(pick(it, F.amount).replace(/,/g, ''));
+    const areaM2 = Number(pick(it, F.area));
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(areaM2) || areaM2 <= 0) continue;
-    const y = tag(it, 'dealYear');
-    const mo = tag(it, 'dealMonth').padStart(2, '0');
-    const d = tag(it, 'dealDay').padStart(2, '0');
     trades.push({
-      aptName: tag(it, 'aptNm'),
-      dong: tag(it, 'umdNm'),
-      jibun: tag(it, 'jibun'),
+      aptName: pick(it, F.aptName),
+      dong: pick(it, F.dong),
+      jibun: pick(it, F.jibun),
       areaM2,
-      floor: Number(tag(it, 'floor')) || 0,
+      floor: Number(pick(it, F.floor)) || 0,
       price,
-      date: `${y}-${mo}-${d}`,
-      buildYear: Number(tag(it, 'buildYear')) || 0,
+      date: dateOf(it),
+      buildYear: Number(pick(it, F.buildYear)) || 0,
     });
   }
   return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || trades.length, trades };
@@ -256,19 +278,19 @@ export function parseRentsXml(xml: string): { ok: boolean; error?: string; total
   const rents: Rent[] = [];
   for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1]!;
-    const deposit = Number(tag(it, 'deposit').replace(/,/g, ''));
-    const monthlyRent = Number(tag(it, 'monthlyRent').replace(/,/g, '') || '0');
-    const areaM2 = Number(tag(it, 'excluUseAr'));
+    const deposit = Number(pick(it, F.deposit).replace(/,/g, ''));
+    const monthlyRent = Number(pick(it, F.rent).replace(/,/g, '') || '0');
+    const areaM2 = Number(pick(it, F.area));
     if (!Number.isFinite(deposit) || deposit <= 0 || !Number.isFinite(areaM2) || areaM2 <= 0 || !Number.isFinite(monthlyRent)) continue;
     rents.push({
-      aptName: tag(it, 'aptNm'),
-      dong: tag(it, 'umdNm'),
+      aptName: pick(it, F.aptName),
+      dong: pick(it, F.dong),
       areaM2,
-      floor: Number(tag(it, 'floor')) || 0,
+      floor: Number(pick(it, F.floor)) || 0,
       deposit,
       monthlyRent,
-      date: `${tag(it, 'dealYear')}-${tag(it, 'dealMonth').padStart(2, '0')}-${tag(it, 'dealDay').padStart(2, '0')}`,
-      buildYear: Number(tag(it, 'buildYear')) || 0,
+      date: dateOf(it),
+      buildYear: Number(pick(it, F.buildYear)) || 0,
     });
   }
   return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || rents.length, rents };
