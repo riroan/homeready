@@ -370,6 +370,11 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
         {prefill && <p className="text-sm text-mute">실거래 {prefill.label} 기준으로 채웠어요.</p>}
         <div>
           <MoneyInput id="rvb-deposit" label={wolse ? '같은 집 월세 보증금' : '같은 집 전세 보증금'} value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
+          {result.price > 0 && deposit / result.price >= 0.8 && (
+            <p className="mt-1 rounded-md bg-brick-soft px-2.5 py-1.5 text-[13px] text-brick" role="note">
+              보증금이 집값의 {Math.round((deposit / result.price) * 100)}%예요. 집값이 조금만 내려도 돌려받기 어려울 수 있어요. 선순위 대출(등기부)과 전세보증보험 가입 가능 여부를 먼저 확인하세요.
+            </p>
+          )}
           {jeonseRatio > 0 && !wolse && (
             <button
               type="button"

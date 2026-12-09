@@ -76,6 +76,9 @@ test('전세 vs 매수: 지역 전세가율로 보증금 채우기', async ({ pa
   await page.getByRole('button', { name: '노원구 전세가율 55%로 채우기' }).click();
   // 예시 매매가 9억 × 55% = 4억 9,500만 → 천만 단위 반올림
   await expect(page.locator('#rvb-deposit')).toHaveValue('50000');
+  await expect(page.getByRole('note')).toHaveCount(0);
+  await page.locator('#rvb-deposit').fill('80000');
+  await expect(page.getByRole('note')).toContainText('보증금이 집값의 89%예요');
   // 보증금을 1억으로 줄이고 전환율로 월세 채우기: (5억 − 1억) × 5% ÷ 12 ≈ 167만
   await page.locator('#rvb-deposit').fill('10000');
   await page.getByRole('button', { name: /노원구 전환율 연 5%로 월세 채우기/ }).click();

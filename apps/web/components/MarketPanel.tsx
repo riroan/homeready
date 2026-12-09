@@ -769,9 +769,9 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
             )}
             {j && j.pairs > 0 && (
               <>
-                {' '}· 전세가율 <b className="num text-ink">{pct(j.ratio)}</b>
+                {' '}· 전세가율 <b className={`num ${j.ratio >= 0.8 ? 'text-brick' : 'text-ink'}`}>{pct(j.ratio)}</b>
                 <Help term="전세가율">
-                  {`같은 단지·같은 면적의 전세 중앙값을 매매 중앙값으로 나눈 값이에요 (${j.pairs}쌍). 높을수록 매매가와 전세가 차이가 작아요.`}
+                  {`같은 단지·같은 면적의 전세 중앙값을 매매 중앙값으로 나눈 값이에요 (${j.pairs}쌍). 높을수록 매매가와 전세가 차이가 작아요.${j.ratio >= 0.8 ? ' 80%를 넘으면 집값이 조금만 내려도 보증금을 돌려받기 어려운 집(깡통전세)이 많을 수 있어 전세로 들어갈 때 특히 조심하세요.' : ''}`}
                 </Help>
               </>
             )}
