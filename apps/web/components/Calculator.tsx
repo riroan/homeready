@@ -20,6 +20,7 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
+import { QuickStart } from './QuickStart';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
@@ -89,7 +90,17 @@ const TABS: Array<[Tab, string]> = [
   ['checklist', '매수 절차'],
   ['compare', '조건 비교'],
 ];
+type Group = 'loan' | 'money' | 'decide' | 'ready';
+const GROUPS: Array<[Group, string, Tab[]]> = [
+  ['loan', '대출', ['levers', 'policy', 'repay']],
+  ['money', '돈 마련', ['savings', 'funding', 'sale', 'schedule']],
+  ['decide', '따져 보기', ['holding', 'rent', 'compare']],
+  ['ready', '살 준비', ['subscription', 'checklist']],
+];
+const groupOf = (t: Tab): Group => GROUPS.find(([, , ts]) => ts.includes(t))![0];
 const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' };
+/** 엘티브이가, 한도가, 디에스알이 */
+const LIMIT_JOSA: Record<LimitKind, string> = { ltv: '가', cap: '가', dsr: '이' };
 const REGION_NAME = { regulated: '규제지역', metro: '수도권 비규제', local: '지방' } as const;
 const STORAGE_KEY = 'homeready.calculator.v2';
 const SCENARIO_KEY = 'homeready.scenarios.v1';
@@ -123,11 +134,13 @@ function placeName(p: Province, d: string) {
 export default function Calculator() {
   const [state, setState] = useState<State>(DEFAULT_STATE);
   const [loaded, setLoaded] = useState(false);
+  const [firstVisit, setFirstVisit] = useState(false);
   const [tab, setTab] = useState<Tab>('levers');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [toast, setToast] = useState('');
   const resultRef = useRef<HTMLElement>(null);
   const toolsRef = useRef<HTMLElement>(null);
+  const lastInGroup = useRef<Partial<Record<Group, Tab>>>({});
   const [resultVisible, setResultVisible] = useState(true);
 
   useEffect(() => {
@@ -147,6 +160,7 @@ export default function Calculator() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         saved = raw ? (JSON.parse(raw) as Partial<State>) : null;
+        if (!raw) setFirstVisit(true);
       } catch {
         saved = null;
       }
@@ -202,6 +216,7 @@ export default function Calculator() {
   const hidden = (t: Tab) => (t === 'sale' && !switching) || (t === 'subscription' && switching);
   const visibleTabs = TABS.filter(([t]) => !hidden(t));
   const activeTab: Tab = hidden(tab) ? 'levers' : tab;
+  lastInGroup.current[groupOf(activeTab)] = activeTab;
   // 아래 탭은 역산 모드에서는 찾은 최대 매매가를 기준으로 계산
   const effectiveInput: PurchaseInput = mode === 'reverse' ? { ...input, price: result.price } : input;
   const ready = readiness(effectiveInput, result);
@@ -266,6 +281,23 @@ export default function Calculator() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {firstVisit && (
+        <QuickStart
+          onSkip={() => setFirstVisit(false)}
+          onDone={(v) => {
+            setState((s) => ({
+              ...s,
+              mode: 'reverse',
+              province: v.province,
+              district: v.district,
+              input: { ...s.input, region: regionOf(v.province, v.district), owner: v.owner, cash: v.cash, annualIncome: v.annualIncome, creditBalance: 0, otherAnnualDebt: 0 },
+            }));
+            setFirstVisit(false);
+            setToast('살 수 있는 최대 매매가를 계산했어요. 아래에서 조건을 더 바꿔 보세요.');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      )}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* 결과: 모바일에서는 위로 */}
         <section ref={resultRef} aria-live="polite" className={`${panel} order-first lg:order-last`}>
@@ -282,7 +314,7 @@ export default function Calculator() {
               </p>
             </div>
             <span className="rounded-full bg-brick-soft px-3 py-1 text-sm font-bold text-brick">
-              {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}이 결정`}
+              {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}
             </span>
           </div>
 
@@ -502,8 +534,27 @@ export default function Calculator() {
 
       {/* 계획 도구 */}
       <section ref={toolsRef} className={`${panel} scroll-mt-4`}>
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-stone p-1 print:hidden" aria-label="도구 묶음">
+          {GROUPS.map(([g, label, ts]) => {
+            const on = groupOf(activeTab) === g;
+            return (
+              <button
+                key={g}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  const first = ts.find((t) => !hidden(t));
+                  if (first) setTab(lastInGroup.current[g] && !hidden(lastInGroup.current[g]!) ? lastInGroup.current[g]! : first);
+                }}
+                className={`min-h-11 rounded-lg px-1 text-[15px] ${on ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
         <div role="tablist" aria-label="계획 도구" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3 print:hidden">
-          {visibleTabs.map(([t, label]) => (
+          {visibleTabs.filter(([t]) => groupOf(t) === groupOf(activeTab)).map(([t, label]) => (
             <button
               key={t}
               role="tab"
@@ -565,7 +616,7 @@ export default function Calculator() {
 
       <GuideSection />
 
-      {!resultVisible && (
+      {!resultVisible && !firstVisit && (
         <button
           type="button"
           onClick={() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
@@ -577,7 +628,7 @@ export default function Calculator() {
             <b className="num text-xl">{won(mode === 'reverse' ? result.price : result.loan)}원</b>
           </span>
           <span className="text-right text-sm">
-            <span className="block font-bold text-brick">{result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}이 결정`}</span>
+            <span className="block font-bold text-brick">{result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}</span>
             <span className="num text-mute">{result.cashGap >= 0 ? `현금 여유 ${won(result.cashGap)}` : `현금 부족 ${won(-result.cashGap)}`}</span>
           </span>
         </button>

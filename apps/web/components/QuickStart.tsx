@@ -1,0 +1,84 @@
+'use client';
+
+import { useState } from 'react';
+import { districtsOf, PROVINCES, type OwnerStatus, type Province } from '@homeready/engine';
+import { MoneyInput, Select } from './ui';
+
+export interface QuickStartValues {
+  province: Province;
+  district: string;
+  owner: OwnerStatus;
+  cash: number;
+  annualIncome: number;
+}
+
+const OWNER_CHOICES: Array<[OwnerStatus, string]> = [
+  ['firstTime', '집을 가진 적 없음'],
+  ['noHome', '지금은 없음 (전에 있었음)'],
+  ['oneHomeDispose', '1채 있음, 팔고 갈아타기'],
+];
+
+/** 첫 방문: 네 가지만 물어보고 "얼마짜리까지 되나"로 바로 보여 준다 */
+export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) => void; onSkip: () => void }) {
+  const [province, setProvince] = useState<Province>('seoul');
+  const [district, setDistrict] = useState(districtsOf('seoul')[0] ?? '');
+  const [owner, setOwner] = useState<OwnerStatus>('firstTime');
+  const [cash, setCash] = useState(20_000);
+  const [income, setIncome] = useState(6_000);
+  const districts = districtsOf(province);
+  return (
+    <section aria-labelledby="qs-h" className="rounded-2xl border-2 border-ink bg-panel p-5">
+      <h2 id="qs-h" className="text-xl font-extrabold">처음이면 네 가지만 알려 주세요</h2>
+      <p className="mt-1 text-[15px] text-mute">얼마짜리 집까지 살 수 있는지 바로 계산합니다. 입력은 이 기기에만 저장됩니다.</p>
+      <form
+        className="mt-4 grid gap-3.5 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onDone({ province, district, owner, cash, annualIncome: income });
+        }}
+      >
+        <Select
+          id="qs-prov"
+          label="① 어디에 살고 싶나요"
+          value={province}
+          options={PROVINCES}
+          onChange={(p) => {
+            setProvince(p);
+            setDistrict(districtsOf(p)[0] ?? '');
+          }}
+        />
+        {districts.length > 0 ? (
+          <Select id="qs-dist" label="시·군·구" value={district} options={districts.map((d) => [d, d] as const)} onChange={setDistrict} />
+        ) : (
+          <div className="hidden sm:block" />
+        )}
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1 text-sm text-mute">② 지금 집이 있나요</legend>
+          <div className="grid gap-1.5 sm:grid-cols-3">
+            {OWNER_CHOICES.map(([o, t]) => (
+              <button
+                key={o}
+                type="button"
+                aria-pressed={owner === o}
+                onClick={() => setOwner(o)}
+                className={`min-h-11 rounded-lg border px-3 text-[15px] ${owner === o ? 'border-ink bg-ink text-stone' : 'border-line bg-stone'}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+        <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} steps={[500, 1_000]} />
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <button type="submit" className="min-h-12 rounded-lg bg-brick px-6 text-[16px] font-bold text-white">
+            얼마까지 되는지 보기
+          </button>
+          <button type="button" onClick={onSkip} className="min-h-12 px-2 text-[15px] text-mute underline">
+            예시로 둘러보기
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

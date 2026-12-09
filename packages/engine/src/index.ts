@@ -23,7 +23,7 @@ export { findLevers, type Lever } from './levers';
 export { purchaseSchedule, DEFAULT_SCHEDULE, type ScheduleOptions, type ScheduleStep, type PurchaseSchedule } from './schedule';
 export { amortize, type RepaymentMethod, type Amortization, type AmortizationYear } from './amortization';
 export { savingsPlan, type SavingsPlanInput, type SavingsPlan, type SavingsPoint } from './savings';
-export { TAX_2026, type TaxRules, type Bracket } from './rules/tax';
+export { TAX_2026, TAX_2027_PROVISIONAL, type TaxRules, type Bracket } from './rules/tax';
 export { POLICY_PRODUCTS, POLICY_VERIFY, type PolicyProduct } from './rules/policy';
 export { checkPolicyLoans, type HouseholdInput, type PolicyCheck } from './policy';
 export { progressive, capitalGainsOnSale, holdingTax, type SaleInput, type SaleResult, type HoldingTaxResult, type HoldingTaxOptions } from './tax';

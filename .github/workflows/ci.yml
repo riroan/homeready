@@ -1,6 +1,6 @@
 name: CI
 
-# main 에 푸시(머지)되거나 PR 이 열리면 엔진 테스트, 타입 검사, 빌드를 돌린다.
+# main 에 푸시(머지)되거나 PR 이 열리면 엔진 테스트, 타입 검사, 빌드, 브라우저 테스트를 돌린다.
 on:
   push:
     branches: [main]
@@ -43,3 +43,9 @@ jobs:
         run: pnpm --filter web build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+      - name: Install browser
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: E2E (PC·휴대폰 화면)
+        run: pnpm --filter web e2e

@@ -52,6 +52,8 @@ export interface TaxRules {
   /** 종합부동산세 (1세대 1주택) */
   comprehensive: {
     deduction: number;
+    /** 실거주 1주택 기본공제 (없으면 deduction과 같음) */
+    residentDeduction?: number;
     fairRatioPct: number;
     brackets: Bracket[];
     /** 농어촌특별세 (종부세의 %) */
@@ -65,6 +67,8 @@ export interface TaxRules {
   };
   /** 공동주택 공시가격 ÷ 시세 기본 가정 (%) */
   assessedRatioPct: number;
+  /** 발표·의결됐지만 시행령 전이라 가정이 섞인 규칙 */
+  provisional?: boolean;
   verify: string[];
 }
 
@@ -132,4 +136,17 @@ export const TAX_2026: TaxRules = {
   },
   assessedRatioPct: 69,
   verify: ['property.fairRatio', 'assessedRatioPct', 'comprehensive.brackets'],
+};
+
+/**
+ * 2027년 귀속 가정: 실거주 1주택 종부세 기본공제 14억, 공정시장가액비율 70% (하한 상향분을 그대로 적용한다고 가정).
+ * 시행령이 나오면 수치를 확인하고 provisional을 끈다.
+ */
+export const TAX_2027_PROVISIONAL: TaxRules = {
+  ...TAX_2026,
+  id: 'tax2027-provisional',
+  label: '2027년 귀속 (시행령 전 가정)',
+  comprehensive: { ...TAX_2026.comprehensive, deduction: 120_000, residentDeduction: 140_000, fairRatioPct: 70 },
+  provisional: true,
+  verify: [...TAX_2026.verify, 'comprehensive.residentDeduction', 'comprehensive.fairRatioPct'],
 };

@@ -89,3 +89,20 @@ describe('대출 갈아타기', () => {
     expect(refinance({ balance: 30_000, remainingYears: 25, oldRatePct: 4, newRatePct: 4, prepayFeePct: 0, newCosts: 30 }).breakEvenMonths).toBeNull();
   });
 });
+
+import { TAX_2027_PROVISIONAL } from '../src';
+
+describe('2027 종부세 가정', () => {
+  test('실거주면 공제 14억, 아니면 12억, 비율 70%', () => {
+    const price = 250_000;
+    const res = holdingTax(price, 69, TAX_2027_PROVISIONAL, { resident: true });
+    const non = holdingTax(price, 69, TAX_2027_PROVISIONAL, { resident: false });
+    expect(res.comprehensive.deduction).toBe(140_000);
+    expect(non.comprehensive.deduction).toBe(120_000);
+    expect(res.comprehensive.base).toBeCloseTo((price * 0.69 - 140_000) * 0.7, 6);
+    expect(res.total).toBeLessThan(non.total);
+  });
+  test('2026 규칙은 실거주여도 12억', () => {
+    expect(holdingTax(250_000, 69, undefined, { resident: true }).comprehensive.deduction).toBe(120_000);
+  });
+});

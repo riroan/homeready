@@ -107,7 +107,7 @@ export function capitalGainsOnSale(s: SaleInput, rules: TaxRules = TAX_2026): Sa
 export interface HoldingTaxResult {
   assessed: number;
   property: { fairRatioPct: number; base: number; tax: number; city: number; edu: number; special: boolean; total: number };
-  comprehensive: { base: number; gross: number; creditPct: number; tax: number; rural: number; total: number };
+  comprehensive: { deduction: number; base: number; gross: number; creditPct: number; tax: number; rural: number; total: number };
   total: number;
 }
 
@@ -116,6 +116,8 @@ export interface HoldingTaxOptions {
   age?: number;
   /** 보유 연수 (장기보유 세액공제) */
   holdYears?: number;
+  /** 실거주 여부 (실거주 공제가 따로 있는 규칙에서만 차이) */
+  resident?: boolean;
 }
 
 const stepPct = (v: number | undefined, table: Array<[number, number]>) =>
@@ -139,7 +141,8 @@ export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxR
   const propertyTotal = tax + city + edu;
 
   const c = rules.comprehensive;
-  const cBase = Math.max(0, ((assessed - c.deduction) * c.fairRatioPct) / 100);
+  const deduction = opts.resident ? (c.residentDeduction ?? c.deduction) : c.deduction;
+  const cBase = Math.max(0, ((assessed - deduction) * c.fairRatioPct) / 100);
   const gross = progressive(cBase, c.brackets);
   const creditPct = Math.min(c.creditMaxPct, stepPct(opts.age, c.seniorCredit) + stepPct(opts.holdYears, c.longHoldCredit));
   const cTax = (gross * (100 - creditPct)) / 100;
@@ -148,7 +151,7 @@ export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxR
   return {
     assessed,
     property: { fairRatioPct, base, tax, city, edu, special, total: propertyTotal },
-    comprehensive: { base: cBase, gross, creditPct, tax: cTax, rural, total: cTax + rural },
+    comprehensive: { deduction, base: cBase, gross, creditPct, tax: cTax, rural, total: cTax + rural },
     total: propertyTotal + cTax + rural,
   };
 }

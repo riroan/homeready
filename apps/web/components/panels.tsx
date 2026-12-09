@@ -46,7 +46,7 @@ export function LeversPanel({ input, rules, result, onApply }: {
   if (levers.length === 0) {
     return (
       <p className="text-mute">
-        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>이 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않습니다.
+        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>{result.binding === 'dsr' ? '이' : '가'} 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않습니다.
         {result.binding === 'cap' && ' 시가 구간별 총액 한도는 소득과 상관없이 고정입니다.'}
         {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법입니다.'}
       </p>
@@ -69,7 +69,7 @@ export function LeversPanel({ input, rules, result, onApply }: {
               </div>
               <p className="mt-1.5 text-[13px] text-mute">
                 {l.caveat}
-                {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}이 한도를 결정합니다.
+                {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' ? '이' : '가'} 한도를 결정합니다.
               </p>
             </div>
             {patchOf[l.id] && (

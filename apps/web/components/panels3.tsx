@@ -363,7 +363,7 @@ export function RegionComparePanel({ input, rules }: { input: PurchaseInput; rul
               <div className="h-full rounded-full bg-brick" style={{ width: `${(x.price / max) * 100}%` }} />
             </div>
             <p className="text-[13px] text-mute">
-              대출 {won(x.loan)} · LTV {x.ltvPct}% · {BIND_NAME[x.binding]}이 결정 · 만기 {x.termYears}년
+              대출 {won(x.loan)} · LTV {x.ltvPct}% · {BIND_NAME[x.binding]}{x.binding === 'dsr' ? '이' : '가'} 결정 · 만기 {x.termYears}년
             </p>
           </div>
         ))}

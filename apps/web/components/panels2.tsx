@@ -7,6 +7,7 @@ import {
   holdingTax,
   rentVsBuy,
   TAX_2026,
+  TAX_2027_PROVISIONAL,
   type PurchaseInput,
   type PurchaseResult,
   type SaleInput,
@@ -189,7 +190,11 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
   const [mgmt, setMgmt] = useState(25);
   const [age, setAge] = useState(40);
   const [hold, setHold] = useState(0);
-  const t = useMemo(() => holdingTax(result.price, ratio, TAX_2026, { age, holdYears: hold }), [result.price, ratio, age, hold]);
+  const [y2027, setY2027] = useState(false);
+  const [resident, setResident] = useState(true);
+  const taxRules = y2027 ? TAX_2027_PROVISIONAL : TAX_2026;
+  const t = useMemo(() => holdingTax(result.price, ratio, taxRules, { age, holdYears: hold, resident }), [result.price, ratio, taxRules, age, hold, resident]);
+  const other = useMemo(() => holdingTax(result.price, ratio, y2027 ? TAX_2026 : TAX_2027_PROVISIONAL, { age, holdYears: hold, resident: true }), [result.price, ratio, y2027, age, hold]);
   const monthlyTax = t.total / 12;
   const monthlyTotal = result.monthlyPayment + monthlyTax + mgmt;
   const monthlyIncome = input.annualIncome / 12;
@@ -231,6 +236,14 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
               help={<Help term="종부세 세액공제">1세대 1주택자는 만 60세 이상이면 20~40%, 5년 이상 보유하면 20~50%를 종부세에서 빼 줍니다. 둘을 합쳐 최대 80%입니다.</Help>}
             />
           </div>
+        )}
+        <Check id="h-2027" label="2027년 기준으로 보기 (시행령 전 가정)" checked={y2027} onChange={setY2027} />
+        {y2027 && <Check id="h-res" label="실거주 (종부세 공제 14억)" checked={resident} onChange={setResident} />}
+        {Math.abs(other.total - t.total) >= 1 && (
+          <p className="text-[13px] text-mute">
+            {y2027 ? '2026년 기준' : '2027년 기준(실거주)'}이면 1년 {won(other.total)} ({other.total > t.total ? '+' : '−'}
+            {won(Math.abs(other.total - t.total))})
+          </p>
         )}
         {t.comprehensive.creditPct > 0 && <p className="text-[13px] text-ok">종부세 세액공제 {t.comprehensive.creditPct}% 적용 (−{won(t.comprehensive.gross - t.comprehensive.tax)})</p>}
         <p className="text-[13px] text-mute">추정 공시가격 {won(t.assessed)}</p>
@@ -276,7 +289,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
           </table>
         </div>
         <p className="mt-3 text-[13px] text-mute">
-          1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(TAX_2026.comprehensive.deduction)}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
+          1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(t.comprehensive.deduction)}, {taxRules.label}). 세부담 상한과 재산세 중복분 공제는 빼서 실제보다 조금 높게 나올 수 있어요.
           2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.
         </p>
       </div>

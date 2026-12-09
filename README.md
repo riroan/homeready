@@ -78,7 +78,7 @@ pnpm --filter @homeready/engine test
 
 | 언제 | 워크플로 | 하는 일 |
 |------|----------|---------|
-| `main` 푸시(머지), PR | `CI` | 엔진 테스트, 타입 검사, `next build` |
+| `main` 푸시(머지), PR | `CI` | 엔진 테스트, 타입 검사, `next build`, Playwright 브라우저 테스트(PC·휴대폰) |
 | `vX.Y.Z` 태그 푸시 | `Release image` | 테스트 후 arm64 이미지를 `registry.gitlab.com/riroan/riroan/homeready:vX.Y.Z` 로 푸시 |
 | `Release image` 성공 | `Deploy` | 쿠버네티스 Deployment 이미지를 그 태그로 바꾸고 롤아웃 완료까지 대기 |
 
