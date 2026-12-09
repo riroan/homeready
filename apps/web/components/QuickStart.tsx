@@ -12,6 +12,8 @@ export interface QuickStartValues {
   annualIncome: number;
   /** 잔금일에 돌려받을 전세 보증금 */
   leaseDeposit: number;
+  /** 갈아타기: 기존 집 시세·남은 대출 */
+  sale?: { salePrice: number; loanBalance: number };
 }
 
 const OWNER_CHOICES: Array<[OwnerStatus, string]> = [
@@ -29,6 +31,8 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
   const [income, setIncome] = useState(6_000);
   const [renting, setRenting] = useState(false);
   const [lease, setLease] = useState(30_000);
+  const [salePrice, setSalePrice] = useState(60_000);
+  const [saleLoan, setSaleLoan] = useState(10_000);
   const districts = districtsOf(province);
   return (
     <section aria-labelledby="qs-h" className="rounded-2xl border-2 border-ink bg-panel p-5">
@@ -38,7 +42,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
         className="mt-4 grid gap-3.5 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
-          onDone({ province, district, owner, cash, annualIncome: income, leaseDeposit: renting ? Math.max(0, lease) : 0 });
+          onDone({ province, district, owner, cash, annualIncome: income, leaseDeposit: renting && owner !== 'oneHomeDispose' ? Math.max(0, lease) : 0, sale: owner === 'oneHomeDispose' ? { salePrice: Math.max(0, salePrice), loanBalance: Math.max(0, saleLoan) } : undefined });
         }}
       >
         <Select
@@ -74,11 +78,18 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
         </fieldset>
         <div className="grid content-start gap-2">
           <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+          {owner === 'oneHomeDispose' ? (
+            <div className="grid grid-cols-2 gap-2">
+              <MoneyInput id="qs-sale" label="기존 집 시세" value={salePrice} onChange={setSalePrice} steps={[5_000]} />
+              <MoneyInput id="qs-saleLoan" label="기존 집 남은 대출" value={saleLoan} onChange={setSaleLoan} steps={[1_000]} />
+            </div>
+          ) : (
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
             <input type="checkbox" checked={renting} onChange={(e) => setRenting(e.target.checked)} className="h-5 w-5 shrink-0 accent-ink" />
             <span className="min-w-0">지금 전세로 살고 있어요 (보증금은 잔금에 보태요)</span>
           </label>
-          {renting && <MoneyInput id="qs-lease" label="돌려받을 전세 보증금" value={lease} onChange={setLease} />}
+          )}
+          {renting && owner !== 'oneHomeDispose' && <MoneyInput id="qs-lease" label="돌려받을 전세 보증금" value={lease} onChange={setLease} />}
         </div>
         <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} steps={[500, 1_000]} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

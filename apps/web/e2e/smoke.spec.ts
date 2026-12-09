@@ -302,3 +302,17 @@ test('첫 방문: 전세 사는 중이면 보증금도 넣어 계산', async ({ 
   await expect(page.locator('#leaseDeposit')).toHaveValue('25000');
   await expect(page.getByText('합계 3억 5,000만원으로 계산 중')).toBeVisible();
 });
+
+test('첫 방문: 갈아타기면 기존 집 시세와 남은 대출을 묻고 판 돈을 더한다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: '1채 있음, 팔고 갈아타기' }).click();
+  await expect(page.getByLabel('지금 전세로 살고 있어요')).toHaveCount(0);
+  await page.locator('#qs-cash').fill('10000');
+  await page.locator('#qs-sale').fill('120000');
+  await page.locator('#qs-saleLoan').fill('10000');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.getByText('기존 집 판 돈을 더해 최대 매매가를 계산했어요')).toBeVisible();
+  await expect(page.getByText('+ 기존 집 팔고 남는 돈')).toBeVisible();
+  await expect(page.getByText('기존 집 대출(1억)을 새 대출 전에 갚지 않으면')).toBeVisible();
+});

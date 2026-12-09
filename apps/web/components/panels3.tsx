@@ -19,12 +19,12 @@ import { Help, LineChart, MoneyInput, NumberInput } from './ui';
 const RATE_TYPE_NAME = { variable: '변동형', mixed: '혼합형', periodic: '주기형', fixed: '고정형' } as const;
 
 /* ───────── 자산 준비 단계 ───────── */
-export function ReadinessStrip({ r, onGo }: { r: Readiness; onGo: (tab: 'savings' | 'levers' | 'checklist' | 'policy') => void }) {
+export function ReadinessStrip({ r, onGo, policyRelevant = true }: { r: Readiness; onGo: (tab: 'savings' | 'levers' | 'checklist' | 'policy') => void; /** 정책대출이 의미 있는 조건(무주택, 9억 이하)인지 */ policyRelevant?: boolean }) {
   const stages = [1, 2, 3, 4, 5] as ReadinessStage[];
   const action: Record<ReadinessStage, ['savings' | 'levers' | 'checklist' | 'policy', string] | null> = {
     1: ['levers', '한도 늘리기 보기'],
     2: ['savings', '저축 로드맵 보기'],
-    3: ['policy', '정책대출 확인'],
+    3: policyRelevant ? ['policy', '정책대출 확인'] : ['levers', '한도 늘리기 보기'],
     4: ['levers', '대안 보기'],
     5: ['checklist', '매수 절차 보기'],
   };

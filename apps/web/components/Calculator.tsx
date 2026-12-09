@@ -306,7 +306,10 @@ export default function Calculator() {
   if (burden > 40) notes.push({ tone: 'bad', text: '월 상환액이 월소득의 40%를 넘어요. 금리가 오르면 부담이 커져요.' });
   if (result.termYears < input.termYears) notes.push({ tone: 'bad', text: `이 지역 주담대는 만기를 ${result.termYears}년까지만 인정해서 ${result.termYears}년으로 계산했어요.` });
   if (input.owner === 'firstTime' && input.region !== 'local') notes.push({ tone: 'ok', text: '생애최초 우대 LTV 70%를 적용했어요. 수도권·규제지역은 6개월 안에 전입해야 해요.' });
-  if (input.owner === 'oneHomeDispose') notes.push({ tone: 'ok', text: '기존 주택을 정해진 기한(보통 6개월) 안에 판다는 조건으로 계산했어요.' });
+  if (input.owner === 'oneHomeDispose') notes.push({ tone: 'ok', text: '기존 주택을 정해진 기한(보통 6개월) 안에 판다는 조건으로 계산했어요. 규제지역이면 새 집에 6개월 안에 전입해야 해요.' });
+  if (input.owner === 'oneHomeDispose' && sale.loanBalance > 0 && input.otherAnnualDebt === 0)
+    notes.push({ tone: 'bad', text: `기존 집 대출(${won(sale.loanBalance)})을 새 대출 전에 갚지 않으면 그 원리금도 DSR에 들어가요. 먼저 산다면 '기타 대출 연 원리금'에 넣어 보세요.` });
+  if (saleCash > 0) notes.push({ tone: 'ok', text: '기존 집 판 돈을 새 집 잔금 전에 받는다고 보고 계산했어요. 먼저 사고 나중에 팔면 잔금에 쓸 수 없어요.' });
   if (input.region === 'local' && input.termYears < 40 && result.binding === 'dsr') notes.push({ tone: 'ok', text: '지방 주담대는 만기 40년까지 인정돼요. 만기를 늘리면 DSR 한도가 커져요.' });
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: '신용대출이 1억을 넘어 신용대출에도 스트레스 금리 1.5%를 더했어요.' });
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
@@ -339,13 +342,19 @@ export default function Calculator() {
             setState((s) => ({
               ...s,
               leaseDeposit: v.leaseDeposit,
+              // 갈아타기: 시세와 남은 대출만 받고, 취득가는 모르니 시세로 두어 양도차익 0(비과세)으로 시작한다
+              sale: v.sale ? { ...s.sale, salePrice: v.sale.salePrice, acquisitionCost: v.sale.salePrice, loanBalance: v.sale.loanBalance, include: true } : s.sale,
               mode: 'reverse',
               province: v.province,
               district: v.district,
               input: { ...s.input, region: regionOf(v.province, v.district), owner: v.owner, cash: v.cash, annualIncome: v.annualIncome, creditBalance: 0, otherAnnualDebt: 0 },
             }));
             setFirstVisit(false);
-            setToast('살 수 있는 최대 매매가를 계산했어요. 아래에서 조건을 더 바꿔 보세요.');
+            setToast(
+              v.sale ? '기존 집 판 돈을 더해 최대 매매가를 계산했어요. 양도세는 \'기존 집 팔기\'에서 취득가·보유 기간을 넣으면 정확해져요.' : '살 수 있는 최대 매매가를 계산했어요. 아래에서 조건을 더 바꿔 보세요.',
+              undefined,
+              v.sale ? { label: '기존 집 팔기', run: () => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } : undefined,
+            );
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
@@ -649,7 +658,7 @@ export default function Calculator() {
                 {Number.isFinite(result.limits.budget) ? '⑤ 최종: 넷 중' : '④ 최종: 셋 중'} 가장 낮은 값 <b className="text-ink">{won(result.loan)}</b>, 대출 후 DSR {result.dsrAfterPct.toFixed(1)}%
               </p>
               <p>
-                취득세 {result.costs.acquisitionTax.ratePct}% 기준 {won(result.costs.acquisitionTax.total)}
+                취득세 {result.costs.acquisitionTax.ratePct}%(교육세·농특세 포함) {won(result.costs.acquisitionTax.total)}
                 {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
                 {won(result.costs.brokerage)} · 법무·인지세·기타 추정 {won(result.costs.misc)}
                 {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
@@ -674,7 +683,7 @@ export default function Calculator() {
         </section>
       </div>
 
-      <ReadinessStrip r={ready} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      <ReadinessStrip r={ready} policyRelevant={input.owner !== 'oneHomeDispose' && effectiveInput.price <= 90_000} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
 
       {/* 계획 도구 */}
       <section ref={toolsRef} className={`${panel} scroll-mt-4`}>
@@ -774,7 +783,7 @@ export default function Calculator() {
               <RepaymentPanel input={effectiveInput} result={result} />
               <div className="border-t border-line pt-6"><RateShockPanel input={effectiveInput} result={result} /></div>
               <div className="border-t border-line pt-6"><PrepayPanel input={effectiveInput} result={result} /></div>
-              <div className="border-t border-line pt-6"><RefinancePanel input={effectiveInput} result={result} /></div>
+              <div className="border-t border-line pt-6"><RefinancePanel key={Math.round(result.loan)} input={effectiveInput} result={result} /></div>
             </div>
           )}
           {activeTab === 'funding' && (

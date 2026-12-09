@@ -69,6 +69,12 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
       <p className="text-mute">
         지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>{result.binding === 'dsr' || result.binding === 'budget' ? '이' : '가'} 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않아요.
         {result.binding === 'cap' && ' 시가 구간별 총액 한도는 소득과 상관없이 고정이에요.'}
+        {result.binding === 'cap' && (() => {
+          // 한 구간 아래 집값이면 총액 한도가 커진다 (예: 15억 이하 6억)
+          const i = rules.capTiers.findIndex(([lim]) => lim === null || input.price <= lim);
+          const lower = i > 0 ? rules.capTiers[i - 1] : undefined;
+          return lower && lower[0] !== null ? ` 집값을 ${won(lower[0])} 이하로 낮추면 총액 한도가 ${won(lower[1])}로 커져요.` : null;
+        })()}
         {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법이에요.'}
         {result.binding === 'budget' && ' 직접 정한 월 상환 상한을 높이거나 비워 두면 규제 한도까지 볼 수 있어요.'}
       </p>
