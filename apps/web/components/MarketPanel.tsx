@@ -377,8 +377,8 @@ function SearchAll({ houseType, maxPrice, onOpen }: { houseType: HouseType; maxP
   return (
     <section className="border-t border-line pt-5" aria-labelledby="search-all-h">
       <label id="search-all-h" htmlFor="search-all" className="flex items-center gap-0.5 text-base font-bold">
-        {unit} 이름으로 찾기
-        <Help term={`${unit} 이름으로 찾기`}>{`서울 25개 구와 경기 규제지역에서 최근 3개월에 거래된 ${unit}를 이름이나 동 이름으로 찾아요. 누르면 그 지역으로 옮겨 ${unit} 시세를 열어요.`}</Help>
+        서울·경기 전체에서 {unit} 찾기
+        <Help term={`전체에서 ${unit} 찾기`}>{`서울 25개 구와 경기 규제지역에서 최근 3개월에 거래된 ${unit}를 이름이나 동 이름으로 찾아요. 누르면 그 지역으로 옮겨 ${unit} 시세를 열어요.`}</Help>
       </label>
       <input
         id="search-all"

@@ -49,7 +49,7 @@ test('실거래가: 키가 없으면 지도로 지역만 고른다', async ({ pa
 test('실거래가: 단지 찾아서 면적별 시세로 계산', async ({ page }) => {
   await mockMarket(page);
   await openMarket(page);
-  await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른 숲');
+  await page.getByRole('searchbox', { name: '단지 찾기', exact: true }).fill('푸른 숲');
   await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /푸른숲마을/ }).click();
   await expect(page.getByRole('cell', { name: /^59㎡/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /전세/ }).first()).toBeVisible();
@@ -104,7 +104,7 @@ test('실거래가: 경기 규제지역 순위에서 고르기', async ({ page }
 test('실거래가: 관심 단지 저장, 다시 열기, 빼기', async ({ page }) => {
   await mockMarket(page);
   await openMarket(page);
-  await page.getByRole('searchbox', { name: '단지 찾기' }).fill('푸른숲');
+  await page.getByRole('searchbox', { name: '단지 찾기', exact: true }).fill('푸른숲');
   await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /푸른숲마을/ }).click();
   await page.getByRole('button', { name: '☆ 관심 단지' }).click();
   await expect(page.getByRole('heading', { name: '관심 단지' })).toBeVisible();
@@ -301,7 +301,7 @@ test('실거래가: 빌라로 바꿔 보고 관심 단지로 담기', async ({ p
   await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
   await villaReq;
   await expect(page.locator('#market-detail')).toContainText('빌라');
-  await page.getByRole('searchbox', { name: '건물 찾기' }).fill('햇살');
+  await page.getByRole('searchbox', { name: '건물 찾기', exact: true }).fill('햇살');
   await page.getByRole('list', { name: '찾은 건물' }).getByRole('button', { name: /햇살빌라/ }).click();
   await page.getByRole('button', { name: '☆ 관심 단지' }).click();
   const watch = page.getByRole('region', { name: '관심 단지' });
@@ -395,7 +395,7 @@ test('실거래가: 전세가율 80% 넘는 단지 주의 목록', async ({ page
 test('실거래가: 단지 이름으로 전체에서 찾아 열기', async ({ page }) => {
   await mockMarket(page);
   await openMarket(page);
-  await page.getByRole('searchbox', { name: /단지 이름으로 찾기/ }).fill('테스트단지3');
+  await page.getByRole('searchbox', { name: /전체에서 단지 찾기/ }).fill('테스트단지3');
   const list = page.getByRole('list', { name: '전체에서 찾은 단지' });
   await expect(list.getByRole('button')).toHaveCount(2); // 노원구·강남구
   await list.getByRole('button', { name: /강남구/ }).click();
@@ -403,6 +403,6 @@ test('실거래가: 단지 이름으로 전체에서 찾아 열기', async ({ pa
   await expect(page.getByRole('button', { name: '☆ 관심 단지' })).toBeVisible();
   await expect(page.locator('#complex-q').locator('xpath=ancestor::section[1]')).toContainText('테스트단지3');
   // 찾는 말이 없으면 안내
-  await page.getByRole('searchbox', { name: /단지 이름으로 찾기/ }).fill('없는단지');
+  await page.getByRole('searchbox', { name: /전체에서 단지 찾기/ }).fill('없는단지');
   await expect(page.getByText(/거래된 ‘없는단지’ 단지가 없어요/)).toBeVisible();
 });
