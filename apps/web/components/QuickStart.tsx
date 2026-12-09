@@ -54,11 +54,11 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           options={PROVINCES}
           onChange={(p) => {
             setProvince(p);
-            setDistrict(p === 'seoul' || p === 'gyeonggi' ? '' : districtsOf(p)[0] ?? '');
+            setDistrict('');
           }}
         />
         {districts.length > 0 ? (
-          <Select id="qs-dist" label="시·군·구" value={district} options={districtOptions(province)} onChange={setDistrict} />
+          <Select id="qs-dist" label={province === 'other' ? '시·도 (지방)' : '시·군·구'} value={district} options={districtOptions(province)} onChange={setDistrict} />
         ) : (
           <div className="hidden sm:block" />
         )}

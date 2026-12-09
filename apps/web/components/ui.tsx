@@ -481,5 +481,6 @@ export function districtOptions(p: Province): ReadonlyArray<readonly [string, st
   const list = districtsOf(p).map((d) => [d, d] as const);
   if (p === 'seoul') return [['', '아직 몰라요 (서울 어디든)'] as const, ...list];
   if (p === 'gyeonggi') return [['', '아직 몰라요 (규제지역 기준)'] as const, ...list];
+  if (p === 'other') return [['', '아직 몰라요'] as const, ...list];
   return list;
 }

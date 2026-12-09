@@ -28,6 +28,8 @@ describe('지역 판정', () => {
     expect(regionOf('gyeonggi', '그 외 경기')).toBe('metro');
     expect(regionOf('gyeonggi', '')).toBe('regulated');
     expect(districtsOf('gyeonggi')).toHaveLength(16);
+    expect(districtsOf('other')).toContain('대전');
+    expect(regionOf('other', '대전')).toBe('local');
   });
   test('인천은 수도권 비규제, 그 외는 지방', () => {
     expect(regionOf('incheon')).toBe('metro');

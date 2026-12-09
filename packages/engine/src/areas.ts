@@ -29,6 +29,9 @@ export const PROVINCES: Array<[Province, string]> = [
   ['other', '그 외 지역'],
 ];
 
+/** 수도권 밖 시·도 (규제는 모두 '지방'으로 같고, 이름으로 조건을 구분하려고 고른다) */
+export const LOCAL_AREAS = ['부산', '대구', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'] as const;
+
 /** 경기에서 규제지역이 아닌 곳을 고를 때 쓰는 값 */
 export const GYEONGGI_OTHER = '그 외 경기';
 
@@ -47,5 +50,6 @@ export function regionOf(province: Province, district?: string): Region {
 export function districtsOf(province: Province): string[] {
   if (province === 'seoul') return [...REGULATED_AREAS.seoul];
   if (province === 'gyeonggi') return [...REGULATED_AREAS.gyeonggi, GYEONGGI_OTHER];
+  if (province === 'other') return [...LOCAL_AREAS];
   return [];
 }

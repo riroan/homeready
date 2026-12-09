@@ -141,6 +141,7 @@ function placeName(p: Province, d: string) {
   const prov = PROVINCES.find(([k]) => k === p)?.[1] ?? '';
   if (p === 'gyeonggi' && d === GYEONGGI_OTHER) return '경기';
   if (!d) return prov;
+  if (p === 'other') return d;
   return p === 'seoul' || p === 'gyeonggi' ? `${prov} ${d}` : prov;
 }
 
@@ -287,9 +288,8 @@ export default function Calculator() {
   const patch = (p: Partial<PurchaseInput>) => setState((s) => ({ ...s, input: { ...s.input, ...p } }));
   const setPlace = (p: Province, d?: string) =>
     setState((s) => {
-      const list = districtsOf(p);
-      // 서울은 구를 몰라도 규제지역이 같으니 비워 두고, 경기는 구에 따라 규제가 달라 첫 항목을 고른다
-      const dist = d ?? (p === 'seoul' || p === 'gyeonggi' ? '' : list[0] ?? '');
+      // 시·군·구는 '아직 몰라요'로 시작 (경기는 모르면 규제지역 기준)
+      const dist = d ?? '';
       return { ...s, province: p, district: dist, input: { ...s.input, region: regionOf(p, dist) } };
     });
 
@@ -409,7 +409,7 @@ export default function Calculator() {
           {districtsOf(province).length > 0 ? (
             <Select
               id="district"
-              label="시·군·구"
+              label={province === 'other' ? '시·도 (지방)' : '시·군·구'}
               value={district}
               options={districtOptions(province)}
               onChange={(d) => setPlace(province, d)}

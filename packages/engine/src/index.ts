@@ -20,7 +20,7 @@ export {
 } from './costs';
 export { calcPurchase, maxAffordablePrice } from './purchase';
 export { formatManwon } from './format';
-export { REGULATED_AREAS, PROVINCES, GYEONGGI_OTHER, regionOf, districtsOf, type Province } from './areas';
+export { REGULATED_AREAS, PROVINCES, GYEONGGI_OTHER, LOCAL_AREAS, regionOf, districtsOf, type Province } from './areas';
 export { findLevers, type Lever } from './levers';
 export { purchaseSchedule, DEFAULT_SCHEDULE, type ScheduleOptions, type ScheduleStep, type PurchaseSchedule } from './schedule';
 export { amortize, type RepaymentMethod, type Amortization, type AmortizationYear } from './amortization';
