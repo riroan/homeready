@@ -10,6 +10,7 @@ export const STORAGE_KEYS = [
   'homeready.checklist.v1',
   'homeready.progress.v1',
   'homeready.watch.v1',
+  'homeready.market.v1',
 ] as const;
 
 interface Backup {

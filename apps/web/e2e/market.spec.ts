@@ -340,3 +340,14 @@ test('실거래가: 빌라 전월세로 비교하면 빌라 시세로 채운다'
   await expect(page.getByRole('tab', { name: '전월세 vs 매수', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /노원구 빌라 전환율 연 \d+%로 월세 채우기/ })).toBeVisible();
 });
+
+test('실거래가: 빌라 선택은 다시 열어도 기억한다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
+  await page.reload();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await expect(page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#market-detail')).toContainText('빌라');
+});

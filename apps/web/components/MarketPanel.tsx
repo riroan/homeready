@@ -118,6 +118,7 @@ interface Watch {
 /** 거래가 가장 많은 면적 (같으면 작은 면적) */
 const topArea = (c: Complex) => [...complexAreas(c)].sort((a, b) => b.count - a.count)[0];
 const WATCH_KEY = 'homeready.watch.v1';
+const MARKET_KEY = 'homeready.market.v1';
 /** 관심 단지 목록은 최근 6개월 자료로 보므로, 기준도 6개월 거래로 잡는다 (상세를 1년으로 보고 있어도) */
 const baseOf = (c: Complex): Watch['base'] => {
   const from = recentDealMonths(6)[0]!;
@@ -376,7 +377,23 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const [focus, setFocus] = useState<string | null>(null);
   const [watch, setWatch] = useWatchlist();
   const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
-  const [houseType, setHouseType] = useState<HouseType>('apt');
+  const [houseType, setHouseTypeState] = useState<HouseType>('apt');
+  // 아파트/빌라 선택은 기기에 기억한다
+  useEffect(() => {
+    try {
+      if (JSON.parse(localStorage.getItem(MARKET_KEY) ?? '{}').houseType === 'villa') setHouseTypeState('villa');
+    } catch {
+      /* 깨진 값은 무시 */
+    }
+  }, []);
+  const setHouseType = (t: HouseType) => {
+    setHouseTypeState(t);
+    try {
+      localStorage.setItem(MARKET_KEY, JSON.stringify({ houseType: t }));
+    } catch {
+      /* 저장 공간이 없으면 이번 화면에서만 */
+    }
+  };
   const houseLabel = houseType === 'villa' ? '빌라(연립·다세대)' : '아파트';
   // 위 입력에서 시·도를 바꾸면 지도도 따라간다
   useEffect(() => {
