@@ -9,6 +9,7 @@ import {
   GYEONGGI_OTHER,
   getRuleSetById,
   maxAffordablePrice,
+  readiness,
   PROVINCES,
   regionOf,
   type LimitKind,
@@ -19,10 +20,11 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
+import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
-type Tab = 'levers' | 'policy' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'compare';
+type Tab = 'levers' | 'policy' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare';
 
 interface State {
   input: PurchaseInput;
@@ -81,6 +83,7 @@ const TABS: Array<[Tab, string]> = [
   ['holding', '보유 비용'],
   ['rent', '전세 vs 매수'],
   ['savings', '저축 로드맵'],
+  ['checklist', '매수 절차'],
   ['compare', '조건 비교'],
 ];
 const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' };
@@ -121,6 +124,7 @@ export default function Calculator() {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [toast, setToast] = useState('');
   const resultRef = useRef<HTMLElement>(null);
+  const toolsRef = useRef<HTMLElement>(null);
   const [resultVisible, setResultVisible] = useState(true);
 
   useEffect(() => {
@@ -196,6 +200,7 @@ export default function Calculator() {
   const activeTab: Tab = tab === 'sale' && !switching ? 'levers' : tab;
   // 아래 탭은 역산 모드에서는 찾은 최대 매매가를 기준으로 계산
   const effectiveInput: PurchaseInput = mode === 'reverse' ? { ...input, price: result.price } : input;
+  const ready = readiness(effectiveInput, result);
 
   const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) =>
     setState((s) => ({ ...s, input: { ...s.input, [key]: value } }));
@@ -485,8 +490,10 @@ export default function Calculator() {
         </section>
       </div>
 
+      <ReadinessStrip r={ready} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+
       {/* 계획 도구 */}
-      <section className={panel}>
+      <section ref={toolsRef} className={`${panel} scroll-mt-4`}>
         <div role="tablist" aria-label="계획 도구" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3">
           {visibleTabs.map(([t, label]) => (
             <button
@@ -511,7 +518,14 @@ export default function Calculator() {
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
           {activeTab === 'rent' && <RentVsBuyPanel input={effectiveInput} result={result} />}
           {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
-          {activeTab === 'repay' && <RepaymentPanel input={effectiveInput} result={result} />}
+          {activeTab === 'repay' && (
+            <div className="grid gap-8">
+              <RepaymentPanel input={effectiveInput} result={result} />
+              <div className="border-t border-line pt-6"><RateShockPanel input={effectiveInput} result={result} /></div>
+              <div className="border-t border-line pt-6"><PrepayPanel input={effectiveInput} result={result} /></div>
+            </div>
+          )}
+          {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} />}
           {activeTab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}
           {activeTab === 'compare' && (
             <ComparePanel

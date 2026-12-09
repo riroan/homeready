@@ -1,0 +1,334 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_SCHEDULE,
+  formatManwon as won,
+  prepay,
+  rateShock,
+  READINESS_STAGES,
+  type PurchaseInput,
+  type PurchaseResult,
+  type Readiness,
+  type ReadinessStage,
+} from '@homeready/engine';
+import { Help, LineChart, MoneyInput, NumberInput } from './ui';
+
+const RATE_TYPE_NAME = { variable: '변동형', mixed: '혼합형', periodic: '주기형', fixed: '고정형' } as const;
+
+/* ───────── 자산 준비 단계 ───────── */
+export function ReadinessStrip({ r, onGo }: { r: Readiness; onGo: (tab: 'savings' | 'levers' | 'checklist' | 'policy') => void }) {
+  const stages = [1, 2, 3, 4, 5] as ReadinessStage[];
+  const action: Record<ReadinessStage, ['savings' | 'levers' | 'checklist' | 'policy', string] | null> = {
+    1: ['levers', '한도 늘리기 보기'],
+    2: ['savings', '저축 로드맵 보기'],
+    3: ['policy', '정책대출 확인'],
+    4: ['levers', '대안 보기'],
+    5: ['checklist', '매수 절차 보기'],
+  };
+  const act = action[r.stage];
+  return (
+    <section aria-label="자산 준비 단계" className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-sm text-mute">
+          내 집 준비 단계 <b className="num text-ink">{r.stage}/5</b>
+        </p>
+        <p className="text-[13px] text-mute">필요 현금의 {r.cashProgressPct.toFixed(0)}% 확보</p>
+      </div>
+      <ol className="mt-2 grid grid-cols-5 gap-1.5" aria-hidden>
+        {stages.map((s) => (
+          <li key={s} className="grid gap-1">
+            <span className={`h-2 rounded-full ${s < r.stage ? 'bg-ink' : s === r.stage ? 'bg-brick' : 'bg-line'}`} />
+            <span className={`truncate text-[12px] sm:text-[13px] ${s === r.stage ? 'font-bold text-brick' : 'text-mute'}`}>{READINESS_STAGES[s]}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[15px]">
+          <b>{r.title}.</b> {r.next}
+        </p>
+        {act && (
+          <button type="button" onClick={() => onGo(act[0])} className="min-h-11 flex-none rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
+            {act[1]}
+          </button>
+        )}
+      </div>
+      <details className="mt-1 text-sm">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">점검 항목 {r.checks.filter((c) => c.ok).length}/{r.checks.length}</summary>
+        <ul className="grid gap-1.5 sm:grid-cols-2">
+          {r.checks.map((c) => (
+            <li key={c.id} className="flex gap-2">
+              <span aria-label={c.ok ? '통과' : '미달'} className={`mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full text-[12px] font-bold ${c.ok ? 'bg-ok/15 text-ok' : 'bg-brick-soft text-brick'}`}>
+                {c.ok ? '✓' : '!'}
+              </span>
+              <span>
+                <b>{c.label}</b> <span className="text-mute">{c.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+/* ───────── 금리 오르면 ───────── */
+export function RateShockPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const s = useMemo(
+    () => rateShock(result.loan, input.ratePct, result.termYears, input.rateType, input.annualIncome),
+    [result.loan, input.ratePct, result.termYears, input.rateType, input.annualIncome],
+  );
+  if (result.loan <= 0) return null;
+  const maxBurden = Math.max(...s.rows.map((r) => r.monthly));
+  return (
+    <div>
+      <h3 className="text-base font-bold">금리가 바뀌면</h3>
+      <p className="mt-1 text-sm text-mute">
+        {s.resetYear === null
+          ? '전 기간 고정금리라 금리가 바뀌어도 월 상환액은 그대로입니다.'
+          : s.resetYear === 0
+            ? '변동형은 금리가 바뀌는 대로 월 상환액이 바로 바뀝니다.'
+            : `${RATE_TYPE_NAME[input.rateType]}은 ${s.resetYear}년 뒤 남은 ${won(s.balanceAtReset)}에 새 금리가 붙습니다.`}
+      </p>
+      <div className="mt-3 grid gap-2">
+        {s.rows.map((r) => (
+          <div key={r.deltaPct} className="grid grid-cols-[4.5em_minmax(0,1fr)_7.5em] items-center gap-3 text-sm">
+            <span className={r.deltaPct === 0 ? 'font-bold' : ''}>
+              {r.deltaPct > 0 ? '+' : r.deltaPct < 0 ? '−' : ''}
+              {Math.abs(r.deltaPct)}%p
+            </span>
+            <div className="h-5 overflow-hidden rounded bg-line/60">
+              <div className={`h-full rounded ${r.burdenPct > 40 ? 'bg-brick' : r.deltaPct === 0 ? 'bg-ink' : 'bg-ink/35'}`} style={{ width: `${(r.monthly / maxBurden) * 100}%` }} />
+            </div>
+            <span className="num text-right">
+              {won(r.monthly)} <span className="text-mute">{Number.isFinite(r.burdenPct) ? `${r.burdenPct.toFixed(0)}%` : ''}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-sm">
+        {s.resetYear === null ? (
+          '고정금리는 금리 상승 위험이 없지만, 금리가 내려도 갈아타려면 중도상환수수료가 들 수 있습니다.'
+        ) : (
+          <>
+            금리가 <b className="num">{s.maxRatePct.toFixed(1)}%</b>까지 오르면 월 상환액이 월소득의 40%가 됩니다.
+            <span className="text-mute"> 막대 옆 %는 월소득 대비 비율이고, 40%를 넘으면 빨간색입니다.</span>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/* ───────── 중도상환 ───────── */
+export function PrepayPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const [extra, setExtra] = useState(50);
+  const [lump, setLump] = useState(0);
+  const [lumpYear, setLumpYear] = useState(3);
+  const [fee, setFee] = useState(0.6);
+  const [free, setFree] = useState(0);
+  const x = useMemo(
+    () =>
+      prepay({
+        loan: result.loan, ratePct: input.ratePct, termYears: result.termYears,
+        extraMonthly: extra, lumpSum: lump, lumpYear, feePct: fee, feeYears: 3, freePctPerYear: free,
+      }),
+    [result.loan, input.ratePct, result.termYears, extra, lump, lumpYear, fee, free],
+  );
+  if (result.loan <= 0) return null;
+  const saved = x.baseMonths - x.months;
+  const years = x.baseBalances.length;
+  const pad = (a: number[]) => [...a, ...Array(Math.max(0, years - a.length)).fill(0)].slice(0, years);
+  return (
+    <div>
+      <h3 className="text-base font-bold">더 갚으면</h3>
+      <p className="mt-1 text-sm text-mute">월 상환액은 그대로 두고 만기를 줄이는 방식으로 계산합니다.</p>
+      <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="grid content-start gap-3">
+          <MoneyInput id="pp-extra" label="매달 더 갚을 돈" value={extra} onChange={setExtra} steps={[10, 50]} />
+          <MoneyInput id="pp-lump" label="한 번에 갚을 돈" value={lump} onChange={setLump} steps={[1000, 5000]} />
+          {lump > 0 && <NumberInput id="pp-lumpYear" label="한 번에 갚는 시점" unit="년째" value={lumpYear} step={1} onChange={(v) => setLumpYear(Math.max(1, Math.round(v)))} />}
+          <NumberInput
+            id="pp-fee"
+            label="중도상환수수료율"
+            unit="%"
+            value={fee}
+            step={0.1}
+            onChange={(v) => setFee(Math.max(0, v))}
+            help={<Help term="중도상환수수료">대출 후 3년 안에 원금을 미리 갚으면 붙습니다. 남은 기간에 비례해 줄어들어 3년이 지나면 0입니다. 2025년부터 은행권 주담대는 대체로 0.5~0.7%대지만 은행·상품마다 다르니 대출 약정서를 확인하세요.</Help>}
+          />
+          <NumberInput
+            id="pp-free"
+            label="해마다 수수료 없이 갚는 한도"
+            unit="%"
+            value={free}
+            step={5}
+            onChange={(v) => setFree(Math.min(100, Math.max(0, v)))}
+            help={<Help term="면제 한도">일부 상품은 해마다 원금의 10% 정도까지 수수료 없이 갚게 해 줍니다. 없으면 0으로 두세요.</Help>}
+          />
+        </div>
+        <div>
+          <p className="text-sm text-mute">원래보다</p>
+          <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
+            <span className="num">{Math.floor(saved / 12)}년 {saved % 12}개월</span> 빨리,{' '}
+            <span className="num text-brick">{won(Math.max(0, x.netSaving))}원</span> 덜
+          </p>
+          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
+            {[
+              ['다 갚는 시점', `${Math.floor(x.months / 12)}년 ${x.months % 12}개월`],
+              ['아낀 이자', won(x.baseTotalInterest - x.totalInterest)],
+              ['중도상환수수료', won(x.fees)],
+            ].map(([k, v]) => (
+              <div key={k} className="border-t-2 border-ink pt-1.5">
+                <b className="num block text-xl">{v}</b>
+                <span className="text-[13px] text-mute">{k}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4">
+            <LineChart
+              xLabels={Array.from({ length: years }, (_, i) => (i === 0 ? '0' : `${i}년`))}
+              format={(v) => won(v)}
+              height={220}
+              series={[
+                { label: '원래 잔액', values: x.baseBalances, color: 'var(--color-ink)', dashed: true },
+                { label: '더 갚을 때 잔액', values: pad(x.balances), color: 'var(--color-brick)', area: true },
+              ]}
+            />
+          </div>
+          <p className="mt-2 text-[13px] text-mute">
+            더 갚을 돈을 대출 금리({input.ratePct}%)보다 높은 수익률로 굴릴 자신이 없다면 갚는 쪽이 확실한 수익입니다. 다만 비상금은 먼저 남겨 두세요.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 매수 절차 체크리스트 ───────── */
+type Item = { id: string; when: string; day: number | null; title: string; detail: string };
+const CHECK_KEY = 'homeready.checklist.v1';
+
+function addDays(iso: string, d: number) {
+  const t = new Date(iso + 'T00:00:00');
+  t.setDate(t.getDate() + d);
+  return t;
+}
+const fmt = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
+
+export function ChecklistPanel({ input }: { input: PurchaseInput }) {
+  const [contract, setContract] = useState('');
+  const [balanceDays, setBalanceDays] = useState(DEFAULT_SCHEDULE.balanceDays);
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CHECK_KEY);
+      if (raw) {
+        const s = JSON.parse(raw) as { contract?: string; balanceDays?: number; done?: Record<string, boolean> };
+        if (s.contract) setContract(s.contract);
+        if (s.balanceDays) setBalanceDays(s.balanceDays);
+        if (s.done) setDone(s.done);
+      }
+    } catch {
+      /* 무시 */
+    }
+    if (!localStorage.getItem(CHECK_KEY)) {
+      const d = new Date();
+      d.setDate(d.getDate() + 14);
+      setContract(d.toISOString().slice(0, 10));
+    }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(CHECK_KEY, JSON.stringify({ contract, balanceDays, done }));
+    } catch {
+      /* 무시 */
+    }
+  }, [contract, balanceDays, done, loaded]);
+
+  const B = balanceDays;
+  const items: Item[] = [
+    { id: 'budget', when: '계약 전', day: null, title: '예산과 대출 한도 확정', detail: '이 계산기로 한도·필요 현금을 정하고, 잔금 후 비상금이 남는지 확인합니다.' },
+    { id: 'bank', when: '계약 전', day: null, title: '은행 2~3곳 대출 사전 상담', detail: '금리, 실제 한도, 금리 유형, 중도상환수수료를 비교합니다. 소득 인정 방식에 따라 한도가 달라집니다.' },
+    ...(input.region === 'regulated'
+      ? [{ id: 'permit', when: '계약 전', day: null, title: '토지거래허가구역인지 확인', detail: '허가구역 아파트는 계약 전 허가를 받아야 하고, 2년 실거주 의무가 있어 전세를 끼고 살 수 없습니다.' }]
+      : []),
+    { id: 'registry', when: '계약 전', day: null, title: '등기부등본 확인', detail: '소유자가 매도인과 같은지, 근저당·가압류·가처분·신탁이 있는지 봅니다. 계약일과 잔금일에 다시 뗍니다.' },
+    { id: 'building', when: '계약 전', day: null, title: '건축물대장 확인', detail: '위반건축물로 표시되면 대출이 안 나올 수 있습니다.' },
+    { id: 'deposit', when: '계약일', day: 0, title: '계약금 송금, 계약서 작성', detail: '반드시 등기부상 소유자 명의 계좌로 보냅니다. 특약에 "대출 불가 시 계약 해제"와 하자 처리, 잔금일을 적어 둡니다.' },
+    { id: 'report', when: '계약 후 30일 안', day: 30, title: '거래 신고, 자금조달계획서', detail: '보통 중개사가 신고합니다. 규제지역 주택과 비규제 6억 이상 주택은 자금조달계획서와 증빙을 냅니다.' },
+    { id: 'loan', when: '잔금 한 달 전', day: B - 30, title: '대출 신청', detail: '보통 잔금 3~4주 전에 신청합니다. 매매계약서, 소득 서류, 재직증명서를 준비합니다.' },
+    { id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: '전세라면 집주인에게 미리 알려 잔금일에 보증금을 돌려받도록 합니다.' },
+    { id: 'balance', when: '잔금일', day: B, title: '잔금, 대출 실행, 소유권 이전 등기', detail: '법무사가 등기와 취득세 납부를 같이 처리하는 경우가 많습니다. 관리비·공과금을 정산합니다.' },
+    { id: 'move', when: '잔금 후 14일 안', day: B + 14, title: '전입신고', detail: '이사 후 14일 안에 주민센터나 정부24에서 합니다.' },
+    { id: 'tax', when: '잔금 후 60일 안', day: B + 60, title: '취득세 신고·납부', detail: '등기 때 냈다면 끝입니다. 생애최초 감면은 3개월 안에 전입하고 3년 이상 살아야 유지됩니다.' },
+    ...(input.owner === 'firstTime' && input.region !== 'local'
+      ? [{ id: 'firstMove', when: '잔금 후 6개월 안', day: B + 182, title: '생애최초 대출 전입 의무', detail: '수도권·규제지역 생애최초 LTV 우대를 받았다면 6개월 안에 전입해야 합니다.' }]
+      : []),
+    ...(input.owner === 'oneHomeDispose'
+      ? [{ id: 'sell', when: '잔금 후 6개월 안', day: B + 182, title: '기존 집 처분', detail: '처분조건부로 대출을 받았다면 약정한 기한 안에 팔아야 합니다. 못 팔면 대출을 회수당할 수 있습니다.' }]
+      : []),
+  ];
+  const count = items.filter((i) => done[i.id]).length;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <div>
+          <label htmlFor="ck-contract" className="mb-1 flex items-center gap-1 text-sm text-mute">계약일 (예정)</label>
+          <input
+            id="ck-contract"
+            type="date"
+            value={contract}
+            onChange={(e) => setContract(e.target.value)}
+            className="min-h-11 w-full rounded-lg border border-line bg-stone px-3 text-[16px]"
+          />
+        </div>
+        <NumberInput id="ck-balance" label="잔금까지" unit="일" value={balanceDays} step={5} onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))} />
+        <p className="text-sm">
+          <b className="num">{count}/{items.length}</b> <span className="text-mute">완료</span>
+        </p>
+        <div className="h-2 overflow-hidden rounded-full bg-line" aria-hidden>
+          <div className="h-full rounded-full bg-ok transition-[width]" style={{ width: `${(count / items.length) * 100}%` }} />
+        </div>
+        <button type="button" onClick={() => setDone({})} className="min-h-11 justify-self-start rounded-lg border border-line px-4 text-sm">
+          체크 모두 지우기
+        </button>
+        <p className="text-[13px] text-mute">체크 상태는 이 기기에만 저장됩니다. 기한은 일반적인 기준이니 계약서·대출 약정서를 우선하세요.</p>
+      </div>
+      <ol className="grid gap-0">
+        {items.map((it) => {
+          const date = contract && it.day !== null ? addDays(contract, it.day) : null;
+          const overdue = date && !done[it.id] && date < today;
+          return (
+            <li key={it.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-line py-3">
+              <input
+                id={`ck-${it.id}`}
+                type="checkbox"
+                className="mt-0.5 h-5 w-5 accent-ok"
+                checked={!!done[it.id]}
+                onChange={(e) => setDone((d) => ({ ...d, [it.id]: e.target.checked }))}
+              />
+              <label htmlFor={`ck-${it.id}`} className="cursor-pointer">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <b className={done[it.id] ? 'text-mute line-through' : ''}>{it.title}</b>
+                  <span className={`text-[13px] ${overdue ? 'font-bold text-brick' : 'text-mute'}`}>
+                    {it.when}
+                    {date && ` · ${fmt(date)}`}
+                    {overdue && ' 지남'}
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-sm text-mute">{it.detail}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

@@ -1,0 +1,113 @@
+import type { PurchaseInput, PurchaseResult } from './types';
+
+export type ReadinessStage = 1 | 2 | 3 | 4 | 5;
+
+export interface ReadinessCheck {
+  id: 'debt' | 'seed' | 'cash' | 'buffer' | 'burden' | 'shock';
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface Readiness {
+  stage: ReadinessStage;
+  title: string;
+  /** 다음에 할 일 한 줄 */
+  next: string;
+  /** 필요 현금 대비 보유 현금 비율 (%) */
+  cashProgressPct: number;
+  checks: ReadinessCheck[];
+}
+
+export const READINESS_STAGES: Record<ReadinessStage, string> = {
+  1: '빚 정리',
+  2: '종잣돈',
+  3: '목표 근접',
+  4: '살 수 있음',
+  5: '준비 완료',
+};
+
+export interface ReadinessOptions {
+  /** 잔금 후 남길 비상금, 월 상환액의 몇 달치 (기본 6) */
+  bufferMonths?: number;
+  /** 월 상환액이 월소득의 몇 %까지 괜찮은지 (기본 35) */
+  maxBurdenPct?: number;
+  /** 고금리로 보는 신용대출 금리 (기본 6%) */
+  highRatePct?: number;
+}
+
+/**
+ * 자산 준비 단계. 앞 단계의 조건을 못 채우면 그 단계에 머문다.
+ * 1 빚 정리 → 2 종잣돈 (필요 현금의 50% 미만) → 3 목표 근접 (현금 부족) → 4 살 수 있음 (비상금·부담 미흡) → 5 준비 완료
+ */
+export function readiness(input: PurchaseInput, r: PurchaseResult, opts: ReadinessOptions = {}): Readiness {
+  const bufferMonths = opts.bufferMonths ?? 6;
+  const maxBurden = opts.maxBurdenPct ?? 35;
+  const highRate = opts.highRatePct ?? 6;
+  const monthlyIncome = input.annualIncome / 12;
+  const burden = monthlyIncome > 0 ? (r.monthlyPayment / monthlyIncome) * 100 : Infinity;
+  const burdenShock = monthlyIncome > 0 ? (r.monthlyPaymentPlus2 / monthlyIncome) * 100 : Infinity;
+  const buffer = r.monthlyPayment * bufferMonths;
+  const cashProgressPct = r.cashNeeded > 0 ? Math.min(100, (Math.max(0, input.cash) / r.cashNeeded) * 100) : 100;
+  const highDebt = input.creditBalance > 0 && input.creditRatePct >= highRate;
+
+  const checks: ReadinessCheck[] = [
+    {
+      id: 'debt',
+      label: '고금리 빚 없음',
+      ok: !highDebt,
+      detail: highDebt ? `금리 ${input.creditRatePct}% 신용대출 ${input.creditBalance.toLocaleString('ko-KR')}만원. 갚으면 DSR 여유도 늘어납니다.` : '고금리 신용대출이 없습니다.',
+    },
+    {
+      id: 'seed',
+      label: '필요 현금의 절반 이상',
+      ok: cashProgressPct >= 50,
+      detail: `필요 현금의 ${cashProgressPct.toFixed(0)}%를 모았습니다.`,
+    },
+    {
+      id: 'cash',
+      label: '잔금까지 현금 충분',
+      ok: r.cashGap >= 0,
+      detail: r.cashGap >= 0 ? '계약금·잔금·세금을 모두 낼 수 있습니다.' : `${(-r.cashGap).toLocaleString('ko-KR')}만원이 모자랍니다.`,
+    },
+    {
+      id: 'buffer',
+      label: `잔금 후 비상금 ${bufferMonths}개월치`,
+      ok: r.cashGap >= buffer,
+      detail: `월 상환액 ${bufferMonths}개월치는 ${Math.round(buffer).toLocaleString('ko-KR')}만원입니다.`,
+    },
+    {
+      id: 'burden',
+      label: `월 상환 ≤ 월소득 ${maxBurden}%`,
+      ok: burden <= maxBurden,
+      detail: Number.isFinite(burden) ? `지금 월소득의 ${burden.toFixed(0)}%입니다.` : '소득이 없습니다.',
+    },
+    {
+      id: 'shock',
+      label: '금리 2%p 올라도 월소득 40% 이내',
+      ok: burdenShock <= 40,
+      detail: Number.isFinite(burdenShock) ? `그때 월소득의 ${burdenShock.toFixed(0)}%입니다.` : '소득이 없습니다.',
+    },
+  ];
+  const ok = (id: ReadinessCheck['id']) => checks.find((c) => c.id === id)!.ok;
+
+  let stage: ReadinessStage;
+  let next: string;
+  if (!ok('debt')) {
+    stage = 1;
+    next = '고금리 신용대출부터 갚으세요. 이자를 아끼고 주담대 한도도 늘어납니다.';
+  } else if (!ok('seed')) {
+    stage = 2;
+    next = '매달 저축액을 정해 종잣돈을 모으세요. "저축 로드맵"에서 언제 가능한지 볼 수 있습니다.';
+  } else if (!ok('cash')) {
+    stage = 3;
+    next = '조금 남았습니다. 정책대출 자격, 한도 늘리기, 집값을 낮춘 대안을 비교해 보세요.';
+  } else if (!ok('buffer') || !ok('burden') || !ok('shock')) {
+    stage = 4;
+    next = '살 수는 있지만 여유가 빠듯합니다. 비상금을 더 모으거나 대출을 줄이는 쪽을 검토하세요.';
+  } else {
+    stage = 5;
+    next = '숫자로는 준비됐습니다. "매수 절차"에서 계약 전 확인할 것을 챙기세요.';
+  }
+  return { stage, title: READINESS_STAGES[stage], next, cashProgressPct, checks };
+}
