@@ -20,7 +20,7 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
-import { FundingPanel, RefinancePanel, SubscriptionPanel } from './panels4';
+import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
@@ -562,6 +562,8 @@ export default function Calculator() {
           )}
         </div>
       </section>
+
+      <GuideSection />
 
       {!resultVisible && (
         <button

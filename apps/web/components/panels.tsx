@@ -9,6 +9,7 @@ import {
   formatManwon as won,
   getRuleSetById,
   purchaseSchedule,
+  readiness,
   savingsPlan,
   type Province,
   type PurchaseInput,
@@ -347,6 +348,7 @@ export function ComparePanel({ scenarios, current, onSave, onLoad, onRemove }: {
     ['필요한 현금', (x) => <span className={x.r.cashNeeded === bestCash && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.cashNeeded)}</span>],
     ['현금 여유·부족', (x) => (x.r.cashGap >= 0 ? `+${won(x.r.cashGap)}` : `−${won(-x.r.cashGap)}`)],
     ['월 상환액', (x) => won(x.r.monthlyPayment)],
+    ['준비 단계', (x) => { const rd = readiness(x.s.input, x.r); return `${rd.stage}/5 ${rd.title}`; }],
     ['취득세 등 부대비용', (x) => won(x.r.costs.total)],
   ];
   return (
