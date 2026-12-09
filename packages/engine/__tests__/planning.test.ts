@@ -26,6 +26,7 @@ describe('지역 판정', () => {
     expect(regionOf('gyeonggi', '과천시')).toBe('regulated');
     expect(regionOf('gyeonggi', '화성시 동탄구')).toBe('regulated');
     expect(regionOf('gyeonggi', '그 외 경기')).toBe('metro');
+    expect(regionOf('gyeonggi', '')).toBe('regulated');
     expect(districtsOf('gyeonggi')).toHaveLength(16);
   });
   test('인천은 수도권 비규제, 그 외는 지방', () => {

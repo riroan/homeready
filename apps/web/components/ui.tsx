@@ -476,5 +476,7 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
 /** 시·군·구 고르기 항목. 서울은 구를 몰라도 규제가 같으니 "아직 몰라요"를 맨 앞에 둔다 */
 export function districtOptions(p: Province): ReadonlyArray<readonly [string, string]> {
   const list = districtsOf(p).map((d) => [d, d] as const);
-  return p === 'seoul' ? [['', '아직 몰라요 (서울 어디든)'] as const, ...list] : list;
+  if (p === 'seoul') return [['', '아직 몰라요 (서울 어디든)'] as const, ...list];
+  if (p === 'gyeonggi') return [['', '아직 몰라요 (규제지역 기준)'] as const, ...list];
+  return list;
 }

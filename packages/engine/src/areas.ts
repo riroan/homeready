@@ -36,7 +36,9 @@ export const GYEONGGI_OTHER = '그 외 경기';
 export function regionOf(province: Province, district?: string): Region {
   if (province === 'seoul') return 'regulated';
   if (province === 'gyeonggi') {
-    return district && (REGULATED_AREAS.gyeonggi as readonly string[]).includes(district) ? 'regulated' : 'metro';
+    // 시·군을 아직 모르면 규제지역으로 본다 (한도를 크게 잡지 않게)
+    if (!district) return 'regulated';
+    return (REGULATED_AREAS.gyeonggi as readonly string[]).includes(district) ? 'regulated' : 'metro';
   }
   if (province === 'incheon') return 'metro';
   return 'local';

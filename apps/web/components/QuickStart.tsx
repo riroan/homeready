@@ -44,7 +44,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           options={PROVINCES}
           onChange={(p) => {
             setProvince(p);
-            setDistrict(p === 'seoul' ? '' : districtsOf(p)[0] ?? '');
+            setDistrict(p === 'seoul' || p === 'gyeonggi' ? '' : districtsOf(p)[0] ?? '');
           }}
         />
         {districts.length > 0 ? (

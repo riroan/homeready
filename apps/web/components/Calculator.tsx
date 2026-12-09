@@ -274,7 +274,7 @@ export default function Calculator() {
     setState((s) => {
       const list = districtsOf(p);
       // 서울은 구를 몰라도 규제지역이 같으니 비워 두고, 경기는 구에 따라 규제가 달라 첫 항목을 고른다
-      const dist = d ?? (p === 'seoul' ? '' : list[0] ?? '');
+      const dist = d ?? (p === 'seoul' || p === 'gyeonggi' ? '' : list[0] ?? '');
       return { ...s, province: p, district: dist, input: { ...s.input, region: regionOf(p, dist) } };
     });
 
