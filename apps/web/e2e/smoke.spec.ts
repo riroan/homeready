@@ -227,3 +227,14 @@ test('한도 늘리기: 늘어나는 한도와 함께 살 수 있는 집값 변�
   await page.getByRole('tab', { name: '한도 늘리기' }).click();
   await expect(page.getByText(/^살 수 있는 집 \+/).first()).toBeVisible();
 });
+
+test('돈 내는 일정에서 잔금일을 먼저 바꿔도 매수 절차에 계약일이 남는다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await page.locator('#bal').fill('90');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '매수 절차' }).click();
+  await expect(page.locator('#ck-contract')).not.toHaveValue('');
+  await expect(page.locator('#ck-days')).toHaveValue('90');
+});

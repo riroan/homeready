@@ -24,18 +24,23 @@ import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } fro
 const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' } as const;
 
 /* ───────── 한도 늘리는 방법 ───────── */
-export function LeversPanel({ input, rules, result, onApply }: {
+export function LeversPanel({ input, rules, result, onApply, ownCash = input.cash }: {
   input: PurchaseInput;
+  /** 신용대출을 갚는 데 쓸 수 있는 현금 (기존 집 판 돈은 잔금 때 들어오므로 뺀다) */
+  ownCash?: number;
   rules: RuleSet;
   result: PurchaseResult;
   onApply: (patch: Partial<PurchaseInput>) => void;
 }) {
   const levers = useMemo(() => findLevers(input, rules), [input, rules]);
-  const patchOf: Record<string, Partial<PurchaseInput>> = {
+  const patchOf: Partial<Record<string, Partial<PurchaseInput>>> = {
     fixedRate: { rateType: 'fixed' },
     periodicRate: { rateType: 'periodic' },
-    repayCredit: { creditBalance: 0, cash: Math.max(0, input.cash - input.creditBalance) },
-    halfCredit: { creditBalance: input.creditBalance - Math.round(input.creditBalance / 2), cash: Math.max(0, input.cash - Math.round(input.creditBalance / 2)) },
+    // 갚을 현금이 모자라면 적용 버튼을 두지 않는다
+    ...(ownCash >= input.creditBalance ? { repayCredit: { creditBalance: 0, cash: input.cash - input.creditBalance } } : {}),
+    ...(ownCash >= Math.round(input.creditBalance / 2)
+      ? { halfCredit: { creditBalance: input.creditBalance - Math.round(input.creditBalance / 2), cash: input.cash - Math.round(input.creditBalance / 2) } }
+      : {}),
     longerTerm: { termYears: rules.maxTermYears[input.region] },
     nonBank: { lender: 'nonBank' },
     incomeUp: { annualIncome: Math.round(input.annualIncome * 1.1) },
@@ -111,6 +116,8 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
     const d = loadDealDates();
     setContract(d.contract);
     setBalanceDaysRaw(d.balanceDays);
+    // 기본 계약일(2주 뒤)을 저장해 두어야 날이 바뀌어도 두 탭 날짜가 같다
+    saveDealDates({ contract: d.contract });
   }, []);
   const setBalanceDays = (v: number) => {
     setBalanceDaysRaw(v);

@@ -994,11 +994,11 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
   if (!lawd) {
     return (
       <p className="border-t border-line pt-5 text-sm text-mute">
-        {!name
+        {province !== 'seoul' && province !== 'gyeonggi'
+          ? '실거래가는 서울과 경기 규제지역만 볼 수 있어요. 위 지도에서 구를 골라 보세요.'
+          : !name
           ? '위 지도나 목록에서 구를 고르면 단지별 실거래가를 볼 수 있어요.'
-          : province === 'seoul' || province === 'gyeonggi'
-          ? `${name}${eunNeun(name)} 아직 실거래가를 지원하지 않아요. 서울 25개 구와 경기 규제지역을 볼 수 있어요.`
-          : '실거래가는 서울과 경기 규제지역만 볼 수 있어요. 위 지도에서 구를 골라 보세요.'}
+          : `${name}${eunNeun(name)} 아직 실거래가를 지원하지 않아요. 서울 25개 구와 경기 규제지역을 볼 수 있어요.`}
       </p>
     );
   }

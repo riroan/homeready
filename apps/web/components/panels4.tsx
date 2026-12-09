@@ -199,7 +199,7 @@ export function SubscriptionPanel() {
       <div>
         {!mine && (
           <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[13px]" role="note">
-            예시 값(만 35세, 결혼 3년, 부양가족 2명, 통장 7년)으로 계산했어요. 왼쪽에 내 정보를 넣어 보세요.
+            예시 값(만 35세, 결혼 3년, 부양가족 2명, 통장 7년)으로 계산했어요. 내 나이·가족·통장 기간으로 바꿔 보세요.
           </p>
         )}
         <p className="flex items-center gap-0.5 text-sm text-mute">민영주택 청약 가점<Help term="청약 가점 기준">무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 셉니다. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑습니다. 실제 점수는 청약홈에서 확인하세요.</Help></p>

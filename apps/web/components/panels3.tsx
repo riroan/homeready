@@ -247,7 +247,7 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
       const raw = localStorage.getItem(CHECK_KEY);
       if (raw) {
         const s = JSON.parse(raw) as { contract?: string; balanceDays?: number; done?: Record<string, boolean> };
-        if (s.contract) setContract(s.contract);
+        setContract(s.contract || loadDealDates().contract);
         if (s.balanceDays) setBalanceDays(s.balanceDays);
         if (s.done) setDone(s.done);
       }
@@ -305,7 +305,7 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
             className="min-h-11 w-full rounded-lg border border-line bg-stone px-3 text-[16px]"
           />
         </div>
-        <NumberInput id="ck-balance" label="잔금까지" unit="일" value={balanceDays} step={5} onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))} />
+        <NumberInput id="ck-days" label="잔금까지" unit="일" value={balanceDays} step={5} onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))} />
         <p className="text-sm">
           <b className="num">{count}/{items.length}</b> <span className="text-mute">완료</span> <Help term="체크리스트">체크 상태는 이 기기에만 저장됩니다. 기한은 일반적인 기준이니 계약서·대출 약정서를 우선하세요.</Help>
         </p>

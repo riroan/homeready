@@ -150,10 +150,20 @@ export default function Calculator() {
   const [toast, setToastRaw] = useState('');
   // 계산 조건을 바꾸는 알림에는 '되돌리기'를 붙인다 (바꾸기 전 상태)
   const [undoState, setUndoState] = useState<State | null>(null);
+  // 되돌리기를 건 바로 그 변경은 건너뛰고, 그 뒤 다른 변경이 생기면 되돌리기를 거둔다 (나중 입력이 사라지지 않게)
+  const undoArmed = useRef(false);
   const setToast = (msg: string, undo?: State) => {
+    undoArmed.current = Boolean(undo);
     setUndoState(undo ?? null);
     setToastRaw(msg);
   };
+  useEffect(() => {
+    if (undoArmed.current) {
+      undoArmed.current = false;
+      return;
+    }
+    setUndoState(null);
+  }, [state]);
   const [rentPrefill, setRentPrefill] = useState<{ deposit: number; monthlyRent: number; label: string; n: number; type?: 'apt' | 'villa' } | null>(null);
   const resultRef = useRef<HTMLElement>(null);
   const toolsRef = useRef<HTMLElement>(null);
@@ -671,7 +681,7 @@ export default function Calculator() {
         </div>
         <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
           <PanelBoundary key={activeTab}>
-          {activeTab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, p.cash - saleCash) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.', state); }} />}
+          {activeTab === 'levers' && <LeversPanel input={effectiveInput} ownCash={rawInput.cash} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, rawInput.cash + (p.cash - effectiveInput.cash)) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.', state); }} />}
           {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} household={state.household} onHousehold={(h) => setState((st) => ({ ...st, household: h }))} onTryPrice={(price) => { setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price } })); setToast(`${won(price)}짜리 집을 살 수 있는지 계산했어요.`, state); }} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
