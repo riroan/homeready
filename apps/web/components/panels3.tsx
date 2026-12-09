@@ -168,7 +168,7 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
           <p className="flex items-center gap-0.5 text-sm text-mute">원래보다<Help term="갚을까 굴릴까">더 갚을 돈을 대출 금리({input.ratePct}%)보다 높은 수익률로 굴릴 자신이 없다면 갚는 쪽이 확실한 수익입니다. 다만 비상금은 먼저 남겨 두세요.</Help></p>
           <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
             <span className="num">{Math.floor(saved / 12)}년 {saved % 12}개월</span> 빨리,{' '}
-            <span className="num text-brick">{won(Math.max(0, x.netSaving))}원</span> 덜
+            <span className="num text-brick">{won(Math.max(0, x.netSaving))}원</span> 덜 내요
           </p>
           <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
             {[
@@ -209,6 +209,32 @@ function addDays(iso: string, d: number) {
   return t;
 }
 const fmt = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
+const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+/** 은행이 열어야 하는 날 (계약금 송금, 잔금·대출 실행) */
+const BANK_DAY_ITEMS = new Set(['deposit', 'balance']);
+
+/** 계약일·잔금까지 일수: 매수 절차와 돈 내는 일정이 같은 값을 쓴다 */
+export function loadDealDates(): { contract: string; balanceDays: number } {
+  let saved: { contract?: string; balanceDays?: number } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as typeof saved;
+  } catch {
+    /* 무시 */
+  }
+  const d = new Date();
+  d.setDate(d.getDate() + 14);
+  const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { contract: saved.contract || local, balanceDays: saved.balanceDays || DEFAULT_SCHEDULE.balanceDays };
+}
+export function saveDealDates(patch: { contract?: string; balanceDays?: number }) {
+  try {
+    const cur = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as Record<string, unknown>;
+    localStorage.setItem(CHECK_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch {
+    /* 무시 */
+  }
+}
+export { addDays as addDealDays, fmt as fmtDealDate, isWeekend };
 
 export function ChecklistPanel({ input }: { input: PurchaseInput }) {
   const [contract, setContract] = useState('');
@@ -228,11 +254,7 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
     } catch {
       /* 무시 */
     }
-    if (!localStorage.getItem(CHECK_KEY)) {
-      const d = new Date();
-      d.setDate(d.getDate() + 14);
-      setContract(d.toISOString().slice(0, 10));
-    }
+    if (!localStorage.getItem(CHECK_KEY)) setContract(loadDealDates().contract);
     setLoaded(true);
   }, []);
   useEffect(() => {
@@ -315,6 +337,9 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
                     {date && ` · ${fmt(date)}`}
                     {overdue && ' 지남'}
                   </span>
+                  {date && BANK_DAY_ITEMS.has(it.id) && isWeekend(date) && (
+                    <span className="text-[13px] font-bold text-brick">주말이에요. 은행 영업일로 잡으세요</span>
+                  )}
                 </span>
                 <span className="mt-0.5 block text-sm text-mute">{it.detail}</span>
               </label>

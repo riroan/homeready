@@ -170,3 +170,39 @@ test('이사·입주 비용을 넣으면 필요 현금 내역에 더해진다', 
   await page.getByText('계산 과정 보기').click();
   await expect(page.getByText(/이사·입주 500만/)).toBeVisible();
 });
+
+test('빠른 시작은 서울 구를 몰래 고르지 않는다', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#qs-dist')).toContainText('아직 몰라요');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.locator('#district')).toContainText('아직 몰라요');
+  await expect(page.getByText('규제지역', { exact: true }).first()).toBeVisible();
+});
+
+test('청약 가점: 예시 값임을 알리고, 바꾼 값은 다시 열어도 남는다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '청약 가점' }).click();
+  const note = page.getByRole('note').filter({ hasText: '예시 값' });
+  await expect(note).toBeVisible();
+  await page.locator('#sub-dep').fill('0');
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '청약 가점' }).click();
+  await expect(page.locator('#sub-dep')).toHaveValue('0');
+  await expect(note).toHaveCount(0);
+});
+
+test('매수 절차의 계약일을 돈 내는 일정도 쓰고, 주말이면 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '매수 절차' }).click();
+  await page.locator('#ck-contract').fill('2027-01-09');
+  await expect(page.getByText('주말이에요. 은행 영업일로 잡으세요')).toBeVisible();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await expect(page.getByText('1/9(토) (계약일)')).toBeVisible();
+  await expect(page.getByText('3/10(수) (D+60)').first()).toBeVisible();
+  await expect(page.getByText('주말 · 은행 영업일로')).toHaveCount(1);
+});

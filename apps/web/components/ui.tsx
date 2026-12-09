@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatManwon } from '@homeready/engine';
+import { districtsOf, formatManwon, type Province } from '@homeready/engine';
 
 export const field =
   'w-full min-h-11 rounded-lg border border-line bg-stone px-3 py-2 text-ink outline-none focus:ring-2 focus:ring-brick';
@@ -33,7 +33,7 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
     };
   }, [open]);
   return (
-    <span ref={ref} className="relative inline-flex align-middle" onMouseEnter={show} onMouseLeave={() => setOpen(false)}>
+    <span ref={ref} className="relative inline-flex shrink-0 align-middle" onMouseEnter={show} onMouseLeave={() => setOpen(false)}>
       <button
         type="button"
         aria-label={`${term} 설명`}
@@ -41,7 +41,7 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
         onClick={show}
         onFocus={show}
         onBlur={() => setOpen(false)}
-        className="grid h-6 w-6 place-items-center rounded-full text-mute/70 hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-brick"
+        className="relative grid h-6 w-6 shrink-0 place-items-center rounded-full text-mute/70 after:absolute after:-inset-y-2.5 after:-left-2 after:right-0 after:content-[''] hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-brick"
       >
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.4">
           <circle cx="8" cy="8" r="6.6" />
@@ -454,4 +454,10 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
       </div>
     </div>
   );
+}
+
+/** 시·군·구 고르기 항목. 서울은 구를 몰라도 규제가 같으니 "아직 몰라요"를 맨 앞에 둔다 */
+export function districtOptions(p: Province): ReadonlyArray<readonly [string, string]> {
+  const list = districtsOf(p).map((d) => [d, d] as const);
+  return p === 'seoul' ? [['', '아직 몰라요 (서울 어디든)'] as const, ...list] : list;
 }

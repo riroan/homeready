@@ -21,9 +21,9 @@ import { useDistrictMarket } from './MarketPanel';
 const DEPOSIT_INSURANCE_PCT = 0.12;
 
 const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (
-  <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-[15px]">
-    <input id={id} type="checkbox" className="h-5 w-5 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    {label}
+  <label htmlFor={id} className="flex min-h-11 min-w-0 items-center gap-2 text-[15px]">
+    <input id={id} type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <span className="min-w-0">{label}</span>
   </label>
 );
 
@@ -187,7 +187,7 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
           <Stat k="대출 상환" v={won(sale.loanBalance)} />
         </div>
         <label className="mt-4 flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-[15px]">
-          <input type="checkbox" className="h-5 w-5 accent-brick" checked={sale.include} onChange={(e) => set('include', e.target.checked)} />
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={sale.include} onChange={(e) => set('include', e.target.checked)} />
           팔고 남는 돈을 보유 현금에 더해서 계산하기
         </label>
       </div>

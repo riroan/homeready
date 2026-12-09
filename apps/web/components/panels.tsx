@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   amortize,
   calcPurchase,
@@ -18,6 +18,7 @@ import {
   type RuleSet,
 } from '@homeready/engine';
 import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
+import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
 const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' } as const;
 
@@ -88,16 +89,23 @@ export function LeversPanel({ input, rules, result, onApply }: {
 export function SchedulePanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
   const [depositPct, setDeposit] = useState(10);
   const [middlePct, setMiddle] = useState(0);
-  const [balanceDays, setBalanceDays] = useState(60);
+  const [balanceDays, setBalanceDaysRaw] = useState(60);
+  const [contract, setContract] = useState<string | null>(null);
+  // 매수 절차 탭과 같은 계약일·잔금일을 쓴다
+  useEffect(() => {
+    const d = loadDealDates();
+    setContract(d.contract);
+    setBalanceDaysRaw(d.balanceDays);
+  }, []);
+  const setBalanceDays = (v: number) => {
+    setBalanceDaysRaw(v);
+    saveDealDates({ balanceDays: v });
+  };
   const s = useMemo(
     () => purchaseSchedule(result, input.cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }),
     [result, input.cash, depositPct, middlePct, balanceDays],
   );
-  const today = new Date();
-  const dateOf = (d: number) => {
-    const t = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d);
-    return `${t.getMonth() + 1}월 ${t.getDate()}일`;
-  };
+  const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
@@ -109,8 +117,8 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
           unit="일"
           value={balanceDays}
           step={10}
-          onChange={(v) => setBalanceDays(Math.max(1, v))}
-          help={<Help term="일정">오늘 계약한다고 가정한 날짜입니다. 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 합니다.</Help>}
+          onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))}
+          help={<Help term="일정">계약일은 '매수 절차' 탭에서 바꿀 수 있어요(처음엔 2주 뒤). 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 합니다.</Help>}
         />
       </div>
       <div>
@@ -122,6 +130,7 @@ export function SchedulePanel({ input, result }: { input: PurchaseInput; result:
                 <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ${short ? 'bg-brick' : 'bg-ink'}`} />
                 <div className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-sm text-mute tabular-nums">{dateOf(st.day)}{st.day > 0 ? ` (D+${st.day})` : ' (계약일)'}</span>
+                  {contract && st.id !== 'tax' && isWeekend(addDealDays(contract, st.day)) && <span className="text-[13px] font-bold text-brick">주말 · 은행 영업일로</span>}
                   <b className="text-lg">{st.label}</b>
                   {st.note && <Help term={st.label}>{st.note}</Help>}
                   <span className="num font-bold">{won(st.amount)}</span>
@@ -294,7 +303,7 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
       </div>
       <div>
         {plan.months === 0 ? (
-          <p className="text-2xl font-extrabold">지금 바로 살 수 있어요.</p>
+          <p className="text-2xl font-extrabold"><span className="num">{won(input.price)}</span> 집은 지금 바로 살 수 있어요.</p>
         ) : plan.months === null ? (
           <div>
             <p className="text-2xl font-extrabold">30년 안에는 어렵습니다.</p>

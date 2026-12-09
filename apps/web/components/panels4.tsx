@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   amortize,
   familyLoan,
@@ -16,7 +16,7 @@ import { Help, MoneyInput, NumberInput } from './ui';
 
 const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (
   <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-[15px]">
-    <input id={id} type="checkbox" className="h-5 w-5 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <input id={id} type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     {label}
   </label>
 );
@@ -135,13 +135,36 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
 }
 
 /* ───────── 청약 가점 ───────── */
+const SUB_KEY = 'homeready.subscription.v1';
+type SubState = { age: number; married: boolean; marriedYears: number; dependents: number; account: number; spouseAccount: number };
+const SUB_EXAMPLE: SubState = { age: 35, married: true, marriedYears: 3, dependents: 2, account: 7, spouseAccount: 0 };
+
 export function SubscriptionPanel() {
-  const [age, setAge] = useState(35);
-  const [married, setMarried] = useState(true);
-  const [marriedYears, setMarriedYears] = useState(3);
-  const [dependents, setDependents] = useState(2);
-  const [account, setAccount] = useState(7);
-  const [spouseAccount, setSpouseAccount] = useState(0);
+  const [v, setV] = useState<SubState>(SUB_EXAMPLE);
+  // 사용자가 한 번이라도 바꿨는지 (아니면 예시 값이라고 알린다)
+  const [mine, setMine] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SUB_KEY);
+      if (raw) {
+        setV({ ...SUB_EXAMPLE, ...(JSON.parse(raw) as Partial<SubState>) });
+        setMine(true);
+      }
+    } catch {
+      /* 무시 */
+    }
+  }, []);
+  const set = <K extends keyof SubState>(k: K, x: SubState[K]) => {
+    const next = { ...v, [k]: x };
+    setV(next);
+    setMine(true);
+    try {
+      localStorage.setItem(SUB_KEY, JSON.stringify(next));
+    } catch {
+      /* 무시 */
+    }
+  };
+  const { age, married, marriedYears, dependents, account, spouseAccount } = v;
   const s = useMemo(
     () => subscriptionScore({ age, married, marriedYears, dependents, accountYears: account, spouseAccountYears: spouseAccount }),
     [age, married, marriedYears, dependents, account, spouseAccount],
@@ -158,22 +181,27 @@ export function SubscriptionPanel() {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(v) => setAge(Math.max(19, Math.round(v)))} />
-        <Check id="sub-married" label="기혼" checked={married} onChange={setMarried} />
-        {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" value={marriedYears} step={1} onChange={(v) => setMarriedYears(Math.max(0, Math.round(v)))} />}
+        <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(x) => set('age', Math.max(19, Math.round(x)))} />
+        <Check id="sub-married" label="기혼" checked={married} onChange={(x) => set('married', x)} />
+        {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" value={marriedYears} step={1} onChange={(x) => set('marriedYears', Math.max(0, Math.round(x)))} />}
         <NumberInput
           id="sub-dep"
           label="부양가족 수 (본인 제외)"
           unit="명"
           value={dependents}
           step={1}
-          onChange={(v) => setDependents(Math.max(0, Math.round(v)))}
+          onChange={(x) => set('dependents', Math.max(0, Math.round(x)))}
           help={<Help term="부양가족">배우자, 자녀, 3년 이상 같은 주민등록에 올라 있는 부모님 등이 해당합니다.</Help>}
         />
-        <NumberInput id="sub-acc" label="청약통장 가입 기간" unit="년" value={account} step={1} onChange={(v) => setAccount(Math.max(0, v))} />
-        {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간" unit="년" value={spouseAccount} step={1} onChange={(v) => setSpouseAccount(Math.max(0, v))} />}
+        <NumberInput id="sub-acc" label="청약통장 가입 기간" unit="년" value={account} step={1} onChange={(x) => set('account', Math.max(0, x))} />
+        {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간" unit="년" value={spouseAccount} step={1} onChange={(x) => set('spouseAccount', Math.max(0, x))} />}
       </div>
       <div>
+        {!mine && (
+          <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[13px]" role="note">
+            예시 값(만 35세, 결혼 3년, 부양가족 2명, 통장 7년)으로 계산했어요. 왼쪽에 내 정보를 넣어 보세요.
+          </p>
+        )}
         <p className="flex items-center gap-0.5 text-sm text-mute">민영주택 청약 가점<Help term="청약 가점 기준">무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 셉니다. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑습니다. 실제 점수는 청약홈에서 확인하세요.</Help></p>
         <p className="text-[clamp(36px,5vw,56px)] font-extrabold leading-none">
           <span className="num">{s.total}</span>
@@ -269,10 +297,10 @@ export function RefinancePanel({ input, result }: { input: PurchaseInput; result
 const GUIDE: Array<[string, string]> = [
   ['대출 한도는 셋 중 가장 낮은 값', 'LTV(집값 대비), 총액 한도(수도권·규제지역 시가 구간별), DSR(소득 대비 원리금) 세 가지를 각각 계산해 가장 낮은 금액이 한도입니다. 무엇이 막는지에 따라 한도를 늘리는 방법이 다릅니다. LTV가 막으면 현금이, DSR이 막으면 소득이나 기존 대출 정리가 답입니다.'],
   ['스트레스 DSR은 한도 계산에만 쓰는 가상의 금리', '앞으로 금리가 오를 수 있다고 보고 심사할 때만 금리를 더해 계산합니다. 실제로 내는 이자는 그대로입니다. 고정금리 기간이 긴 상품(주기형·고정형)일수록 덜 더해서 한도가 커집니다.'],
-  ['취득세는 집값 구간마다 다르다', '1주택이 되는 경우 6억 이하 1%, 6억~9억은 1%에서 3%까지 금액에 비례해 오르고, 9억 초과는 3%입니다. 여기에 지방교육세가 붙고, 전용 85㎡를 넘으면 농어촌특별세도 붙습니다. 생애최초는 12억 이하에서 최대 200만 원 감면됩니다.'],
-  ['잔금일은 6월 1일을 기준으로 정하라', '재산세·종부세는 6월 1일에 집을 가진 사람이 그해 몫을 다 냅니다. 사는 쪽이라면 잔금을 6월 2일 이후로 잡으면 그해 보유세를 매도인이 냅니다.'],
+  ['취득세는 집값 구간마다 달라요', '1주택이 되는 경우 6억 이하 1%, 6억~9억은 1%에서 3%까지 금액에 비례해 오르고, 9억 초과는 3%입니다. 여기에 지방교육세가 붙고, 전용 85㎡를 넘으면 농어촌특별세도 붙습니다. 생애최초는 12억 이하에서 최대 200만 원(비규제 인구감소지역은 300만 원) 감면됩니다.'],
+  ['잔금일은 6월 1일 뒤로 잡기', '재산세·종부세는 6월 1일에 집을 가진 사람이 그해 몫을 다 냅니다. 사는 쪽이라면 잔금을 6월 2일 이후로 잡으면 그해 보유세를 매도인이 냅니다.'],
   ['계약서 특약에 "대출이 안 나오면 해제"', '계약 후 대출이 생각보다 적게 나오면 계약금을 잃을 수 있습니다. 은행 사전 상담을 먼저 하고, 특약에 대출 불가 시 계약을 해제하고 계약금을 돌려받는다는 조항을 넣으세요.'],
-  ['토지거래허가구역은 전세를 끼고 살 수 없다', '허가구역 아파트는 계약 전에 구청 허가를 받아야 하고, 산 사람이 2년 동안 직접 살아야 합니다. 세입자가 있는 집은 허가가 어렵습니다. 관심 지역이 해당되는지 먼저 확인하세요.'],
+  ['토지거래허가구역은 전세 끼고 못 사요', '허가구역 아파트는 계약 전에 구청 허가를 받아야 하고, 산 사람이 2년 동안 직접 살아야 합니다. 세입자가 있는 집은 허가가 어렵습니다. 관심 지역이 해당되는지 먼저 확인하세요.'],
   ['1주택 양도세 비과세 요건', '2년 이상 보유하면 팔 때 12억까지 양도세가 없습니다. 살 때 조정대상지역이었다면 2년 이상 거주도 해야 합니다. 12억을 넘는 부분만 비율대로 세금을 매기고, 오래 보유·거주할수록 장기보유특별공제로 최대 80%까지 줄어듭니다.'],
   ['갈아타기는 기한이 생명', '기존 집을 팔기로 하고 대출을 받았다면 약정한 기한(보통 6개월) 안에 팔아야 합니다. 시장이 얼어붙으면 급하게 싸게 팔아야 할 수 있으니, 기존 집을 먼저 내놓고 새 집을 보는 순서가 안전합니다.'],
 ];
@@ -283,8 +311,11 @@ export function GuideSection() {
       <h2 id="guide-h" className="text-lg font-bold">알아 두면 좋은 것</h2>
       <div className="mt-2 grid gap-x-8 lg:grid-cols-2">
         {GUIDE.map(([q, a]) => (
-          <details key={q} className="border-b border-line">
-            <summary className="flex min-h-12 cursor-pointer items-center py-2 text-[15px] font-bold">{q}</summary>
+          <details key={q} className="group border-b border-line">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[15px] font-bold [&::-webkit-details-marker]:hidden">
+              {q}
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden className="shrink-0 text-mute transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 6l4.5 4.5L12.5 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </summary>
             <p className="pb-3 text-[15px] leading-relaxed text-mute">{a}</p>
           </details>
         ))}

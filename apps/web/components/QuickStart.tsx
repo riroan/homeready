@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { districtsOf, PROVINCES, type OwnerStatus, type Province } from '@homeready/engine';
-import { MoneyInput, Select } from './ui';
+import { MoneyInput, Select, districtOptions } from './ui';
 
 export interface QuickStartValues {
   province: Province;
@@ -21,7 +21,7 @@ const OWNER_CHOICES: Array<[OwnerStatus, string]> = [
 /** 첫 방문: 네 가지만 물어보고 "얼마짜리까지 되나"로 바로 보여 준다 */
 export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) => void; onSkip: () => void }) {
   const [province, setProvince] = useState<Province>('seoul');
-  const [district, setDistrict] = useState(districtsOf('seoul')[0] ?? '');
+  const [district, setDistrict] = useState('');
   const [owner, setOwner] = useState<OwnerStatus>('firstTime');
   const [cash, setCash] = useState(20_000);
   const [income, setIncome] = useState(6_000);
@@ -44,11 +44,11 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           options={PROVINCES}
           onChange={(p) => {
             setProvince(p);
-            setDistrict(districtsOf(p)[0] ?? '');
+            setDistrict(p === 'seoul' ? '' : districtsOf(p)[0] ?? '');
           }}
         />
         {districts.length > 0 ? (
-          <Select id="qs-dist" label="시·군·구" value={district} options={districts.map((d) => [d, d] as const)} onChange={setDistrict} />
+          <Select id="qs-dist" label="시·군·구" value={district} options={districtOptions(province)} onChange={setDistrict} />
         ) : (
           <div className="hidden sm:block" />
         )}

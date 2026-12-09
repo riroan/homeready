@@ -22,7 +22,7 @@ import {
   type PurchaseInput,
   type RateType,
 } from '@homeready/engine';
-import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
+import { Help, MoneyInput, NumberInput, Select, districtOptions, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
 import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint } from './MarketPanel';
@@ -137,6 +137,7 @@ function merge(saved: Partial<State> | null): State {
 function placeName(p: Province, d: string) {
   const prov = PROVINCES.find(([k]) => k === p)?.[1] ?? '';
   if (p === 'gyeonggi' && d === GYEONGGI_OTHER) return '경기';
+  if (!d) return prov;
   return p === 'seoul' || p === 'gyeonggi' ? `${prov} ${d}` : prov;
 }
 
@@ -245,7 +246,8 @@ export default function Calculator() {
   const setPlace = (p: Province, d?: string) =>
     setState((s) => {
       const list = districtsOf(p);
-      const dist = d ?? list[0] ?? '';
+      // 서울은 구를 몰라도 규제지역이 같으니 비워 두고, 경기는 구에 따라 규제가 달라 첫 항목을 고른다
+      const dist = d ?? (p === 'seoul' ? '' : list[0] ?? '');
       return { ...s, province: p, district: dist, input: { ...s.input, region: regionOf(p, dist) } };
     });
 
@@ -362,7 +364,7 @@ export default function Calculator() {
                       style={{ width: `${Number.isFinite(v) ? (v / maxLimit) * 100 : 0}%` }}
                     />
                   </div>
-                  <span className="num text-right">{Number.isFinite(v) ? won(v) : '해당 없음'}</span>
+                  <span className="num text-right">{Number.isFinite(v) ? won(Math.floor(v / 100) * 100) : '해당 없음'}</span>
                 </div>
               );
             })}
@@ -376,7 +378,7 @@ export default function Calculator() {
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 현금 {won(ownCash)}</span>
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 돈으로 낼 몫 {won(ownCash)}</span>
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />{result.costs.moving > 0 ? '세금·중개·법무·이사' : '세금·중개·법무'} {won(result.costs.total)}</span>
           </div>
 
@@ -485,7 +487,7 @@ export default function Calculator() {
               id="district"
               label="시·군·구"
               value={district}
-              options={districtsOf(province).map((d) => [d, d] as const)}
+              options={districtOptions(province)}
               onChange={(d) => setPlace(province, d)}
             />
           ) : (
@@ -570,12 +572,12 @@ export default function Calculator() {
           />
           <MoneyInput id="moving" label="이사·입주 비용 (선택)" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 집값에 반영돼요.</Help>} />
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
-            <input type="checkbox" className="h-5 w-5 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
           </label>
           {input.owner === 'firstTime' && input.region !== 'regulated' && (
             <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
-              <input type="checkbox" className="h-5 w-5 accent-brick" checked={Boolean(input.depopulated)} onChange={(e) => set('depopulated', e.target.checked)} />
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={Boolean(input.depopulated)} onChange={(e) => set('depopulated', e.target.checked)} />
               인구감소지역 주택 (생애최초 취득세 감면 300만까지)
               <Help term="인구감소지역">행정안전부가 정한 인구감소지역(지방 시·군 대부분과 경기 가평·연천, 인천 강화·옹진 등)의 주택을 생애최초로 사면 2026년부터 취득세를 최대 300만 원까지 감면해요. 다른 곳은 200만 원까지예요.</Help>
             </label>
@@ -587,7 +589,7 @@ export default function Calculator() {
             </p>
           ) : (
             <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
-              <input type="checkbox" className="h-5 w-5 accent-brick" checked={scenario2027} onChange={(e) => setState((s) => ({ ...s, scenario2027: e.target.checked }))} />
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={scenario2027} onChange={(e) => setState((s) => ({ ...s, scenario2027: e.target.checked }))} />
               2027년 가정: 지방 주담대 유예 종료 (스트레스 0.75% → 1.5%)
             </label>
           )}
