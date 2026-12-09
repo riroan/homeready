@@ -98,6 +98,10 @@ const complexId = (c: { dong: string; aptName: string; buildYear: number }) => `
 const sameComplex = (key: string, c: Complex) => key === complexId(c) || key === `${c.dong}|${c.aptName}`;
 
 /** 관심 단지 (기기에 저장) */
+export type HouseType = 'apt' | 'villa';
+const typeQ = (t: HouseType | undefined) => (t === 'villa' ? '&type=villa' : '');
+const watchType = (w: Watch): HouseType => w.type ?? 'apt';
+
 interface Watch {
   key: string;
   lawd: string;
@@ -105,6 +109,8 @@ interface Watch {
   district: string;
   aptName: string;
   dong: string;
+  /** 빌라(연립다세대)면 'villa'. 예전에 저장한 건 없음 = 아파트 */
+  type?: HouseType;
   /** 담을 때 거래가 가장 많던 면적의 중앙값 (이후 변화 비교용) */
   base?: { areaM2: number; median: number; at: string };
 }
@@ -142,7 +148,7 @@ function WatchList({ items, maxPrice, onOpen, onRemove }: {
   items: Watch[];
   maxPrice: number;
   onOpen: (w: Watch) => void;
-  onRemove: (key: string) => void;
+  onRemove: (w: Watch) => void;
 }) {
   return (
     <section className="border-t border-line pt-5" aria-labelledby="watch-h">
@@ -151,14 +157,14 @@ function WatchList({ items, maxPrice, onOpen, onRemove }: {
         <Help term="관심 단지">단지 찾기에서 ☆를 누르면 여기 모여요. 최근 6개월 거래로 보여 주고, 이 기기에만 저장돼요.</Help>
       </h3>
       <ul className="mt-2 divide-y divide-line">
-        {items.map((w) => <WatchRow key={w.key} w={w} maxPrice={maxPrice} onOpen={onOpen} onRemove={onRemove} />)}
+        {items.map((w) => <WatchRow key={`${watchType(w)}:${w.key}`} w={w} maxPrice={maxPrice} onOpen={onOpen} onRemove={onRemove} />)}
       </ul>
     </section>
   );
 }
 
-function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: number; onOpen: (w: Watch) => void; onRemove: (key: string) => void }) {
-  const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6`);
+function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: number; onOpen: (w: Watch) => void; onRemove: (w: Watch) => void }) {
+  const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6${typeQ(w.type)}`);
   const c = load?.state === 'ok' ? load.data.complexes?.find((x) => sameComplex(w.key, x)) : undefined;
   const top = c ? topArea(c) : undefined;
   const jeonseMed = top && c && load?.state === 'ok' ? load.data.jeonse?.byComplexArea[jeonseKey({ dong: c.dong, aptName: c.aptName, areaM2: top.areaM2 })] : undefined;
@@ -168,7 +174,10 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
   return (
     <li className="flex items-center gap-3 py-2.5">
       <button type="button" onClick={() => onOpen(w)} className="min-h-11 min-w-0 flex-1 text-left">
-        <span className="block truncate text-[15px] font-bold">{w.aptName}</span>
+        <span className="block truncate text-[15px] font-bold">
+          {w.type === 'villa' && <span className="mr-1 rounded bg-stone px-1 py-0.5 align-middle text-[11px] font-bold text-mute">빌라</span>}{w.type === 'villa' && ' '}
+          {w.aptName}
+        </span>
         <span className="num block truncate text-[13px] text-mute">
           {w.district} {w.dong}
           {load?.state === 'loading' && ' · 불러오는 중…'}
@@ -192,7 +201,7 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
           )}
         </span>
       )}
-      <button type="button" onClick={() => onRemove(w.key)} aria-label={`관심 단지에서 빼기: ${w.aptName}`} className="min-h-11 min-w-11 flex-none text-mute hover:text-ink">
+      <button type="button" onClick={() => onRemove(w)} aria-label={`관심 단지에서 빼기: ${w.aptName}`} className="min-h-11 min-w-11 flex-none text-mute hover:text-ink">
         ✕
       </button>
     </li>
@@ -366,6 +375,8 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const [focus, setFocus] = useState<string | null>(null);
   const [watch, setWatch] = useWatchlist();
   const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
+  const [houseType, setHouseType] = useState<HouseType>('apt');
+  const houseLabel = houseType === 'villa' ? '빌라(연립·다세대)' : '아파트';
   // 위 입력에서 시·도를 바꾸면 지도도 따라간다
   useEffect(() => {
     if (province === 'seoul' || province === 'gyeonggi') setArea(province);
@@ -375,8 +386,9 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const lawd = LAWD_CODES[district];
   const status = useJson<{ available: boolean }>('/api/market/status');
   const available = status?.state === 'ok' && status.data.available;
-  const overview = useJson<{ months: number; districts: DistrictOverview[]; partial?: boolean }>(available ? `/api/market/overview?months=3&region=${area}` : null);
-  const detail = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=${months}` : null);
+  const overview = useJson<{ months: number; districts: DistrictOverview[]; partial?: boolean }>(available ? `/api/market/overview?months=3&region=${area}${typeQ(houseType)}` : null);
+  const detail = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=${months}${typeQ(houseType)}` : null);
+  const watchHere = watch.filter((w) => watchType(w) === houseType);
   const noKey = (status?.state === 'ok' && !available) || overview?.state === 'no_key' || detail?.state === 'no_key';
   const byCode = useMemo(
     () => new Map(overview?.state === 'ok' ? overview.data.districts.map((d) => [d.code, d] as const) : []),
@@ -445,9 +457,23 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           <h3 className="flex items-center gap-0.5 text-base font-bold">
             실거래가 지도
             <Help term="실거래가 지도">
-              국토교통부 아파트 매매 실거래가(최근 3개월, 해제된 거래 제외)입니다. 구를 누르면 위 지역이 바뀌고 아래에 자세한 시세가 나옵니다.
+              국토교통부 {houseLabel} 매매 실거래가(최근 3개월, 해제된 거래 제외)입니다. 구를 누르면 위 지역이 바뀌고 아래에 자세한 시세가 나옵니다. 빌라는 같은 건물 거래가 적어서 단지별 시세보다 지역 흐름을 보는 데 알맞아요.
             </Help>
           </h3>
+          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="주택 종류">
+            {([['apt', '아파트'], ['villa', '빌라']] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={houseType === k}
+                onClick={() => { setHouseType(k); setFocus(null); }}
+                className={`min-h-9 rounded-md px-3 text-sm ${houseType === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="지역">
             {([['seoul', '서울'], ['gyeonggi', '경기 규제지역']] as const).map(([k, label]) => (
               <button
@@ -460,6 +486,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 {label}
               </button>
             ))}
+          </div>
           </div>
         </div>
         {overview?.state === 'ok' && (
@@ -637,11 +664,12 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           items={watch}
           maxPrice={maxPrice}
           onOpen={(w) => {
+            setHouseType(watchType(w));
             onPickDistrict(w.province, w.district);
             setFocus(w.key);
             requestAnimationFrame(() => document.getElementById('complex-q')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
           }}
-          onRemove={(key) => setWatch(watch.filter((x) => x.key !== key))}
+          onRemove={(w) => setWatch(watch.filter((x) => x !== w))}
         />
       )}
 
@@ -651,6 +679,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         province={province}
         lawd={lawd}
         load={detail}
+        houseLabel={houseLabel}
         months={months}
         onMonths={setMonths}
         annualIncome={annualIncome}
@@ -663,14 +692,15 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           setFocus(key);
           requestAnimationFrame(() => document.getElementById('complex-q')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
         }}
-        watch={watch}
+        watch={watchHere}
         onToggleWatch={(c) => {
           if (!lawd) return;
           const key = complexId(c);
+          const same = (x: Watch) => watchType(x) === houseType && sameComplex(x.key, c);
           setWatch(
-            watch.some((x) => sameComplex(x.key, c))
-              ? watch.filter((x) => !sameComplex(x.key, c))
-              : [...watch, { key, lawd, province: (province === 'gyeonggi' ? 'gyeonggi' : 'seoul') as Watch['province'], district, aptName: c.aptName, dong: c.dong, base: baseOf(c) }].slice(-8),
+            watch.some(same)
+              ? watch.filter((x) => !same(x))
+              : [...watch, { key, lawd, province: (province === 'gyeonggi' ? 'gyeonggi' : 'seoul') as Watch['province'], district, aptName: c.aptName, dong: c.dong, ...(houseType === 'villa' ? { type: houseType } : {}), base: baseOf(c) }].slice(-8),
           );
         }}
       />
@@ -678,11 +708,12 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   );
 }
 
-function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, onUseRent, focus, onFocus, watch, onToggleWatch }: {
+function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, onUseRent, focus, onFocus, watch, onToggleWatch }: {
   name: string;
   province: Province;
   lawd: string | undefined;
   load: Load<DetailData> | null;
+  houseLabel: string;
   months: 6 | 12;
   onMonths: (m: 6 | 12) => void;
   annualIncome: number;
@@ -721,7 +752,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
     <section className="border-t border-line pt-5" aria-labelledby="market-detail">
       <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 id="market-detail" className="flex items-center gap-0.5 text-base font-bold">
-        {name} 최근 {load.data.months === 12 ? '1년' : `${load.data.months}개월`}
+        {name} {houseLabel === '아파트' ? '' : '빌라 '}최근 {load.data.months === 12 ? '1년' : `${load.data.months}개월`}
         <Help term="시세 요약">
           가격은 거래 금액의 중앙값이에요. 거래 신고 기한이 30일이라 이번 달은 거래가 덜 잡혀 있어요. 전용 60㎡는 보통 24평형, 85㎡는 34평형 정도입니다. 평당 가격은 전용면적 기준이라 분양 광고의 공급 평당가보다 높게 나옵니다.
         </Help>
@@ -741,7 +772,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
       </div>
       </div>
       {s.count === 0 ? (
-        <p className="mt-2 text-sm text-mute">이 기간에 신고된 아파트 매매가 없어요.</p>
+        <p className="mt-2 text-sm text-mute">이 기간에 신고된 {houseLabel} 매매가 없어요.</p>
       ) : (
         <>
           {/* 휴대폰에서는 면적대마다 한 줄, 넓은 화면에서는 세 칸 */}

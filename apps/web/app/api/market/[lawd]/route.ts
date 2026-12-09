@@ -1,5 +1,5 @@
 import { LAWD_CODES, groupByComplex, summarizeJeonse, summarizeTrades } from '@homeready/engine';
-import { VALID_LAWD, clampMonths, dataAsOf, errorResponse, fetchRentsOrNull, fetchTrades } from '@/lib/molit';
+import { VALID_LAWD, clampMonths, dataAsOf, errorResponse, fetchRentsOrNull, fetchTrades, parseHouseType, tradeKind } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,14 +9,17 @@ const KNOWN = new Set(Object.values(LAWD_CODES));
 export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }> }) {
   const { lawd } = await ctx.params;
   if (!VALID_LAWD.test(lawd) || !KNOWN.has(lawd)) return Response.json({ error: 'bad_lawd' }, { status: 400 });
-  const months = clampMonths(new URL(req.url).searchParams.get('months'), 6);
+  const params = new URL(req.url).searchParams;
+  const months = clampMonths(params.get('months'), 6);
+  const type = parseHouseType(params.get('type'));
   try {
-    const [trades, rents] = await Promise.all([fetchTrades(lawd, months), fetchRentsOrNull(lawd, months)]);
+    const [trades, rents] = await Promise.all([fetchTrades(lawd, months, type), fetchRentsOrNull(lawd, months, type)]);
     return Response.json(
       {
         lawd,
         months,
-        asOf: dataAsOf('trade', lawd, months),
+        type,
+        asOf: dataAsOf(tradeKind(type), lawd, months),
         summary: summarizeTrades(trades, 30),
         jeonse: rents ? summarizeJeonse(rents, trades) : null,
         // 단지 찾기용. 단지마다 최근 40건까지만

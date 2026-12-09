@@ -44,7 +44,8 @@ const pick = (xml: string, names: string[]) => {
   return '';
 };
 const F = {
-  aptName: ['aptNm', '아파트'],
+  // 연립다세대는 건물명이 mhouseNm(예전 한글 태그 연립다세대)
+  aptName: ['aptNm', 'mhouseNm', '아파트', '연립다세대'],
   dong: ['umdNm', '법정동'],
   jibun: ['jibun', '지번'],
   area: ['excluUseAr', '전용면적'],

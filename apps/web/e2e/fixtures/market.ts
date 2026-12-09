@@ -148,7 +148,10 @@ export async function mockMarket(page: Page, opts: { noKey?: boolean } = {}) {
     const last = url.pathname.split('/').pop()!;
     if (last === 'status') return route.fulfill({ json: { available: !opts.noKey } });
     if (opts.noKey) return route.fulfill({ status: 503, json: { error: 'no_key' } });
-    if (last === 'overview') return route.fulfill({ json: overview(url.searchParams.get('region') ?? 'seoul') });
-    return route.fulfill({ json: { ...detail(last), months: Number(url.searchParams.get('months') ?? 6) } });
+    // 빌라는 같은 모양에 이름만 바꿔 준다 (푸른숲마을 → 햇살빌라)
+    const villa = url.searchParams.get('type') === 'villa';
+    const asVilla = <T,>(v: T): T => (villa ? JSON.parse(JSON.stringify(v).replaceAll('푸른숲마을', '햇살빌라')) : v);
+    if (last === 'overview') return route.fulfill({ json: asVilla(overview(url.searchParams.get('region') ?? 'seoul')) });
+    return route.fulfill({ json: asVilla({ ...detail(last), months: Number(url.searchParams.get('months') ?? 6) }) });
   });
 }

@@ -184,3 +184,13 @@ test('개요에 전세 요약', () => {
   expect(o.jeonse!.bands.mid).toEqual({ count: 1, median: 60_000 });
   expect(districtOverview('11110', [t]).jeonse).toBeUndefined();
 });
+
+test('연립다세대(빌라) 응답도 같은 모양으로 읽는다', () => {
+  const xml = `<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items>
+<item><mhouseNm>행복빌라</mhouseNm><umdNm>상계동</umdNm><jibun>12</jibun><excluUseAr>49.5</excluUseAr><floor>3</floor><dealAmount>25,000</dealAmount><dealYear>2026</dealYear><dealMonth>10</dealMonth><dealDay>5</dealDay><buildYear>2012</buildYear><houseType>다세대</houseType></item>
+</items><totalCount>1</totalCount></body></response>`;
+  const p = parseTradesXml(xml);
+  expect(p.trades).toEqual([{ aptName: '행복빌라', dong: '상계동', jibun: '12', areaM2: 49.5, floor: 3, price: 25_000, date: '2026-10-05', buildYear: 2012 }]);
+  const r = parseRentsXml(xml.replace('<dealAmount>25,000</dealAmount>', '<deposit>15,000</deposit><monthlyRent>0</monthlyRent>'));
+  expect(r.rents[0]).toMatchObject({ aptName: '행복빌라', deposit: 15_000, monthlyRent: 0 });
+});

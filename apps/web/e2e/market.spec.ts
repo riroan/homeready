@@ -292,3 +292,25 @@ test('실거래가: 전월세 거래로 매수와 비교', async ({ page }) => {
   await expect(page.getByText(/실거래로 채웠어요: 푸른숲마을 월세 1억\/120만, 같은 단지 매매 중앙값 /)).toBeVisible();
   await expect(page.locator('#price')).not.toHaveValue('90000');
 });
+
+test('실거래가: 빌라로 바꿔 보고 관심 단지로 담기', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const villaReq = page.waitForRequest((r) => r.url().includes('/api/market/') && r.url().includes('type=villa'));
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
+  await villaReq;
+  await expect(page.locator('#market-detail')).toContainText('빌라');
+  await page.getByRole('searchbox', { name: '단지 찾기' }).fill('햇살');
+  await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /햇살빌라/ }).click();
+  await page.getByRole('button', { name: '☆ 관심 단지' }).click();
+  const watch = page.getByRole('region', { name: '관심 단지' });
+  await expect(watch.getByRole('button', { name: /^빌라 햇살빌라/ })).toBeVisible();
+  // 아파트로 돌아가면 빌라 관심 단지는 ★로 보이지 않고, 관심 목록에서 열면 다시 빌라로 간다
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '아파트' }).click();
+  await expect(page.locator('#market-detail')).not.toContainText('빌라');
+  await watch.getByRole('button', { name: /^빌라 햇살빌라/ }).click();
+  await expect(page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '★ 관심 단지' })).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('homeready.watch.v1') ?? '[]'));
+  expect(saved[0].type).toBe('villa');
+});

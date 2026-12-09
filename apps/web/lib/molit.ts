@@ -8,9 +8,17 @@ import { parseRentsXml, parseTradesXml, recentDealMonths, type Rent, type Trade 
 const ENDPOINTS = {
   trade: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade',
   rent: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent',
+  // 연립다세대(빌라). 응답 모양은 아파트와 같고 단지명이 mhouseNm이다
+  villaTrade: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade',
+  villaRent: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHRent/getRTMSDataSvcRHRent',
 } as const;
 type Kind = keyof typeof ENDPOINTS;
-type Row<K extends Kind> = K extends 'trade' ? Trade : Rent;
+type Row<K extends Kind> = K extends 'trade' | 'villaTrade' ? Trade : Rent;
+export type HouseType = 'apt' | 'villa';
+export const parseHouseType = (v: string | null): HouseType => (v === 'villa' ? 'villa' : 'apt');
+export const tradeKind = (t: HouseType) => (t === 'villa' ? 'villaTrade' : 'trade');
+const rentKind = (t: HouseType) => (t === 'villa' ? 'villaRent' : 'rent');
+const isTradeKind = (k: Kind) => k === 'trade' || k === 'villaTrade';
 const ROWS = 1000;
 const MAX_PAGES = 5;
 const TTL_CURRENT = 12 * 3600_000;
@@ -45,9 +53,9 @@ async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: st
     const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new MarketError('upstream', `${kind} API ${res.status}`);
     const text = await res.text();
-    const parsed = kind === 'trade' ? parseTradesXml(text) : parseRentsXml(text);
+    const parsed = isTradeKind(kind) ? parseTradesXml(text) : parseRentsXml(text);
     if (!parsed.ok) throw new MarketError('upstream', `${kind} API 오류: ${parsed.error}`);
-    out.push(...((kind === 'trade' ? (parsed as ReturnType<typeof parseTradesXml>).trades : (parsed as ReturnType<typeof parseRentsXml>).rents) as Row<K>[]));
+    out.push(...((isTradeKind(kind) ? (parsed as ReturnType<typeof parseTradesXml>).trades : (parsed as ReturnType<typeof parseRentsXml>).rents) as Row<K>[]));
     if (page * ROWS >= parsed.totalCount) break;
   }
   return out;
@@ -119,22 +127,22 @@ export async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>
   return out;
 }
 
-export async function fetchTrades(lawd: string, months: number): Promise<Trade[]> {
-  const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth('trade', lawd, ymd));
+export async function fetchTrades(lawd: string, months: number, type: HouseType = 'apt'): Promise<Trade[]> {
+  const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth(tradeKind(type), lawd, ymd));
   return list.flat();
 }
 
 let lastRentWarn = 0;
 /** 전월세. 활용 신청을 따로 해야 하는 API라 실패하면 null (매매 시세는 그대로 보여 준다) */
-export async function fetchRentsOrNull(lawd: string, months: number): Promise<Rent[] | null> {
+export async function fetchRentsOrNull(lawd: string, months: number, type: HouseType = 'apt'): Promise<Rent[] | null> {
   try {
-    const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth('rent', lawd, ymd));
+    const list = await pool(recentDealMonths(months), 3, (ymd) => fetchMonth(rentKind(type), lawd, ymd));
     return list.flat();
   } catch (e) {
     // 전월세 API를 신청하지 않았으면 모든 구가 실패하므로 10분에 한 번만 남긴다
     if (Date.now() - lastRentWarn > 600_000) {
       lastRentWarn = Date.now();
-      console.warn('[market] 전월세 조회 실패 (전세 정보 없이 보여 줌)', e instanceof Error ? e.message : e);
+      console.warn(`[market] ${type === 'villa' ? '빌라 ' : ''}전월세 조회 실패 (전세 정보 없이 보여 줌)`, e instanceof Error ? e.message : e);
     }
     return null;
   }
