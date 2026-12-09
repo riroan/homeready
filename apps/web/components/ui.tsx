@@ -48,6 +48,7 @@ export function MoneyInput(props: {
       <div className={labelCls}>
         <label htmlFor={props.id}>{props.label}</label>
         {props.help}
+        <span className="num ml-auto text-[13px] font-bold text-ink" aria-live="polite">{formatManwon(props.value)}원</span>
       </div>
       <div className="relative">
         <input
@@ -62,8 +63,7 @@ export function MoneyInput(props: {
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">만원</span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1">
-        <span className="num mr-auto text-[13px] font-bold">{formatManwon(props.value)}원</span>
+      <div className="mt-1 flex flex-wrap justify-end gap-1">
         {[
           { d: -steps[0]!, t: `−${formatManwon(steps[0]!)}` },
           { d: steps[0]!, t: `+${formatManwon(steps[0]!)}` },

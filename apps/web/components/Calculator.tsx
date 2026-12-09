@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   calcPurchase,
+  capitalGainsOnSale,
   districtsOf,
   formatManwon as won,
   GYEONGGI_OTHER,
@@ -18,9 +19,10 @@ import {
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
+import { DEFAULT_SALE, HoldingPanel, PolicyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
-type Tab = 'levers' | 'schedule' | 'repay' | 'savings' | 'compare';
+type Tab = 'levers' | 'policy' | 'sale' | 'schedule' | 'repay' | 'holding' | 'savings' | 'compare';
 
 interface State {
   input: PurchaseInput;
@@ -28,6 +30,8 @@ interface State {
   district: string;
   mode: Mode;
   scenario2027: boolean;
+  /** 갈아타기: 기존 집 매도 정보 */
+  sale: SaleState;
 }
 
 const DEFAULT_STATE: State = {
@@ -50,6 +54,7 @@ const DEFAULT_STATE: State = {
   district: '노원구',
   mode: 'forward',
   scenario2027: false,
+  sale: DEFAULT_SALE,
 };
 
 /** 지금은 매수 후 1주택이 되는 경우만 다룬다 (다주택은 이후 단계) */
@@ -69,8 +74,11 @@ const RATE_TYPES: Array<[RateType, string]> = [
 ];
 const TABS: Array<[Tab, string]> = [
   ['levers', '한도 늘리기'],
+  ['policy', '정책대출'],
+  ['sale', '기존 집 팔기'],
   ['schedule', '돈 내는 일정'],
   ['repay', '상환 계획'],
+  ['holding', '보유 비용'],
   ['savings', '저축 로드맵'],
   ['compare', '조건 비교'],
 ];
@@ -94,7 +102,7 @@ function decodeState(code: string): Partial<State> | null {
 }
 function merge(saved: Partial<State> | null): State {
   if (!saved) return DEFAULT_STATE;
-  const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) } };
+  const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) }, sale: { ...DEFAULT_SALE, ...(saved.sale ?? {}) } };
   s.input.region = regionOf(s.province, s.district);
   s.input.owner = toSupportedOwner(s.input.owner);
   return s;
@@ -169,8 +177,13 @@ export default function Calculator() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const { input, mode, scenario2027, province, district } = state;
+  const { input: rawInput, mode, scenario2027, province, district, sale } = state;
   const rules = getRuleSetById(scenario2027 ? '2027H1-provisional' : '2026H2');
+  const switching = rawInput.owner === 'oneHomeDispose';
+  const saleResult = useMemo(() => capitalGainsOnSale(sale), [sale]);
+  const saleCash = switching && sale.include ? Math.max(0, saleResult.netProceeds) : 0;
+  // 갈아타기면 기존 집을 팔고 남는 돈을 보유 현금에 더해 계산한다
+  const input = useMemo<PurchaseInput>(() => (saleCash > 0 ? { ...rawInput, cash: rawInput.cash + saleCash } : rawInput), [rawInput, saleCash]);
   const result = useMemo(() => {
     if (mode === 'reverse') {
       const { price: _ignored, ...rest } = input;
@@ -178,6 +191,8 @@ export default function Calculator() {
     }
     return calcPurchase(input, rules);
   }, [input, mode, rules]);
+  const visibleTabs = TABS.filter(([t]) => t !== 'sale' || switching);
+  const activeTab: Tab = tab === 'sale' && !switching ? 'levers' : tab;
   // 아래 탭은 역산 모드에서는 찾은 최대 매매가를 기준으로 계산
   const effectiveInput: PurchaseInput = mode === 'reverse' ? { ...input, price: result.price } : input;
 
@@ -406,7 +421,14 @@ export default function Calculator() {
             }
           />
           {mode === 'forward' && <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} />}
-          <MoneyInput id="cash" label="보유 현금" value={input.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈입니다. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
+          <div>
+            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈입니다. 전세 보증금을 돌려받을 예정이면 포함하세요.</Help>} />
+            {saleCash > 0 && (
+              <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
+                + 기존 집 팔고 남는 돈 {won(saleCash)}원, 합계 {won(input.cash)}원으로 계산 중
+              </button>
+            )}
+          </div>
           <MoneyInput
             id="income"
             label="연소득 (세전)"
@@ -465,34 +487,37 @@ export default function Calculator() {
       {/* 계획 도구 */}
       <section className={panel}>
         <div role="tablist" aria-label="계획 도구" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3">
-          {TABS.map(([t, label]) => (
+          {visibleTabs.map(([t, label]) => (
             <button
               key={t}
               role="tab"
               type="button"
               id={`tab-${t}`}
-              aria-selected={tab === t}
+              aria-selected={activeTab === t}
               aria-controls={`panel-${t}`}
               onClick={() => setTab(t)}
-              className={`min-h-11 flex-none rounded-full px-4 text-[15px] ${tab === t ? 'bg-ink font-bold text-stone' : 'text-mute hover:text-ink'}`}
+              className={`min-h-11 flex-none rounded-full px-4 text-[15px] ${activeTab === t ? 'bg-ink font-bold text-stone' : 'text-mute hover:text-ink'}`}
             >
               {label}
               {t === 'compare' && scenarios.length > 0 && <span className="num ml-1.5 text-xs">{scenarios.length}</span>}
             </button>
           ))}
         </div>
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-          {tab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p); setToast('적용했어요. 위 결과가 바뀌었습니다.'); }} />}
-          {tab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
-          {tab === 'repay' && <RepaymentPanel input={effectiveInput} result={result} />}
-          {tab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}
-          {tab === 'compare' && (
+        <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+          {activeTab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, p.cash - saleCash) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.'); }} />}
+          {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} />}
+          {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
+          {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
+          {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
+          {activeTab === 'repay' && <RepaymentPanel input={effectiveInput} result={result} />}
+          {activeTab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}
+          {activeTab === 'compare' && (
             <ComparePanel
               scenarios={scenarios}
               current={{ name: `${place} ${won(effectiveInput.price)}` }}
               onSave={saveScenario}
               onLoad={(s) => {
-                setState((st) => ({ ...st, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
+                setState((st) => ({ ...st, sale: { ...st.sale, include: false }, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
                 setToast(`"${s.name}" 조건을 불러왔어요.`);
               }}
               onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}

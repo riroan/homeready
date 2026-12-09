@@ -1,0 +1,267 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  checkPolicyLoans,
+  formatManwon as won,
+  holdingTax,
+  TAX_2026,
+  type PurchaseInput,
+  type PurchaseResult,
+  type SaleInput,
+  type SaleResult,
+} from '@homeready/engine';
+import { Help, MoneyInput, NumberInput } from './ui';
+
+const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (
+  <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-[15px]">
+    <input id={id} type="checkbox" className="h-5 w-5 accent-brick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    {label}
+  </label>
+);
+
+const Stat = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => (
+  <div className="border-t-2 border-ink pt-1.5">
+    <b className={`num block text-xl ${strong ? 'text-brick' : ''}`}>{v}</b>
+    <span className="text-[13px] text-mute">{k}</span>
+  </div>
+);
+
+/* ───────── 정책대출 ───────── */
+export function PolicyPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const [newlywed, setNewlywed] = useState(false);
+  const [newborn, setNewborn] = useState(false);
+  const [dualIncome, setDualIncome] = useState(false);
+  const [netAssets, setNetAssets] = useState(Math.max(0, input.cash));
+  const checks = useMemo(
+    () =>
+      checkPolicyLoans({
+        owner: input.owner,
+        region: input.region,
+        price: input.price,
+        householdIncome: input.annualIncome,
+        newlywed,
+        newborn,
+        dualIncome,
+        netAssets,
+      }),
+    [input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets],
+  );
+  const best = checks.filter((c) => c.eligible).sort((a, b) => b.amount - a.amount)[0];
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-1">
+        <p className="mb-2 text-sm text-mute">
+          매매가 {won(input.price)}, 부부합산 소득 {won(input.annualIncome)}(위 연소득)으로 확인합니다. 가구 조건을 골라 주세요.
+        </p>
+        <Check id="nw" label="혼인 7년 이내 신혼부부" checked={newlywed} onChange={setNewlywed} />
+        <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={setNewborn} />
+        <Check id="di" label="맞벌이" checked={dualIncome} onChange={setDualIncome} />
+        <div className="mt-2">
+          <MoneyInput
+            id="netAssets"
+            label="가구 순자산"
+            value={netAssets}
+            onChange={setNetAssets}
+            help={<Help term="순자산">부부의 부동산·예금·주식·자동차 등 자산에서 부채를 뺀 금액입니다. 디딤돌은 상한이 있습니다.</Help>}
+          />
+        </div>
+      </div>
+      <div>
+        <p className="mb-3 text-[15px]">
+          {best ? (
+            <>
+              <b>{best.product.name}</b>로 최대 <b className="num text-brick">{won(best.amount)}</b>까지 빌릴 수 있어요.
+              {best.amount > result.loan ? ` 일반 주담대 한도(${won(result.loan)})보다 ${won(best.amount - result.loan)} 많습니다.` : ` 일반 주담대 한도는 ${won(result.loan)}입니다.`}
+            </>
+          ) : (
+            '지금 조건으로는 받을 수 있는 정책대출이 없어요. 아래에서 이유를 확인해 보세요.'
+          )}
+        </p>
+        <ul className="grid gap-3">
+          {checks.map((c) => (
+            <li key={c.product.id} className={`rounded-xl border p-3 ${c.eligible ? 'border-ok' : 'border-line'}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <b>{c.product.name}</b> <span className="text-sm text-mute">{c.product.provider}</span>
+                </div>
+                <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${c.eligible ? 'bg-ok/15 text-ok' : 'bg-line/60 text-mute'}`}>
+                  {c.eligible ? `최대 ${won(c.amount)}` : '해당 안 됨'}
+                </span>
+              </div>
+              <p className="mt-1 text-[13px] text-mute">
+                소득 {won(c.incomeLimit)} 이하 · 집값 {won(c.priceLimit)} 이하 · LTV {c.ltvPct}% · {c.product.rateNote}
+              </p>
+              {c.reasons.length > 0 && (
+                <ul className="mt-1.5 list-disc pl-5 text-sm">
+                  {c.reasons.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-1 text-[13px] text-mute">
+                {c.product.notes.join(' · ')} · 신청: {c.product.officialSite}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[13px] text-mute">
+          정책대출은 DSR 대신 DTI(60%)와 상품별 세부 요건(전용면적, 순자산, 대출 시점)을 봅니다. 기준은 2025년 6·27 대책 이후 수치이며 공식 원문 대조 전이라 신청 전에 꼭 확인하세요.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 갈아타기 (기존 집 매도) ───────── */
+export interface SaleState extends SaleInput {
+  /** 매도 순자금을 보유 현금에 더할지 */
+  include: boolean;
+}
+
+export const DEFAULT_SALE: SaleState = {
+  salePrice: 60_000,
+  acquisitionCost: 40_000,
+  holdYears: 5,
+  resideYears: 5,
+  adjustedAtPurchase: false,
+  loanBalance: 15_000,
+  include: true,
+};
+
+export function SalePanel({ sale, result, onChange }: { sale: SaleState; result: SaleResult; onChange: (s: SaleState) => void }) {
+  const set = <K extends keyof SaleState>(k: K, v: SaleState[K]) => onChange({ ...sale, [k]: v });
+  const cg = TAX_2026.capitalGains;
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <MoneyInput id="salePrice" label="기존 집 예상 매도가" value={sale.salePrice} onChange={(v) => set('salePrice', v)} />
+        <MoneyInput
+          id="acq"
+          label="취득가 + 필요경비"
+          value={sale.acquisitionCost}
+          onChange={(v) => set('acquisitionCost', v)}
+          help={<Help term="필요경비">살 때 낸 취득세, 중개보수, 법무비와 새시·확장 같은 공사비입니다. 도배·장판 같은 수리비는 빠집니다.</Help>}
+        />
+        <MoneyInput id="loanBal" label="기존 집 대출 잔액" value={sale.loanBalance} onChange={(v) => set('loanBalance', v)} />
+        <div className="grid grid-cols-2 gap-3">
+          <NumberInput id="hold" label="보유 기간" unit="년" value={sale.holdYears} step={0.5} onChange={(v) => set('holdYears', v)} />
+          <NumberInput id="reside" label="거주 기간" unit="년" value={sale.resideYears} step={0.5} onChange={(v) => set('resideYears', Math.min(v, sale.holdYears))} />
+        </div>
+        <Check id="adj" label="살 때 조정대상지역이었음" checked={sale.adjustedAtPurchase} onChange={(v) => set('adjustedAtPurchase', v)} />
+      </div>
+      <div>
+        <p className="text-sm text-mute">팔고 손에 쥐는 돈</p>
+        <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">{won(result.netProceeds)}원</p>
+        <p className={`mt-2 border-l-[3px] px-3 py-1.5 text-sm ${result.totalTax === 0 ? 'border-ok bg-ok/10' : 'border-brick bg-brick-soft'}`}>
+          {result.exempt
+            ? `1세대 1주택 비과세예요. 양도가액 ${won(cg.exemptPriceLimit)} 이하라 양도세가 없습니다.`
+            : result.exemptFailReason
+              ? `${result.exemptFailReason}. 양도세 ${won(result.totalTax)}을 냅니다.`
+              : result.totalTax > 0
+                ? `${won(cg.exemptPriceLimit)}을 넘는 부분만 과세돼요. 장기보유특별공제 ${result.ltdPct}%를 반영해 양도세 ${won(result.totalTax)}입니다.`
+                : '양도차익이 없어 양도세가 없습니다.'}
+        </p>
+        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
+          <Stat k="양도차익" v={won(result.gain)} />
+          <Stat k="양도세 (지방세 포함)" v={won(result.totalTax)} strong={result.totalTax > 0} />
+          <Stat k="매도 중개보수" v={won(result.sellBrokerage)} />
+          <Stat k="대출 상환" v={won(sale.loanBalance)} />
+        </div>
+        <label className="mt-4 flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-[15px]">
+          <input type="checkbox" className="h-5 w-5 accent-brick" checked={sale.include} onChange={(e) => set('include', e.target.checked)} />
+          팔고 남는 돈을 보유 현금에 더해서 계산하기
+        </label>
+        <p className="mt-3 text-[13px] text-mute">
+          처분조건부 대출은 새 집 잔금 후 정해진 기한(보통 6개월) 안에 기존 집을 팔아야 합니다. 기존 집 잔금이 새 집 잔금보다 늦으면 그 사이 돈이 비니 일정을 맞추세요.
+          세금은 2026년 현행 세법 기준 추정이며, 정부가 장기보유특별공제를 거주 중심으로 바꾸는 개편을 추진 중이라 바뀔 수 있습니다.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 보유 비용 ───────── */
+export function HoldingPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const [ratio, setRatio] = useState(TAX_2026.assessedRatioPct);
+  const [mgmt, setMgmt] = useState(25);
+  const t = useMemo(() => holdingTax(result.price, ratio), [result.price, ratio]);
+  const monthlyTax = t.total / 12;
+  const monthlyTotal = result.monthlyPayment + monthlyTax + mgmt;
+  const monthlyIncome = input.annualIncome / 12;
+  const rows: Array<[string, number]> = [
+    ['재산세', t.property.tax],
+    ['재산세 도시지역분', t.property.city],
+    ['지방교육세', t.property.edu],
+    ['종합부동산세', t.comprehensive.tax],
+    ['농어촌특별세', t.comprehensive.rural],
+  ];
+  const parts: Array<[string, number, string]> = [
+    ['대출 원리금', result.monthlyPayment, 'bg-brick'],
+    ['보유세', monthlyTax, 'bg-ink'],
+    ['관리비', mgmt, 'bg-ink/35'],
+  ];
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-3">
+        <NumberInput
+          id="ratio"
+          label="공시가격 ÷ 시세"
+          unit="%"
+          value={ratio}
+          step={1}
+          onChange={(v) => setRatio(Math.min(100, v))}
+          help={<Help term="공시가격">보유세는 시세가 아니라 정부가 정한 공시가격으로 매깁니다. 아파트 공시가격은 보통 시세의 70% 안팎입니다. 실제 공시가격을 알면 비율을 맞춰 주세요.</Help>}
+        />
+        <MoneyInput id="mgmt" label="월 관리비" value={mgmt} onChange={setMgmt} steps={[5, 10]} />
+        <p className="text-[13px] text-mute">추정 공시가격 {won(t.assessed)}</p>
+      </div>
+      <div>
+        <p className="text-sm text-mute">집을 갖고 사는 데 드는 매달 돈</p>
+        <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">
+          {won(monthlyTotal)}원 <span className="text-[0.5em] font-bold text-mute">월소득의 {monthlyIncome > 0 ? ((monthlyTotal / monthlyIncome) * 100).toFixed(0) : 0}%</span>
+        </p>
+        <div className="my-3 flex h-6 overflow-hidden rounded-md" aria-hidden>
+          {parts.map(([k, v, c]) => (
+            <div key={k} className={c} style={{ flexGrow: v }} />
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
+          {parts.map(([k, v, c]) => (
+            <span key={k}>
+              <i className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-sm ${c}`} />
+              {k} {won(v)}
+            </span>
+          ))}
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
+                <th className="py-1.5">보유세 (1년)</th>
+                <th className="py-1.5 text-right">금액</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([k, v]) => (
+                <tr key={k} className="border-b border-line">
+                  <td className="py-1.5">{k}</td>
+                  <td className="num py-1.5 text-right">{won(v)}</td>
+                </tr>
+              ))}
+              <tr className="font-bold">
+                <td className="py-1.5">합계</td>
+                <td className="num py-1.5 text-right">{won(t.total)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[13px] text-mute">
+          1세대 1주택 기준({t.property.special ? '재산세 특례세율 적용' : '공시가격 9억 초과라 특례세율 없음'}, 종부세 공제 {won(TAX_2026.comprehensive.deduction)}). 세부담 상한과 고령자·장기보유 세액공제는 빼서 실제보다 조금 높게 나올 수 있어요.
+          2027년부터 실거주 1주택 종부세 공제가 14억으로 오르고 공정시장가액비율 하한이 70%로 바뀝니다.
+        </p>
+      </div>
+    </div>
+  );
+}
