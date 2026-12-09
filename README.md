@@ -73,3 +73,84 @@ pnpm --filter @homeready/engine test
 세금 규칙은 `src/rules/tax.ts`(2026년 귀속), 정책대출은 `src/rules/policy.ts`에 있다. 2027년부터 실거주 1주택 종부세 공제 14억, 공정시장가액비율 하한 70%로 바뀌므로 시행령이 나오면 규칙을 추가한다.
 
 계산 결과는 참고용이다. 실제 한도는 은행 심사에 따라 달라진다.
+
+## CI / CD
+
+| 언제 | 워크플로 | 하는 일 |
+|------|----------|---------|
+| `main` 푸시(머지), PR | `CI` | 엔진 테스트, 타입 검사, `next build` |
+| `vX.Y.Z` 태그 푸시 | `Release image` | 테스트 후 arm64 이미지를 `registry.gitlab.com/riroan/riroan/homeready:vX.Y.Z` 로 푸시 |
+| `Release image` 성공 | `Deploy` | 쿠버네티스 Deployment 이미지를 그 태그로 바꾸고 롤아웃 완료까지 대기 |
+
+릴리스:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+Actions 에서 `Deploy` 를 수동 실행하면서 예전 태그를 넣으면 롤백이 된다.
+
+### GitHub 설정 (Settings → Secrets and variables → Actions)
+
+| 종류 | 이름 | 값 |
+|------|------|----|
+| Repository secret | `GITLAB_REGISTRY_USERNAME` | GitLab 사용자 (BeRich와 같은 값) |
+| Repository secret | `GITLAB_REGISTRY_TOKEN` | `write_registry` 권한 토큰 |
+| Environment `production` secret | `KUBE_CONFIG` | 아래에서 만드는 kubeconfig 내용 (base64 아님) |
+| Variable (선택) | `K8S_NAMESPACE`, `K8S_DEPLOYMENT`, `K8S_CONTAINER` | 기본값 모두 `homeready` |
+
+### 쿠버네티스 최초 설치
+
+매니페스트는 `deploy/k8s/` 에 있다. 앱은 상태가 없고 환경변수도 필요 없다.
+
+```bash
+# 1) 네임스페이스
+kubectl apply -f deploy/k8s/namespace.yaml
+
+# 2) GitLab 레지스트리 pull secret (read_registry 권한 토큰)
+kubectl -n homeready create secret docker-registry gitlab-registry \
+  --docker-server=registry.gitlab.com \
+  --docker-username=<사용자> --docker-password=<토큰>
+
+# 3) 나머지 전부
+kubectl apply -k deploy/k8s
+```
+
+- 첫 배포 전에는 `deployment.yaml` 의 이미지 태그(`v0.1.0`)가 아직 없으니 파드가 `ImagePullBackOff` 상태로 기다린다. 태그를 한 번 푸시하면 `Deploy` 가 바꿔 준다.
+- `RollingUpdate`(`maxUnavailable: 0`)라 새 파드가 `/healthz` 에 응답한 뒤 옛 파드를 내린다.
+- Service 는 ClusterIP(`homeready:3000`)다. 외부 접속은 `deploy/k8s/ingress.example.yaml` 을 복사해 host 와 ingressClassName 을 고쳐 적용하거나 `kubectl port-forward` 를 쓴다.
+
+### 배포용 kubeconfig
+
+`deployer-rbac.yaml` 의 `github-deployer` 계정은 homeready Deployment 의 이미지만 바꿀 수 있다.
+
+```bash
+SERVER=https://<외부에서 접속 가능한 API 서버 주소>:6443
+TOKEN=$(kubectl -n homeready get secret github-deployer-token -o jsonpath='{.data.token}' | base64 -d)
+CA=$(kubectl -n homeready get secret github-deployer-token -o jsonpath='{.data.ca\.crt}')
+[ -n "$TOKEN" ] && [ -n "$CA" ] || echo "토큰/CA 가 비어 있음 — deployer-rbac.yaml 적용 여부 확인"
+cat > deployer.kubeconfig <<EOF2
+apiVersion: v1
+kind: Config
+clusters:
+  - name: homeready
+    cluster: { server: $SERVER, certificate-authority-data: $CA }
+users:
+  - name: github-deployer
+    user: { token: $TOKEN }
+contexts:
+  - name: homeready
+    context: { cluster: homeready, user: github-deployer, namespace: homeready }
+current-context: homeready
+EOF2
+kubectl --kubeconfig deployer.kubeconfig -n homeready auth can-i patch deployment/homeready   # yes 가 나와야 한다
+```
+
+이 파일 내용을 `production` 환경의 `KUBE_CONFIG` 시크릿으로 넣는다. GitHub 러너가 API 서버에 접속할 수 없으면 그 네트워크에 self-hosted runner 를 두고 `deploy.yml` 의 `runs-on` 을 `self-hosted` 로 바꾼다.
+
+### 로컬에서 이미지 확인
+
+```bash
+docker build -f apps/web/Dockerfile -t homeready .
+docker run --rm -p 3000:3000 homeready   # http://localhost:3000, 헬스체크 /healthz
+```

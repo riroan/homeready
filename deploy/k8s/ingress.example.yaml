@@ -1,0 +1,19 @@
+# 외부에서 접속하려면 이 파일을 복사해 host 와 ingressClassName 을 클러스터에 맞게 고친 뒤
+# kubectl -n homeready apply -f ingress.yaml 로 적용한다 (kustomization 에는 넣지 않았다).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: homeready
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: homeready.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: homeready
+                port:
+                  name: http

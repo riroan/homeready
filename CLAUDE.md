@@ -8,3 +8,4 @@
 - 검사: `pnpm --filter @homeready/engine test`, `pnpm --filter web typecheck`, `pnpm --filter web build`
 - 나중에 Moneger(riroan/moneger), BeRich(riroan/BeRich)와 통합할 예정이므로 스택은 Moneger와 맞춘다 (Next.js, TypeScript, Tailwind 4).
 - 범위: 지금은 매수 후 1주택(무주택, 처분조건부 1주택)만 화면에 노출한다. 다주택(oneHomeKeep, multiHome)은 엔진에만 남겨 둔다.
+- 배포: `main` 머지 → CI, `vX.Y.Z` 태그 → 이미지 빌드(GitLab 레지스트리, arm64) → 쿠버네티스 롤아웃. 설정은 README "CI / CD", 매니페스트는 `deploy/k8s`.

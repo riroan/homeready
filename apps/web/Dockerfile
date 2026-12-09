@@ -1,0 +1,33 @@
+# 빌드 단계는 러너 아키텍처(amd64)에서 그대로 돌리고, 실행 이미지만 대상 아키텍처(arm64)로 만든다.
+# Next.js standalone 결과물은 순수 JS라 아키텍처와 무관하다 (네이티브 모듈 없음).
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
+RUN corepack enable pnpm
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY apps/web/package.json ./apps/web/
+COPY packages/engine/package.json ./packages/engine/
+RUN pnpm install --frozen-lockfile
+
+COPY packages ./packages
+COPY apps/web ./apps/web
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm --filter web build
+
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    TZ=Asia/Seoul
+
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
+
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
+
+USER nextjs
+EXPOSE 3000
+CMD ["node", "apps/web/server.js"]
