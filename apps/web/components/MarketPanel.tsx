@@ -157,6 +157,8 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
   const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6`);
   const c = load?.state === 'ok' ? load.data.complexes?.find((x) => sameComplex(w.key, x)) : undefined;
   const top = c ? topArea(c) : undefined;
+  // 가장 최근 거래가 그 면적 중앙값보다 8% 넘게 낮으면 (거래 3건 이상)
+  const dip = top && top.count >= 3 && top.median > 0 && top.last[3] / top.median - 1 <= -0.08 ? top.last[3] / top.median - 1 : null;
   const since = top && w.base && w.base.areaM2 === top.areaM2 && w.base.median > 0 ? top.median / w.base.median - 1 : null;
   return (
     <li className="flex items-center gap-3 py-2.5">
@@ -168,6 +170,11 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
           {load?.state === 'ok' && !c && ' · 최근 6개월 거래 없음'}
           {top && ` · 전용 ${top.areaM2}㎡ ${top.count}건`}
         </span>
+        {dip !== null && (
+          <span className="num block text-[12px] font-bold text-ok">
+            {`${top!.last[0].slice(5).replace('-', '.')} 거래가 중앙값보다 ${Math.round(-dip * 100)}% 낮아요`}
+          </span>
+        )}
       </button>
       {top && (
         <span className="flex-none text-right">

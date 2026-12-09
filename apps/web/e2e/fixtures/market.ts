@@ -95,7 +95,8 @@ export function detail(lawd: string) {
         `2026-${String(11 - (i % 5)).padStart(2, '0')}-${String(10 + (i % 15)).padStart(2, '0')}`,
         i % 2 ? 84.97 : 59.92,
         2 + i,
-        Math.round(lv * (i % 2 ? 98_000 : 70_000) + i * 300),
+        // 첫 단지의 가장 최근 59㎡ 거래는 10% 싸게 (관심 단지 알림용)
+        Math.round((lv * (i % 2 ? 98_000 : 70_000) + i * 300) * (k === 0 && i === 0 ? 0.9 : 1)),
       ]),
     })),
   };

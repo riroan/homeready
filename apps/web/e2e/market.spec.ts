@@ -199,6 +199,7 @@ test('관심 단지: 담은 뒤 가격 변화', async ({ page }) => {
   );
   await openMarket(page);
   await expect(page.getByRole('region', { name: '관심 단지' }).getByText(/담은 뒤 \+\d+\.\d%/)).toBeVisible();
+  await expect(page.getByRole('region', { name: '관심 단지' }).getByText(/11\.10 거래가 중앙값보다 1\d% 낮아요/)).toBeVisible();
 });
 
 test('실거래가: 월별 거래량', async ({ page }) => {
