@@ -371,3 +371,109 @@ export function RegionComparePanel({ input, rules }: { input: PurchaseInput; rul
     </div>
   );
 }
+
+/* ───────── 매달 진행 기록 ───────── */
+interface LogEntry {
+  /** YYYY-MM */
+  month: string;
+  cash: number;
+  needed: number;
+  stage: ReadinessStage;
+}
+const LOG_KEY = 'homeready.progress.v1';
+
+export function ProgressLog({ cash, needed, stage }: { cash: number; needed: number; stage: ReadinessStage }) {
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LOG_KEY);
+      if (raw) setLog(JSON.parse(raw) as LogEntry[]);
+    } catch {
+      /* 무시 */
+    }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify(log));
+    } catch {
+      /* 무시 */
+    }
+  }, [log, loaded]);
+
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const recordedThisMonth = log.some((e) => e.month === month);
+  const record = () =>
+    setLog((l) => [...l.filter((e) => e.month !== month), { month, cash, needed, stage }].sort((a, b) => a.month.localeCompare(b.month)).slice(-60));
+  const first = log[0];
+  const last = log.at(-1);
+  const months = first && last ? Math.max(1, monthsBetween(first.month, last.month)) : 0;
+  const perMonth = first && last && months > 0 ? (last.cash - first.cash) / months : 0;
+  const gap = Math.max(0, needed - cash);
+  const eta = perMonth > 0 && gap > 0 ? Math.ceil(gap / perMonth) : null;
+
+  return (
+    <div className="mt-8 border-t border-line pt-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold">매달 진행 기록</h3>
+          <p className="mt-1 text-sm text-mute">한 달에 한 번 보유 현금을 기록하면 실제로 얼마나 모으고 있는지 보여 줍니다. 이 기기에만 저장됩니다.</p>
+        </div>
+        <button type="button" onClick={record} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
+          {recordedThisMonth ? `${month} 기록 고치기` : `${month} 기록하기`} ({won(cash)})
+        </button>
+      </div>
+      {log.length >= 2 && (
+        <div className="mt-4">
+          <p className="mb-2 text-[15px]">
+            {months}개월 동안 한 달 평균 <b className="num">{perMonth >= 0 ? '+' : '−'}{won(Math.abs(perMonth))}</b>
+            {eta !== null ? (
+              <>
+                {' '}· 이 속도면 <b className="num text-brick">{Math.floor(eta / 12) > 0 ? `${Math.floor(eta / 12)}년 ` : ''}{eta % 12}개월</b> 뒤 필요 현금에 닿습니다
+              </>
+            ) : gap <= 0 ? (
+              ' · 필요 현금을 모았습니다'
+            ) : (
+              ''
+            )}
+          </p>
+          <LineChart
+            xLabels={log.map((e) => e.month.slice(2).replace('-', '.'))}
+            format={(v) => won(v)}
+            height={200}
+            series={[
+              { label: '보유 현금', values: log.map((e) => e.cash), color: 'var(--color-brick)', area: true },
+              { label: '필요 현금', values: log.map((e) => e.needed), color: 'var(--color-ink)', dashed: true },
+            ]}
+          />
+        </div>
+      )}
+      {log.length > 0 && (
+        <details className="mt-2 text-sm">
+          <summary className="flex min-h-11 cursor-pointer items-center font-bold">기록 {log.length}개</summary>
+          <ul className="grid gap-1">
+            {[...log].reverse().map((e) => (
+              <li key={e.month} className="flex items-center justify-between gap-3 border-b border-line py-1.5">
+                <span className="num">{e.month}</span>
+                <span className="num">{won(e.cash)} / {won(e.needed)}</span>
+                <span className="text-mute">{e.stage}단계</span>
+                <button type="button" onClick={() => setLog((l) => l.filter((x) => x.month !== e.month))} className="min-h-9 px-2 text-mute underline" aria-label={`${e.month} 기록 지우기`}>
+                  지우기
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function monthsBetween(a: string, b: string) {
+  const [ay, am] = a.split('-').map(Number);
+  const [by, bm] = b.split('-').map(Number);
+  return (by! - ay!) * 12 + (bm! - am!);
+}

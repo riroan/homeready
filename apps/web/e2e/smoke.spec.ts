@@ -85,3 +85,25 @@ test('키보드: 화살표로 탭 이동', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: '한도 늘리기' })).toBeFocused();
 });
+
+test('진행 기록: 지난 기록으로 한 달 평균과 도달 시점', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('homeready.calculator.v2', '{}');
+    // 6개월 동안 3,000만 → 한 달 500만
+    localStorage.setItem(
+      'homeready.progress.v1',
+      JSON.stringify([
+        { month: '2020-01', cash: 32_000, needed: 55_795, stage: 3 },
+        { month: '2020-07', cash: 35_000, needed: 55_795, stage: 3 },
+      ]),
+    );
+  });
+  await page.goto('/');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '저축 로드맵' }).click();
+  await expect(page.getByText('한 달 평균')).toContainText('+500만');
+  // 부족 2억 795만 ÷ 500만 = 42개월 → 3년 6개월
+  await expect(page.getByText('한 달 평균')).toContainText('3년 6개월');
+  await page.getByRole('button', { name: /기록하기/ }).click();
+  await expect(page.getByText(/기록 3개/)).toBeVisible();
+});

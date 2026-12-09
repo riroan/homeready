@@ -22,7 +22,7 @@ import { Help, MoneyInput, NumberInput, Select, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
 import { QuickStart } from './QuickStart';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
-import { ChecklistPanel, PrepayPanel, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
+import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type SaleState } from './panels2';
 
 type Mode = 'forward' | 'reverse';
@@ -612,7 +612,12 @@ export default function Calculator() {
           )}
           {activeTab === 'subscription' && <SubscriptionPanel />}
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} />}
-          {activeTab === 'savings' && <SavingsPanel input={effectiveInput} rules={rules} />}
+          {activeTab === 'savings' && (
+            <>
+              <SavingsPanel input={effectiveInput} rules={rules} />
+              <ProgressLog cash={input.cash} needed={result.cashNeeded} stage={ready.stage} />
+            </>
+          )}
           {activeTab === 'compare' && <RegionComparePanel input={input} rules={rules} />}
           {activeTab === 'compare' && (
             <ComparePanel
