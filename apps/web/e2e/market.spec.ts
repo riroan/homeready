@@ -113,3 +113,14 @@ test('실거래가: 기간 1년', async ({ page }) => {
   await page.getByRole('group', { name: '기간' }).getByRole('button', { name: '1년' }).click();
   await expect(page.getByRole('heading', { name: /노원구 최근 1년/ })).toBeVisible();
 });
+
+test('실거래가: 지도 면적 고르기', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  const first = page.getByRole('button', { name: /^1\s/ });
+  const before = await first.innerText();
+  await page.locator('#market-map-band').click();
+  await page.getByRole('option', { name: '85㎡ 초과' }).click();
+  await expect(page.getByText(/최근 85㎡ 초과 거래 중/)).toBeVisible();
+  await expect(first).not.toHaveText(before);
+});

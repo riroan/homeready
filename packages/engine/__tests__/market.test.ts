@@ -70,6 +70,8 @@ describe('분위수와 살 수 있는 비율', () => {
     expect(o).toMatchObject({ code: '11350', count: 4, medianMid: 110_000 });
     expect(o.q[0]).toBe(70_000);
     expect(o.q[20]).toBe(150_000);
+    expect(o.bands?.small).toMatchObject({ count: 2, q: expect.arrayContaining([70_000, 82_500]) });
+    expect(o.bands?.large.count).toBe(1);
   });
 });
 

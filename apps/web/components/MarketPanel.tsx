@@ -165,6 +165,7 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   onUsePrice: (t: Trade) => void;
 }) {
   const [colorBy, setColorBy] = useState<ColorBy>('share');
+  const [mapBand, setMapBand] = useState<AreaBand | 'all'>('all');
   const [months, setMonths] = useState<6 | 12>(6);
   const [focus, setFocus] = useState<string | null>(null);
   const [watch, setWatch] = useWatchlist();
@@ -186,11 +187,12 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   const values = useMemo(() => {
     const out = new Map<string, number>();
     for (const [code, d] of byCode) {
-      if (d.count === 0) continue;
-      out.set(code, colorBy === 'share' ? shareAtOrBelow(d.q, maxPrice) : d.medianPerPyeong);
+      const x = mapBand === 'all' ? d : d.bands?.[mapBand];
+      if (!x || x.count === 0) continue;
+      out.set(code, colorBy === 'share' ? shareAtOrBelow(x.q, maxPrice) : x.medianPerPyeong);
     }
     return out;
-  }, [byCode, colorBy, maxPrice]);
+  }, [byCode, colorBy, maxPrice, mapBand]);
   // 평당가는 구간을 데이터 분위로 나눈다, 비율은 0~100%를 고르게
   const cuts = useMemo(() => {
     if (colorBy === 'share') return Array.from({ length: BINS - 1 }, (_, i) => (i + 1) / BINS);
@@ -237,7 +239,9 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
               </button>
             ))}
           </div>
-          {overview?.state === 'ok' && (
+        </div>
+        {overview?.state === 'ok' && (
+          <div className="mt-3 flex flex-wrap gap-3">
             <div className="w-44">
               <Select
                 id="market-color"
@@ -247,11 +251,20 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
                 onChange={setColorBy}
               />
             </div>
-          )}
-        </div>
+            <div className="w-40">
+              <Select
+                id="market-map-band"
+                label="면적"
+                value={mapBand}
+                options={[['all', '전체'], ['small', '60㎡ 이하'], ['mid', '60~85㎡'], ['large', '85㎡ 초과']]}
+                onChange={setMapBand}
+              />
+            </div>
+          </div>
+        )}
         {overview?.state === 'ok' && colorBy === 'share' && (
           <p className="mt-1 text-sm text-mute">
-            최대 <b className="num text-ink">{won(maxPrice)}</b> 기준, 최근 거래 중 이 가격 이하의 비율
+            최대 <b className="num text-ink">{won(maxPrice)}</b> 기준, 최근 {mapBand === 'all' ? '' : `${AREA_BANDS[mapBand].short} `}거래 중 이 가격 이하의 비율
           </p>
         )}
 

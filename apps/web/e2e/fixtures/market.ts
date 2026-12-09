@@ -29,6 +29,12 @@ export function overview(region = 'seoul') {
         medianPerPyeong: Math.round(4_000 * lv),
         medianMid: Math.round(base * 1.1),
         q: Array.from({ length: 21 }, (_, i) => Math.round(base * (0.45 + i * 0.06))),
+        bands: Object.fromEntries(
+          (['small', 'mid', 'large'] as const).map((b, k) => [
+            b,
+            { count: 60, medianPerPyeong: Math.round(4_000 * lv * (1 + k * 0.05)), q: Array.from({ length: 21 }, (_, i) => Math.round(base * (0.35 + k * 0.35 + i * 0.04))) },
+          ]),
+        ),
       };
     }),
   };

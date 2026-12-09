@@ -204,16 +204,23 @@ export interface DistrictOverview {
   medianMid: number;
   /** 매매가 분위수 (5% 간격) */
   q: number[];
+  /** 면적대별 같은 요약 (지도에서 면적을 골랐을 때) */
+  bands?: Record<AreaBand, { count: number; medianPerPyeong: number; q: number[] }>;
 }
 
 export function districtOverview(code: string, trades: Trade[]): DistrictOverview {
   const s = summarizeTrades(trades, 0);
+  const band = (b: AreaBand) => {
+    const ts = trades.filter((t) => bandOf(t.areaM2) === b);
+    return { count: ts.length, medianPerPyeong: Math.round(summarizeTrades(ts, 0).medianPerPyeong), q: quantiles(ts.map((t) => t.price)).map(Math.round) };
+  };
   return {
     code,
     count: s.count,
     medianPerPyeong: Math.round(s.medianPerPyeong),
     medianMid: Math.round(s.bands.mid.median),
     q: quantiles(trades.map((t) => t.price)).map(Math.round),
+    bands: { small: band('small'), mid: band('mid'), large: band('large') },
   };
 }
 
