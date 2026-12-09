@@ -8,6 +8,10 @@ test('내 데이터: 내보낸 파일을 가져오면 조건이 돌아온다', a
   await page.goto('/');
   await page.locator('#cash').fill('41000');
   await page.locator('#cash').blur();
+  // 저장이 끝난 뒤 내보낸다 (휴대폰 화면에서 가끔 저장보다 먼저 눌려 예전 값이 나갔다)
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('homeready.calculator.v2') ?? '{}').input?.cash))
+    .toBe(41000);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '내보내기' }).click()]);
   const path = await download.path();
   const json = JSON.parse(readFileSync(path!, 'utf8'));
