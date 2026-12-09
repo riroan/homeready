@@ -338,6 +338,7 @@ export default function Calculator() {
           onDone={(v) => {
             setState((s) => ({
               ...s,
+              leaseDeposit: v.leaseDeposit,
               mode: 'reverse',
               province: v.province,
               district: v.district,

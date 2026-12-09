@@ -10,6 +10,8 @@ export interface QuickStartValues {
   owner: OwnerStatus;
   cash: number;
   annualIncome: number;
+  /** 잔금일에 돌려받을 전세 보증금 */
+  leaseDeposit: number;
 }
 
 const OWNER_CHOICES: Array<[OwnerStatus, string]> = [
@@ -25,6 +27,8 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
   const [owner, setOwner] = useState<OwnerStatus>('firstTime');
   const [cash, setCash] = useState(20_000);
   const [income, setIncome] = useState(6_000);
+  const [renting, setRenting] = useState(false);
+  const [lease, setLease] = useState(30_000);
   const districts = districtsOf(province);
   return (
     <section aria-labelledby="qs-h" className="rounded-2xl border-2 border-ink bg-panel p-5">
@@ -34,7 +38,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
         className="mt-4 grid gap-3.5 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
-          onDone({ province, district, owner, cash, annualIncome: income });
+          onDone({ province, district, owner, cash, annualIncome: income, leaseDeposit: renting ? Math.max(0, lease) : 0 });
         }}
       >
         <Select
@@ -68,7 +72,14 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
             ))}
           </div>
         </fieldset>
-        <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+        <div className="grid content-start gap-2">
+          <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+            <input type="checkbox" checked={renting} onChange={(e) => setRenting(e.target.checked)} className="h-5 w-5 shrink-0 accent-ink" />
+            <span className="min-w-0">지금 전세로 살고 있어요 (보증금은 잔금에 보태요)</span>
+          </label>
+          {renting && <MoneyInput id="qs-lease" label="돌려받을 전세 보증금" value={lease} onChange={setLease} />}
+        </div>
         <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} steps={[500, 1_000]} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button type="submit" className="min-h-12 rounded-lg bg-brick px-6 text-[16px] font-bold text-white">

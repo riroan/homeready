@@ -291,3 +291,14 @@ test('정책대출: 받을 수 있는 상품은 그 대출로 살 때 현금·�
   await expect(page.getByText('이 대출로 사면 필요한 현금').first()).toBeVisible();
   await expect(page.getByText('연 3% 30년 원리금균등 가정')).toBeVisible();
 });
+
+test('첫 방문: 전세 사는 중이면 보증금도 넣어 계산', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.locator('#qs-cash').fill('10000');
+  await page.getByLabel('지금 전세로 살고 있어요').check();
+  await page.locator('#qs-lease').fill('25000');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.locator('#leaseDeposit')).toHaveValue('25000');
+  await expect(page.getByText('합계 3억 5,000만원으로 계산 중')).toBeVisible();
+});
