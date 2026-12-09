@@ -455,8 +455,8 @@ export default function Calculator() {
             options={[['bank', '은행 (DSR 40%)'], ['nonBank', '2금융권 (DSR 50%)']] as const}
             onChange={(v) => set('lender', v)}
           />
-          <MoneyInput id="maxMonthly" label="한 달 상환 상한 (선택)" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 집값을 계산해요. 0이면 따지지 않아요.</Help>} />
-          <MoneyInput id="moving" label="이사·입주 비용 (선택)" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 집값에 반영돼요.</Help>} />
+          <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 집값을 계산해요. 0이면 따지지 않아요.</Help>} />
+          <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 집값에 반영돼요.</Help>} />
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
@@ -536,7 +536,7 @@ export default function Calculator() {
             {(Object.keys(result.limits) as LimitKind[]).filter((k) => k !== 'budget' || Number.isFinite(result.limits.budget)).map((k) => {
               const v = result.limits[k];
               const bind = k === result.binding;
-              const label = k === 'ltv' ? `LTV ${result.ltvPct}%` : k === 'dsr' ? `DSR ${result.dsrLimitPct}%` : k === 'budget' ? '월 상환 상한' : '총액 한도';
+              const label = k === 'ltv' ? `LTV ${result.ltvPct}%` : k === 'dsr' ? `DSR ${result.dsrLimitPct}%` : k === 'budget' ? '상환 상한' : '총액 한도';
               return (
                 <div key={k} className="grid grid-cols-[5.5em_minmax(0,1fr)_6.5em] items-center gap-3 text-sm sm:grid-cols-[7em_minmax(0,1fr)_7em]">
                   <span className={bind ? 'font-extrabold text-brick' : ''}>{label}</span>
@@ -639,6 +639,9 @@ export default function Calculator() {
             </button>
             <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink disabled:opacity-40">
               비교에 추가
+            </button>
+            <button type="button" onClick={() => toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
+              도구 {TABS.length}가지 보기 ↓
             </button>
             <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
               인쇄·PDF 저장

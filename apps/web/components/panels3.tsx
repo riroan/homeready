@@ -294,7 +294,7 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
   today.setHours(0, 0, 0, 0);
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div className="grid content-start gap-3">
+      <div className="grid content-start gap-3 lg:sticky lg:top-4 lg:self-start">
         <div>
           <label htmlFor="ck-contract" className="mb-1 flex items-center gap-1 text-sm text-mute">계약일 (예정)</label>
           <input

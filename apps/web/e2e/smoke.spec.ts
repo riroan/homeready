@@ -250,7 +250,7 @@ test('한 달 상환 상한을 넣으면 그 상한이 대출을 정한다', asy
   await expect(page.getByText('DSR이 결정').first()).toBeVisible();
   await page.locator('#maxMonthly').fill('100');
   await expect(page.getByText('내 월 상환 상한이 결정').first()).toBeVisible();
-  await expect(page.getByText('월 상환 상한', { exact: true })).toBeVisible();
+  await expect(page.getByText('상환 상한', { exact: true })).toBeVisible();
 });
 
 test('전월세 vs 매수: 전세 쪽에도 중개보수가 들어간다', async ({ page }) => {
