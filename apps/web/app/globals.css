@@ -10,7 +10,7 @@
   --color-brick-soft: #f6d9d2;
   --color-ok: #2f6b3a;
   --color-warn: #9a5b00;
-  --font-sans: var(--font-noto), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {

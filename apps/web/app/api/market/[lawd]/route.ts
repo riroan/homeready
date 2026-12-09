@@ -1,5 +1,5 @@
 import { LAWD_CODES, groupByComplex, summarizeJeonse, summarizeTrades } from '@homeready/engine';
-import { VALID_LAWD, clampMonths, errorResponse, fetchRentsOrNull, fetchTrades } from '@/lib/molit';
+import { VALID_LAWD, clampMonths, dataAsOf, errorResponse, fetchRentsOrNull, fetchTrades } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +16,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
       {
         lawd,
         months,
+        asOf: dataAsOf('trade', lawd, months),
         summary: summarizeTrades(trades, 30),
         jeonse: rents ? summarizeJeonse(rents, trades) : null,
         // 단지 찾기용. 단지마다 최근 40건까지만

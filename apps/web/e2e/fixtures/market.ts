@@ -61,6 +61,7 @@ export function detail(lawd: string) {
   return {
     lawd,
     months: 6,
+    asOf: '2026-12-09T04:05:00.000Z',
     summary: {
       count: 180,
       medianPerPyeong: Math.round(4_000 * lv),

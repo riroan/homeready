@@ -13,6 +13,7 @@ test('실거래가: 지도에서 구를 고르면 지역과 시세가 바뀐다'
   await openMarket(page);
   // 기본 지역(노원구) 시세
   await expect(page.getByRole('heading', { name: /노원구 최근 6개월/ })).toBeVisible();
+  await expect(page.getByText('국토교통부 자료 12월 9일 13:05에 받음')).toBeVisible();
   await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^강남구/ }).click();
   await expect(page.getByRole('heading', { name: /강남구 최근 6개월/ })).toBeVisible();
   await expect(page.locator('#district')).toContainText('강남구');

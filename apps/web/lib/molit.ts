@@ -33,7 +33,7 @@ function keyParam(): string {
 }
 
 /** ok: 마지막으로 성공한 값 (새로 받다 실패하면 이걸 대신 준다) */
-const cache = new Map<string, { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[] }>();
+const cache = new Map<string, { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[]; okAt?: number }>();
 
 async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<Row<K>[]> {
   const out: Row<K>[] = [];
@@ -55,16 +55,19 @@ export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, n
   const hit = cache.get(k);
   if (hit && now - hit.at < hit.ttl) return hit.value as Promise<Row<K>[]>;
   const stale = hit?.ok;
+  const staleAt = hit?.okAt;
   const current = ymd >= recentDealMonths(2)[0]!; // 이번 달·지난달은 신고가 계속 들어온다
-  const entry: { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[] } = {
+  const entry: { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[]; okAt?: number } = {
     at: now,
     ttl: current ? TTL_CURRENT : TTL_PAST,
     ok: stale,
+    okAt: staleAt,
     value: Promise.resolve([]),
   };
   entry.value = fetchMonthUncached(kind, lawd, ymd).then(
     (rows) => {
       entry.ok = rows;
+      entry.okAt = Date.now();
       return rows;
     },
     (e: unknown) => {
@@ -81,6 +84,17 @@ export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, n
   cache.set(k, entry);
   if (cache.size > 2000) cache.delete(cache.keys().next().value!);
   return entry.value as Promise<Row<K>[]>;
+}
+
+/** 최근 n개월 자료 중 가장 오래전에 받은 시각 (받은 적 없으면 null) */
+export function dataAsOf(kind: Kind, lawd: string, months: number): string | null {
+  let min = Infinity;
+  for (const ymd of recentDealMonths(months)) {
+    const at = cache.get(`${kind}:${lawd}:${ymd}`)?.okAt;
+    if (at === undefined) return null;
+    min = Math.min(min, at);
+  }
+  return Number.isFinite(min) ? new Date(min).toISOString() : null;
 }
 
 /** 동시에 n개까지만 실행 */

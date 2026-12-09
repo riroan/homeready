@@ -186,7 +186,7 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
 }
 
 type ColorBy = 'share' | 'perPyeong';
-type DetailData = { months: number; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
+type DetailData = { months: number; asOf?: string | null; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
 /** 지도 라벨: '강남구' → '강남', '성남시 분당구' → '분당', '중구'는 그대로 */
 const shortName = (n: string) => {
@@ -208,6 +208,9 @@ const eunNeun = (w: string) => {
   const c = w.charCodeAt(w.length - 1) - 0xac00;
   return c >= 0 && c < 11172 && c % 28 !== 0 ? '은' : '는';
 };
+/** '12월 9일 13:05' (한국 시간) */
+const asOfLabel = (iso: string) =>
+  new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
 
@@ -583,6 +586,11 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
               </div>
             ))}
           </dl>
+          {load.data.asOf && (
+            <p className="mt-1 text-xs text-mute">
+              국토교통부 자료 <time dateTime={load.data.asOf}>{asOfLabel(load.data.asOf)}</time>에 받음
+            </p>
+          )}
           <p className="mt-3 text-sm text-mute">
             거래 <b className="num text-ink">{s.count}</b>건 · 평당 <b className="num text-ink">{won(s.medianPerPyeong)}</b>
             {change !== null && (
