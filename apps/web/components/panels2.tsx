@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import {
+  annualPayment,
   checkPolicyLoans,
   formatManwon as won,
   holdingTax,
@@ -141,6 +142,23 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
                   ))}
                 </ul>
               )}
+              {c.eligible && c.amount > 0 && (() => {
+                // 정책대출은 은행 주담대와 함께 받을 수 없어 이 대출만 쓴다고 본다
+                const years = Math.min(input.termYears, 30);
+                const monthly = annualPayment(c.amount, c.product.typicalRatePct, years) / 12;
+                const cash = Math.max(0, input.price - c.amount) + result.costs.total;
+                const dCash = cash - result.cashNeeded;
+                const dMonthly = monthly - result.monthlyPayment;
+                return (
+                  <p className="mt-2 rounded-lg bg-stone px-3 py-2 text-sm tabular-nums">
+                    이 대출로 사면 필요한 현금 <b>{won(cash)}</b>
+                    {Math.abs(dCash) >= 1 && <span className={dCash > 0 ? 'text-brick' : 'text-ok'}> ({dCash > 0 ? '+' : '−'}{won(Math.abs(dCash))})</span>}
+                    , 월 상환 <b>{won(monthly)}</b>
+                    {Math.abs(dMonthly) >= 1 && <span className={dMonthly > 0 ? 'text-brick' : 'text-ok'}> ({dMonthly > 0 ? '+' : '−'}{won(Math.abs(dMonthly))})</span>}
+                    <span className="block text-[13px] text-mute">괄호는 지금 계산(일반 주담대)과의 차이 · 연 {c.product.typicalRatePct}% {years}년 원리금균등 가정</span>
+                  </p>
+                );
+              })()}
               {onTryPrice && priceOnly.has(c.product.id) && (
                 <button type="button" onClick={() => onTryPrice(c.priceLimit)} className="mt-2 min-h-11 rounded-lg border border-ink px-3 text-sm font-bold hover:bg-ink hover:text-stone">
                   {won(c.priceLimit)} 집이면 가능 · 이 값으로 계산

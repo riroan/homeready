@@ -23,6 +23,8 @@ export interface PolicyProduct {
   maxAreaM2?: number;
   /** 대략의 금리 범위 (안내용) */
   rateNote: string;
+  /** 비교 계산용 가정 금리 (rateNote 범위의 가운데쯤, 실제 금리는 소득·만기·우대에 따라 다름) */
+  typicalRatePct: number;
   notes: string[];
   officialSite: string;
 }
@@ -40,6 +42,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     requiresNewborn: true,
     maxAreaM2: 85,
     rateNote: '연 1%대 후반~4%대, 소득과 만기에 따라 다름',
+    typicalRatePct: 3.0,
     notes: ['대출 신청일 기준 2년 안에 출산(입양)한 무주택 가구', '수도권은 전용 85㎡ 이하'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
   },
@@ -55,6 +58,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     requiresNewborn: false,
     maxAreaM2: 85,
     rateNote: '연 2%대 중반~4%대 초반, 소득과 만기에 따라 다름 (2026년 말)',
+    typicalRatePct: 3.3,
     notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
   },
@@ -70,12 +74,13 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     requiresNewborn: false,
     // 2026년 12월 아낌e-보금자리론 연 5.0~5.3% (우대금리 최대 1.0%p 별도), 2026년 여섯 번 인상 (언론 보도)
     rateNote: '연 4%대 후반~5%대 고정금리 (2026년 12월, 우대금리 별도)',
+    typicalRatePct: 5.0,
     notes: ['처분조건부 1주택도 가능', '만기까지 고정금리'],
     officialSite: '한국주택금융공사 (hf.go.kr)',
   },
 ];
 
-export const POLICY_VERIFY = ['income', 'priceLimit', 'cap', 'netAssetLimit', 'rateNote'];
+export const POLICY_VERIFY = ['income', 'priceLimit', 'cap', 'netAssetLimit', 'rateNote', 'typicalRatePct'];
 
 /** 정책대출의 LTV: 생애최초는 지방 80%, 그 밖은 70% */
 export const POLICY_LTV = { firstTimeLocal: 80, default: 70 };

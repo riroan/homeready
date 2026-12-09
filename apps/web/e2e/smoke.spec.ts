@@ -281,3 +281,13 @@ test('돌려받을 전세 보증금은 잔금에 보태고 계약금에는 못 �
   await expect(page.getByText('이날 돌려받는 전세 보증금 6억을 보태요.')).toBeVisible();
   await expect(page.getByText('여기서 현금이 4,000만 모자라요. 전세 보증금은 잔금일에야')).toBeVisible();
 });
+
+test('정책대출: 받을 수 있는 상품은 그 대출로 살 때 현금·월 상환을 보여 준다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('tab', { name: '정책대출' }).click();
+  await expect(page.getByText('신혼부부·출산 가구라면 가구 조건을 체크해 보세요')).toBeVisible();
+  await page.getByLabel('2년 안에 출산(입양)').check();
+  await page.getByLabel('맞벌이').check();
+  await expect(page.getByText('이 대출로 사면 필요한 현금').first()).toBeVisible();
+  await expect(page.getByText('연 3% 30년 원리금균등 가정')).toBeVisible();
+});
