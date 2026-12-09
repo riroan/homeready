@@ -21,7 +21,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
         // 단지 찾기용. 단지마다 최근 40건까지만
         complexes: groupByComplex(trades).map((c) => ({ ...c, trades: c.trades.slice(0, 40) })),
       },
-      { headers: { 'cache-control': 'public, max-age=1800' } },
+      // 전월세만 실패했으면 브라우저에 오래 두지 않는다 (서버는 1분 뒤 다시 시도)
+      { headers: { 'cache-control': rents ? 'public, max-age=1800' : 'public, max-age=60' } },
     );
   } catch (e) {
     return errorResponse(e);

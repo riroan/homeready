@@ -13,6 +13,7 @@ describe('실거래가 응답 해석', () => {
     expect(r.trades.some((t) => t.aptName === '테스트아파트C')).toBe(false);
   });
   test('오류 응답', () => {
+    expect(parseTradesXml('<html><body>서비스 점검 중</body></html>').ok).toBe(false);
     expect(parseTradesXml('<response><header><resultCode>03</resultCode><resultMsg>NO_DATA</resultMsg></header></response>')).toMatchObject({ ok: false, error: '03 NO_DATA' });
     expect(parseTradesXml('<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>').ok).toBe(false);
   });
@@ -32,7 +33,9 @@ describe('시세 통계', () => {
     expect(s.monthly[1]!.medianPerPyeong).toBeCloseTo((nov[0]! + nov[1]!) / 2, 6);
   });
   test('최근 n개월', () => {
-    expect(recentDealMonths(3, new Date(2026, 0, 15))).toEqual(['202511', '202512', '202601']);
+    expect(recentDealMonths(3, new Date(Date.UTC(2026, 0, 15)))).toEqual(['202511', '202512', '202601']);
+    // 12월 1일 08시(한국) = 11월 30일 23시(UTC)여도 한국 달 기준
+    expect(recentDealMonths(1, new Date(Date.UTC(2026, 10, 30, 23)))).toEqual(['202612']);
   });
 });
 

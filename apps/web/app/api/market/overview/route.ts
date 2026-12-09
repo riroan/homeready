@@ -13,8 +13,25 @@ export async function GET(req: Request) {
   const months = clampMonths(params.get('months'), 3);
   const places = params.get('region') === 'gyeonggi' ? GYEONGGI : SEOUL_DISTRICTS;
   try {
-    const districts = await pool(places, 4, async (d) => districtOverview(d.code, await fetchTrades(d.code, months)));
-    return Response.json({ months, districts }, { headers: { 'cache-control': 'public, max-age=1800' } });
+    // 한 곳이 실패해도 나머지는 보여 준다 (실패한 곳은 빼고, 모두 실패하면 오류)
+    let failed = 0;
+    let firstError: unknown;
+    const all = await pool(places, 4, async (d) => {
+      try {
+        return districtOverview(d.code, await fetchTrades(d.code, months));
+      } catch (e) {
+        failed++;
+        firstError ??= e;
+        return null;
+      }
+    });
+    const districts = all.filter((d) => d !== null);
+    if (districts.length === 0) throw firstError;
+    if (failed) console.warn(`[market] 개요 ${failed}곳 실패`, firstError instanceof Error ? firstError.message : firstError);
+    return Response.json(
+      { months, districts, partial: failed > 0 },
+      { headers: { 'cache-control': failed ? 'no-store' : 'public, max-age=1800' } },
+    );
   } catch (e) {
     return errorResponse(e);
   }

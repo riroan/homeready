@@ -63,7 +63,9 @@ export function useDistrictMarket(district: string): DetailData | null {
   return load?.state === 'ok' ? load.data : null;
 }
 
-const complexId = (c: { dong: string; aptName: string }) => `${c.dong}|${c.aptName}`;
+const complexId = (c: { dong: string; aptName: string; buildYear: number }) => `${c.dong}|${c.aptName}|${c.buildYear}`;
+/** 예전에 저장한 관심 단지 키(동|단지명)도 맞춰 본다 */
+const sameComplex = (key: string, c: Complex) => key === complexId(c) || key === `${c.dong}|${c.aptName}`;
 
 /** 관심 단지 (기기에 저장) */
 interface Watch {
@@ -117,7 +119,7 @@ function WatchList({ items, maxPrice, onOpen, onRemove }: {
 
 function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: number; onOpen: (w: Watch) => void; onRemove: (key: string) => void }) {
   const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6`);
-  const c = load?.state === 'ok' ? load.data.complexes?.find((x) => complexId(x) === w.key) : undefined;
+  const c = load?.state === 'ok' ? load.data.complexes?.find((x) => sameComplex(w.key, x)) : undefined;
   const top = c ? [...complexAreas(c)].sort((a, b) => b.count - a.count)[0] : undefined;
   return (
     <li className="flex items-center gap-3 py-2.5">
@@ -167,6 +169,10 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
   const [focus, setFocus] = useState<string | null>(null);
   const [watch, setWatch] = useWatchlist();
   const [area, setArea] = useState<'seoul' | 'gyeonggi'>(province === 'gyeonggi' ? 'gyeonggi' : 'seoul');
+  // 위 입력에서 시·도를 바꾸면 지도도 따라간다
+  useEffect(() => {
+    if (province === 'seoul' || province === 'gyeonggi') setArea(province);
+  }, [province]);
   const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_PLACES;
   const lawd = LAWD_CODES[district];
   const overview = useJson<{ months: number; districts: DistrictOverview[] }>(`/api/market/overview?months=3&region=${area}`);
@@ -398,8 +404,8 @@ export function MarketPanel({ province, district, maxPrice, onPickDistrict, onUs
           if (!lawd) return;
           const key = complexId(c);
           setWatch(
-            watch.some((x) => x.key === key)
-              ? watch.filter((x) => x.key !== key)
+            watch.some((x) => sameComplex(x.key, c))
+              ? watch.filter((x) => !sameComplex(x.key, c))
               : [...watch, { key, lawd, province: (province === 'gyeonggi' ? 'gyeonggi' : 'seoul') as Watch['province'], district, aptName: c.aptName, dong: c.dong }].slice(-8),
           );
         }}
@@ -514,7 +520,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
               maxPrice={maxPrice}
               onUsePrice={onUsePrice}
               initial={focus}
-              watched={(c) => watch.some((w) => w.key === complexId(c))}
+              watched={(c) => watch.some((w) => sameComplex(w.key, c))}
               onToggleWatch={onToggleWatch}
             />
           )}
@@ -582,7 +588,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
   onToggleWatch: (c: Complex) => void;
 }) {
   const [q, setQ] = useState('');
-  const [picked, setPicked] = useState<Complex | null>(() => complexes.find((c) => complexId(c) === initial) ?? null);
+  const [picked, setPicked] = useState<Complex | null>(() => (initial ? complexes.find((c) => sameComplex(initial, c)) : undefined) ?? null);
   const hits = complexes.filter((c) => matchComplex(c, q));
   const shown = hits.slice(0, 6);
   return (

@@ -69,7 +69,11 @@ export interface ParsedTrades {
 }
 
 /** API 응답 XML → 거래 목록. 해제(취소)된 거래는 뺀다. */
+/** 정상 응답 틀(<response>나 resultCode)이 없으면 오류로 본다 (점검 안내 HTML 등) */
+const notEnvelope = (xml: string) => !/<response[\s>]/.test(xml) && !/<resultCode>/.test(xml);
+
 export function parseTradesXml(xml: string): ParsedTrades {
+  if (notEnvelope(xml) && !/returnAuthMsg/.test(xml)) return { ok: false, error: `알 수 없는 응답: ${xml.slice(0, 80)}`, totalCount: 0, trades: [] };
   const code = tag(xml, 'resultCode');
   if (code && code !== '00' && code !== '000') return { ok: false, error: `${code} ${tag(xml, 'resultMsg')}`.trim(), totalCount: 0, trades: [] };
   // 공공데이터포털 게이트웨이 오류 (키 미등록 등)
@@ -151,10 +155,14 @@ export function summarizeTrades(trades: Trade[], recentLimit = 20): MarketSummar
 
 /** 오늘 기준 최근 n개월의 계약년월(YYYYMM), 이번 달 포함, 오래된 달부터 */
 export function recentDealMonths(n: number, today = new Date()): string[] {
+  // 한국 시간 기준 달 (서버는 보통 UTC)
+  const kst = new Date(today.getTime() + 9 * 3600_000);
+  const y = kst.getUTCFullYear();
+  const m = kst.getUTCMonth();
   const out: string[] = [];
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    out.push(`${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`);
+  for (let i = Math.round(n) - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - i, 1));
+    out.push(`${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
   }
   return out;
 }
@@ -271,6 +279,7 @@ export interface Rent {
 }
 
 export function parseRentsXml(xml: string): { ok: boolean; error?: string; totalCount: number; rents: Rent[] } {
+  if (notEnvelope(xml) && !/returnAuthMsg/.test(xml)) return { ok: false, error: `알 수 없는 응답: ${xml.slice(0, 80)}`, totalCount: 0, rents: [] };
   const code = tag(xml, 'resultCode');
   if (code && code !== '00' && code !== '000') return { ok: false, error: `${code} ${tag(xml, 'resultMsg')}`.trim(), totalCount: 0, rents: [] };
   const gw = tag(xml, 'returnAuthMsg');

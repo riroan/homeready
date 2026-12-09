@@ -109,6 +109,8 @@ export function errorResponse(e: unknown) {
 export async function warmOverview() {
   const { SEOUL_DISTRICTS } = await import('./seoulMap');
   const t0 = Date.now();
-  await pool(SEOUL_DISTRICTS, 4, (d) => fetchTrades(d.code, 3));
+  const results = await pool(SEOUL_DISTRICTS, 4, (d) => fetchTrades(d.code, 3).then(() => true, () => false));
+  const failed = results.filter((ok) => !ok).length;
+  if (failed) console.warn(`[market] 미리 받기 ${failed}곳 실패`);
   console.log(`[market] 서울 실거래가 미리 받기 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
 }
