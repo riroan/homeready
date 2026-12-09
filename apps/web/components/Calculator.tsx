@@ -145,6 +145,7 @@ export default function Calculator() {
   const [tab, setTab] = useState<Tab>('levers');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [toast, setToast] = useState('');
+  const [rentPrefill, setRentPrefill] = useState<{ deposit: number; monthlyRent: number; label: string; n: number } | null>(null);
   const resultRef = useRef<HTMLElement>(null);
   const toolsRef = useRef<HTMLElement>(null);
   const lastInGroup = useRef<Partial<Record<Group, Tab>>>({});
@@ -665,9 +666,15 @@ export default function Calculator() {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
                 setToast(`${t.aptName} ${won(t.price)}으로 계산했어요.`);
               }}
+              onUseRent={(r) => {
+                const label = `${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`;
+                setRentPrefill((p) => ({ deposit: r.deposit, monthlyRent: r.monthlyRent, label, n: (p?.n ?? 0) + 1 }));
+                setTab('rent');
+                toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
             />
           )}
-          {activeTab === 'rent' && <RentVsBuyPanel input={effectiveInput} result={result} district={district} />}
+          {activeTab === 'rent' && <RentVsBuyPanel key={rentPrefill?.n ?? 0} input={effectiveInput} result={result} district={district} prefill={rentPrefill ?? undefined} />}
           {activeTab === 'schedule' && <SchedulePanel input={effectiveInput} result={result} />}
           {activeTab === 'repay' && (
             <div className="grid gap-8">

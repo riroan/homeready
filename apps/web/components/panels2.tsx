@@ -301,16 +301,22 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
   );
 }
 
-export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInput; result: PurchaseResult; district?: string }) {
+export function RentVsBuyPanel({ input, result, district, prefill }: {
+  input: PurchaseInput;
+  result: PurchaseResult;
+  district?: string;
+  /** 실거래가 탭에서 고른 전월세 거래 (바뀌면 key로 다시 그린다) */
+  prefill?: { deposit: number; monthlyRent: number; label: string };
+}) {
   const market = useDistrictMarket(district ?? '');
   const jeonseRatio = market?.jeonse && market.jeonse.pairs >= 5 ? market.jeonse.ratio : 0;
   const conversionPct = market?.jeonse && (market.jeonse.conversionPairs ?? 0) >= 5 ? (market.jeonse.conversionPct ?? 0) : 0;
-  const [monthlyRent, setMonthlyRent] = useState(0);
+  const [monthlyRent, setMonthlyRent] = useState(prefill?.monthlyRent ?? 0);
   const wolse = monthlyRent > 0;
   const [years, setYears] = useState(5);
   const [growth, setGrowth] = useState(2);
   const [opp, setOpp] = useState(3);
-  const [deposit, setDeposit] = useState(() => Math.round((result.price * 0.55) / 1000) * 1000);
+  const [deposit, setDeposit] = useState(() => prefill?.deposit ?? Math.round((result.price * 0.55) / 1000) * 1000);
   const [jeonseRate, setJeonseRate] = useState(4);
   const tax = useMemo(() => holdingTax(result.price).total, [result.price]);
   const x = useMemo(
@@ -361,6 +367,7 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
+        {prefill && <p className="text-sm text-mute">실거래 {prefill.label} 기준으로 채웠어요.</p>}
         <div>
           <MoneyInput id="rvb-deposit" label={wolse ? '같은 집 월세 보증금' : '같은 집 전세 보증금'} value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
           {jeonseRatio > 0 && !wolse && (

@@ -218,7 +218,7 @@ function recentChange(monthly: MarketSummary['monthly']): number | null {
 
 type RentKind = 'all' | 'jeonse' | 'wolse';
 /** 최근 전월세 거래 (전세·월세 골라 보기) */
-function RecentRents({ rents }: { rents: Rent[] }) {
+function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => void }) {
   const [kind, setKind] = useState<RentKind>('all');
   const [more, setMore] = useState(false);
   const list = rents.filter((r) => kind === 'all' || (kind === 'wolse') === r.monthlyRent > 0);
@@ -269,6 +269,16 @@ function RecentRents({ rents }: { rents: Rent[] }) {
                   </>
                 )}
               </p>
+              {onUse && (
+                <button
+                  type="button"
+                  onClick={() => onUse(r)}
+                  aria-label={`매수와 비교: ${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`}
+                  className="min-h-11 flex-none rounded-lg border border-line px-3 text-sm hover:border-ink"
+                >
+                  매수와 비교
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -332,7 +342,7 @@ const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
 /** 이 가격·면적으로 사면: 남거나 모자라는 현금(+면 남음), 월 상환액, 기본 조건으로 되는 정책대출 이름 */
 export type Evaluate = (price: number, areaM2: number) => { cashGap: number; monthly: number; policy: string[] };
 
-export function MarketPanel({ province, district, maxPrice, annualIncome, evaluate, onPickDistrict, onUsePrice }: {
+export function MarketPanel({ province, district, maxPrice, annualIncome, evaluate, onPickDistrict, onUsePrice, onUseRent }: {
   province: Province;
   district: string;
   annualIncome: number;
@@ -341,6 +351,8 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   maxPrice: number;
   onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
   onUsePrice: (t: Trade) => void;
+  /** 전월세 거래로 전세(월세) vs 매수 비교 */
+  onUseRent?: (r: Rent) => void;
 }) {
   const [colorByPicked, setColorBy] = useState<ColorBy>('share');
   const [mapBand, setMapBand] = useState<AreaBand | 'all'>('all');
@@ -636,6 +648,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         evaluate={evaluate}
         maxPrice={maxPrice}
         onUsePrice={onUsePrice}
+        onUseRent={onUseRent}
         focus={focus}
         onFocus={(key) => {
           setFocus(key);
@@ -656,7 +669,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   );
 }
 
-function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, focus, onFocus, watch, onToggleWatch }: {
+function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIncome, evaluate, maxPrice, onUsePrice, onUseRent, focus, onFocus, watch, onToggleWatch }: {
   name: string;
   province: Province;
   lawd: string | undefined;
@@ -667,6 +680,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
   evaluate: Evaluate;
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
+  onUseRent?: (r: Rent) => void;
   focus: string | null;
   onFocus: (key: string) => void;
   watch: Watch[];
@@ -859,7 +873,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
               {recent.length - shown.length}건 더 보기
             </button>
           )}
-          {j?.recent && j.recent.length > 0 && <RecentRents rents={j.recent} />}
+          {j?.recent && j.recent.length > 0 && <RecentRents rents={j.recent} onUse={onUseRent} />}
         </>
       )}
     </section>

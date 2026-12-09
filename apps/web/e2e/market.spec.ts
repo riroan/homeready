@@ -271,3 +271,13 @@ test('실거래가 지도: 전세 중앙값·전세가율로 색칠', async ({ p
   await page.locator('#market-color').click();
   await expect(page.getByRole('option', { name: '전세 중앙값' })).toHaveCount(0);
 });
+
+test('실거래가: 전월세 거래로 매수와 비교', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('button', { name: /^매수와 비교: 전세단지2 월세 1억\/120만/ }).click();
+  await expect(page.getByRole('tab', { name: '전세 vs 매수', selected: true })).toBeVisible();
+  await expect(page.locator('#rvb-deposit')).toHaveValue('10000');
+  await expect(page.locator('#rvb-rent')).toHaveValue('120');
+  await expect(page.getByText('실거래 전세단지2 월세 1억/120만 기준으로 채웠어요.')).toBeVisible();
+});
