@@ -300,6 +300,14 @@ export interface Series {
  * 가벼운 선 그래프. 실제 픽셀 크기로 그리고 크기가 바뀌면 다시 그린다.
  * x축은 xLabels 개수만큼 균등 간격.
  */
+/** v 이상인 가장 작은 1·2·2.5·5 × 10ⁿ */
+export function niceStep(v: number): number {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
 export function LineChart({ series, xLabels, format, height = 260, marker, fit = false, hideLegend = false, dots = false }: {
   series: Series[];
   xLabels: string[];
@@ -336,7 +344,9 @@ export function LineChart({ series, xLabels, format, height = 260, marker, fit =
   const x = (i: number) => pad.l + (i / (n - 1)) * (w - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
   const every = Math.ceil(xLabels.length / (w < 520 ? 4 : 8));
-  const gridVals = fit ? [lo, (lo + hi) / 2, hi] : [0.25, 0.5, 0.75, 1].map((f) => (max / 1.08) * f);
+  // 0부터 그릴 때는 1·2·2.5·5 × 10ⁿ 간격의 반듯한 눈금 (예: 1억 5,000만, 3억, 4억 5,000만)
+  const step = niceStep(hi / 4);
+  const gridVals = fit ? [lo, (lo + hi) / 2, hi] : Array.from({ length: Math.floor(max / step) }, (_, i) => step * (i + 1));
   const [hover, setHover] = useState<number | null>(null);
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
