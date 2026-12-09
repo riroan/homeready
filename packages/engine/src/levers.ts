@@ -32,26 +32,26 @@ export function findLevers(input: Input, rules: RuleSet): Lever[] {
   };
 
   if (input.rateType !== 'fixed') {
-    tryLever('fixedRate', '전 기간 고정금리로 바꾸기', '스트레스 가산이 없어지지만 보통 금리가 더 높습니다.', { rateType: 'fixed' });
+    tryLever('fixedRate', '전 기간 고정금리로 바꾸기', '스트레스 가산이 없어지지만 보통 금리가 더 높아요.', { rateType: 'fixed' });
   }
   if (input.rateType === 'variable' || input.rateType === 'mixed') {
-    tryLever('periodicRate', '주기형 금리로 바꾸기', '금리가 5년마다 바뀝니다. 스트레스 가산이 혼합형보다 작습니다.', { rateType: 'periodic' });
+    tryLever('periodicRate', '주기형 금리로 바꾸기', '금리가 5년마다 바뀌어요. 스트레스 가산이 혼합형보다 작아요.', { rateType: 'periodic' });
   }
   if (input.creditBalance > 0) {
-    tryLever('repayCredit', '신용대출 모두 갚기', '갚는 만큼 보유 현금이 줄어듭니다.', { creditBalance: 0 }, input.creditBalance);
+    tryLever('repayCredit', '신용대출 모두 갚기', '갚는 만큼 보유 현금이 줄어들어요.', { creditBalance: 0 }, input.creditBalance);
     if (input.creditBalance >= 2_000) {
       const half = Math.round(input.creditBalance / 2);
-      tryLever('halfCredit', '신용대출 절반 갚기', '갚는 만큼 보유 현금이 줄어듭니다.', { creditBalance: input.creditBalance - half }, half);
+      tryLever('halfCredit', '신용대출 절반 갚기', '갚는 만큼 보유 현금이 줄어들어요.', { creditBalance: input.creditBalance - half }, half);
     }
   }
   const maxTerm = rules.maxTermYears[input.region];
   if (input.termYears < maxTerm) {
-    tryLever('longerTerm', `만기를 ${maxTerm}년으로 늘리기`, '월 상환액은 줄지만 전체 이자는 늘어납니다.', { termYears: maxTerm });
+    tryLever('longerTerm', `만기를 ${maxTerm}년으로 늘리기`, '월 상환액은 줄지만 전체 이자는 늘어나요.', { termYears: maxTerm });
   }
   if (input.lender === 'bank') {
-    tryLever('nonBank', '2금융권(DSR 50%) 이용하기', '금리가 은행보다 높은 경우가 많아 총이자를 꼭 비교해야 합니다.', { lender: 'nonBank' });
+    tryLever('nonBank', '2금융권(DSR 50%) 이용하기', '금리가 은행보다 높은 경우가 많아 총이자를 꼭 비교해야 해요.', { lender: 'nonBank' });
   }
-  tryLever('incomeUp', '소득 10% 늘리기 (부부 합산, 연봉 인상)', '부부 합산 소득을 인정받으려면 공동 차주가 되어야 할 수 있습니다.', {
+  tryLever('incomeUp', '소득 10% 늘리기 (부부 합산, 연봉 인상)', '부부 합산 소득을 인정받으려면 공동 차주가 되어야 할 수 있어요.', {
     annualIncome: Math.round(input.annualIncome * 1.1),
   });
 

@@ -53,9 +53,9 @@ export function purchaseSchedule(r: PurchaseResult, cash: number, opts: Schedule
     steps.push({ ...s, cashUsedToDate: used });
   };
 
-  push({ id: 'deposit', label: '계약금', day: 0, amount: deposit, fromLoan: 0, fromCash: deposit, note: `매매가의 ${opts.depositPct}%. 가계약금을 먼저 보내는 경우가 많습니다.` });
+  push({ id: 'deposit', label: '계약금', day: 0, amount: deposit, fromLoan: 0, fromCash: deposit, note: `매매가의 ${opts.depositPct}%. 가계약금을 먼저 보내는 경우가 많아요.` });
   if (middle > 0) {
-    push({ id: 'middle', label: '중도금', day: opts.middleDays, amount: middle, fromLoan: 0, fromCash: middle, note: '중도금을 넣으면 매도인이 계약을 일방적으로 해제하기 어려워집니다.' });
+    push({ id: 'middle', label: '중도금', day: opts.middleDays, amount: middle, fromLoan: 0, fromCash: middle, note: '중도금을 넣으면 매도인이 계약을 일방적으로 해제하기 어려워져요.' });
   }
   push({
     id: 'balance',
@@ -64,7 +64,7 @@ export function purchaseSchedule(r: PurchaseResult, cash: number, opts: Schedule
     amount: balance,
     fromLoan: loanAtBalance,
     fromCash: balance - loanAtBalance,
-    note: '주담대가 이날 실행됩니다. 소유권 이전 등기를 같은 날 진행합니다.',
+    note: '주담대가 이날 실행돼요. 소유권 이전 등기를 같은 날 진행해요.',
   });
   push({
     id: 'tax',
@@ -73,7 +73,7 @@ export function purchaseSchedule(r: PurchaseResult, cash: number, opts: Schedule
     amount: r.costs.total,
     fromLoan: 0,
     fromCash: r.costs.total,
-    note: '취득세 신고·납부 기한은 잔금일로부터 60일입니다. 대출로는 낼 수 없습니다.',
+    note: '취득세 신고·납부 기한은 잔금일로부터 60일이에요. 대출로는 낼 수 없어요.',
   });
 
   const firstShortfall = steps.find((s) => s.cashUsedToDate > cash + 1e-6)?.id ?? null;

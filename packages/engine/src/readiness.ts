@@ -56,37 +56,37 @@ export function readiness(input: PurchaseInput, r: PurchaseResult, opts: Readine
       id: 'debt',
       label: '고금리 빚 없음',
       ok: !highDebt,
-      detail: highDebt ? `금리 ${input.creditRatePct}% 신용대출 ${input.creditBalance.toLocaleString('ko-KR')}만원. 갚으면 DSR 여유도 늘어납니다.` : '고금리 신용대출이 없습니다.',
+      detail: highDebt ? `금리 ${input.creditRatePct}% 신용대출 ${input.creditBalance.toLocaleString('ko-KR')}만원. 갚으면 DSR 여유도 늘어나요.` : '고금리 신용대출이 없어요.',
     },
     {
       id: 'seed',
       label: '필요 현금의 절반 이상',
       ok: cashProgressPct >= 50,
-      detail: `필요 현금의 ${cashProgressPct.toFixed(0)}%를 모았습니다.`,
+      detail: `필요 현금의 ${cashProgressPct.toFixed(0)}%를 모았어요.`,
     },
     {
       id: 'cash',
       label: '잔금까지 현금 충분',
       ok: r.cashGap >= 0,
-      detail: r.cashGap >= 0 ? '계약금·잔금·세금을 모두 낼 수 있습니다.' : `${(-r.cashGap).toLocaleString('ko-KR')}만원이 모자랍니다.`,
+      detail: r.cashGap >= 0 ? '계약금·잔금·세금을 모두 낼 수 있어요.' : `${(-r.cashGap).toLocaleString('ko-KR')}만원이 모자라요.`,
     },
     {
       id: 'buffer',
       label: `잔금 후 비상금 ${bufferMonths}개월치`,
       ok: r.cashGap >= buffer,
-      detail: `월 상환액 ${bufferMonths}개월치는 ${Math.round(buffer).toLocaleString('ko-KR')}만원입니다.`,
+      detail: `월 상환액 ${bufferMonths}개월치는 ${Math.round(buffer).toLocaleString('ko-KR')}만원이에요.`,
     },
     {
       id: 'burden',
       label: `월 상환 ≤ 월소득 ${maxBurden}%`,
       ok: burden <= maxBurden,
-      detail: Number.isFinite(burden) ? `지금 월소득의 ${burden.toFixed(0)}%입니다.` : '소득이 없습니다.',
+      detail: Number.isFinite(burden) ? `지금 월소득의 ${burden.toFixed(0)}%예요.` : '소득이 없어요.',
     },
     {
       id: 'shock',
       label: '금리 2%p 올라도 월소득 40% 이내',
       ok: burdenShock <= 40,
-      detail: Number.isFinite(burdenShock) ? `그때 월소득의 ${burdenShock.toFixed(0)}%입니다.` : '소득이 없습니다.',
+      detail: Number.isFinite(burdenShock) ? `그때 월소득의 ${burdenShock.toFixed(0)}%예요.` : '소득이 없어요.',
     },
   ];
   const ok = (id: ReadinessCheck['id']) => checks.find((c) => c.id === id)!.ok;
@@ -95,19 +95,19 @@ export function readiness(input: PurchaseInput, r: PurchaseResult, opts: Readine
   let next: string;
   if (!ok('debt')) {
     stage = 1;
-    next = '고금리 신용대출부터 갚으세요. 이자를 아끼고 주담대 한도도 늘어납니다.';
+    next = '고금리 신용대출부터 갚으세요. 이자를 아끼고 주담대 한도도 늘어나요.';
   } else if (!ok('seed')) {
     stage = 2;
-    next = '매달 저축액을 정해 종잣돈을 모으세요. "저축 로드맵"에서 언제 가능한지 볼 수 있습니다.';
+    next = '매달 저축액을 정해 종잣돈을 모으세요. "저축 로드맵"에서 언제 가능한지 볼 수 있어요.';
   } else if (!ok('cash')) {
     stage = 3;
-    next = '조금 남았습니다. 정책대출 자격, 한도 늘리기, 집값을 낮춘 대안을 비교해 보세요.';
+    next = '조금 남았어요. 정책대출 자격, 한도 늘리기, 집값을 낮춘 대안을 비교해 보세요.';
   } else if (!ok('buffer') || !ok('burden') || !ok('shock')) {
     stage = 4;
-    next = '다만 여유가 빠듯합니다. 비상금을 더 모으거나 대출을 줄이는 쪽을 검토하세요.';
+    next = '다만 여유가 빠듯해요. 비상금을 더 모으거나 대출을 줄이는 쪽을 검토하세요.';
   } else {
     stage = 5;
-    next = '숫자로는 준비됐습니다. "매수 절차"에서 계약 전 확인할 것을 챙기세요.';
+    next = '숫자로는 준비됐어요. "매수 절차"에서 계약 전 확인할 것을 챙기세요.';
   }
   return { stage, title: READINESS_STAGES[stage], next, cashProgressPct, checks };
 }
