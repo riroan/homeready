@@ -301,8 +301,8 @@ test('실거래가: 빌라로 바꿔 보고 관심 단지로 담기', async ({ p
   await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '빌라' }).click();
   await villaReq;
   await expect(page.locator('#market-detail')).toContainText('빌라');
-  await page.getByRole('searchbox', { name: '단지 찾기' }).fill('햇살');
-  await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /햇살빌라/ }).click();
+  await page.getByRole('searchbox', { name: '건물 찾기' }).fill('햇살');
+  await page.getByRole('list', { name: '찾은 건물' }).getByRole('button', { name: /햇살빌라/ }).click();
   await page.getByRole('button', { name: '☆ 관심 단지' }).click();
   const watch = page.getByRole('region', { name: '관심 단지' });
   await expect(watch.getByRole('button', { name: /^빌라 햇살빌라/ })).toBeVisible();

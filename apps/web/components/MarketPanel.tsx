@@ -840,6 +840,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
 
   const s = load.data.summary;
   const j = load.data.jeonse ?? null;
+  const unit = houseLabel === '아파트' ? '단지' : '건물';
   const change = recentChange(s.monthly);
   const recent = s.recent.filter((t) => band === 'all' || (t.areaM2 > AREA_BANDS[band].min && t.areaM2 <= AREA_BANDS[band].max));
   const shown = more ? recent : recent.slice(0, 5);
@@ -947,11 +948,12 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
-            <AffordableList complexes={load.data.complexes} maxPrice={maxPrice} evaluate={evaluate} onOpen={onFocus} />
+            <AffordableList complexes={load.data.complexes} maxPrice={maxPrice} evaluate={evaluate} onOpen={onFocus} unit={unit} />
           )}
 
           {load.data.complexes && load.data.complexes.length > 0 && (
             <ComplexFinder
+              unit={unit}
               key={`${name}|${focus ?? ''}`}
               complexes={load.data.complexes}
               jeonse={j}
@@ -992,7 +994,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
                     {(() => {
                       const cs = load.data.complexes;
                       const d = cs ? vsComplexMedian(t, cs) : null;
-                      if (d !== null && d <= -0.08) return <p className="num text-[12px] font-bold text-ok">단지 중앙값보다 {Math.round(-d * 100)}% 낮음</p>;
+                      if (d !== null && d <= -0.08) return <p className="num text-[12px] font-bold text-ok">{unit} 중앙값보다 {Math.round(-d * 100)}% 낮음</p>;
                       // 이 기간에 같은 단지·면적에서 가장 비싼 거래
                       return cs && isPeriodHigh(t, cs) ? (
                         <p className="text-[12px] font-bold text-brick">{load.data.months === 12 ? '1년' : `${load.data.months}개월`} 안 최고가</p>
@@ -1026,7 +1028,9 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
   );
 }
 
-function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watched, onToggleWatch }: {
+function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePrice, initial, watched, onToggleWatch }: {
+  /** 아파트는 '단지', 빌라는 '건물' */
+  unit?: string;
   complexes: Complex[];
   jeonse: JeonseSummary | null;
   maxPrice: number;
@@ -1042,20 +1046,20 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
   return (
     <div className="mt-6">
       <div className={labelCls}>
-        <label htmlFor="complex-q" className="font-bold text-ink">단지 찾기</label>
-        <Help term="단지 찾기">이 구에서 최근 거래가 있는 단지만 나와요. 단지명이나 동 이름 일부로 찾을 수 있어요.</Help>
+        <label htmlFor="complex-q" className="font-bold text-ink">{unit} 찾기</label>
+        <Help term={`${unit} 찾기`}>{`이 구에서 최근 거래가 있는 ${unit}만 나와요. ${unit === '건물' ? '건물 이름이나 지번' : '단지명'}, 동 이름 일부로 찾을 수 있어요.`}</Help>
       </div>
       <input
         id="complex-q"
         type="search"
         value={q}
-        placeholder={`${complexes.length}개 단지 중에서`}
+        placeholder={`${complexes.length}개 ${unit} 중에서`}
         onChange={(e) => { setQ(e.target.value); setPicked(null); }}
         className={field}
         autoComplete="off"
       />
       {!picked && (
-        <ul className="mt-2 grid gap-1 sm:grid-cols-2" aria-label="찾은 단지">
+        <ul className="mt-2 grid gap-1 sm:grid-cols-2" aria-label={`찾은 ${unit}`}>
           {shown.map((c) => (
             <li key={`${c.dong}|${c.aptName}|${c.buildYear}`}>
               <button
@@ -1068,7 +1072,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
               </button>
             </li>
           ))}
-          {hits.length === 0 && <li className="text-sm text-mute">맞는 단지가 없어요.</li>}
+          {hits.length === 0 && <li className="text-sm text-mute">맞는 {unit}{unit === '건물' ? '이' : '가'} 없어요.</li>}
           {hits.length > shown.length && <li className="self-center px-1 text-[13px] text-mute">외 {hits.length - shown.length}개, 더 입력해 좁혀 보세요</li>}
         </ul>
       )}
@@ -1089,7 +1093,7 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
                 {watched(picked) ? '★ 관심 단지' : '☆ 관심 단지'}
               </button>
               <button type="button" onClick={() => setPicked(null)} className="min-h-11 px-2 text-sm text-mute underline underline-offset-4">
-                다른 단지
+                다른 {unit}
               </button>
             </div>
           </div>
@@ -1144,7 +1148,8 @@ function ComplexFinder({ complexes, jeonse, maxPrice, onUsePrice, initial, watch
 }
 
 /** 예산 안의 단지 (중앙값 기준) */
-function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
+function AffordableList({ unit = '단지', complexes, maxPrice, evaluate, onOpen }: {
+  unit?: string;
   complexes: Complex[];
   maxPrice: number;
   evaluate: Evaluate;
@@ -1154,15 +1159,15 @@ function AffordableList({ complexes, maxPrice, evaluate, onOpen }: {
   return (
     <div className="mt-6">
       <p className="flex items-center gap-0.5 text-sm font-bold">
-        예산 안의 단지
-        <Help term="예산 안의 단지">
-          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 단지예요. 예산에 가까운 순이고, 단지마다 가장 넓은 면적 하나만 보여 줘요. 빨간 표시는 신혼·출산 우대 없이 지금 소득·현금으로 자격이 되는 정책대출이에요.`}
+        예산 안의 {unit}
+        <Help term={`예산 안의 ${unit}`}>
+          {`같은 면적 거래가 2건 이상이고 중앙값이 최대 매매가(${won(maxPrice)}) 이하인 ${unit}예요. 예산에 가까운 순이고, ${unit}마다 가장 넓은 면적 하나만 보여 줘요. 빨간 표시는 신혼·출산 우대 없이 지금 소득·현금으로 자격이 되는 정책대출이에요.`}
         </Help>
       </p>
       {units.length === 0 ? (
-        <p className="mt-1 text-sm text-mute">이 구에는 예산 안에 드는 단지가 없어요. 지도에서 살 수 있는 비율이 높은 구를 골라 보세요.</p>
+        <p className="mt-1 text-sm text-mute">이 구에는 예산 안에 드는 {unit}{unit === '건물' ? '이' : '가'} 없어요. 지도에서 살 수 있는 비율이 높은 구를 골라 보세요.</p>
       ) : (
-        <ul className="mt-1 divide-y divide-line" aria-label="예산 안의 단지">
+        <ul className="mt-1 divide-y divide-line" aria-label={`예산 안의 ${unit}`}>
           {units.map((u) => (
             <li key={complexId(u.complex)}>
               {/* 이름 | 가격 / 설명 | 현금·월 상환액 — 좁은 화면에서도 가격이 이름 옆에 붙어 있게 */}
