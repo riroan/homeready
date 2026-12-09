@@ -213,3 +213,11 @@ test('실거래가: 월별 거래량', async ({ page }) => {
   await expect(bars.first()).toContainText(/\d+월 30건/);
   await expect(bars.last()).toContainText('(신고 중)');
 });
+
+test('실거래가: 휴대폰에서 구를 고르면 자세한 시세로 내려간다', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone');
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('button', { name: /^1\s*도봉구/ }).click();
+  await expect(page.getByRole('heading', { name: /도봉구 최근 6개월/ })).toBeInViewport();
+});

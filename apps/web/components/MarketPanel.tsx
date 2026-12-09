@@ -327,7 +327,14 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const rankMax = Math.max(1e-9, ...ranking.map((r) => r.v));
   const selected = places.find((d) => d.name === district && province === area);
   const pickedPlace = selected;
-  const pick = (name: string) => onPickDistrict(area, name);
+  const pick = (name: string) => {
+    onPickDistrict(area, name);
+    // 휴대폰처럼 자세한 시세가 화면 아래에 있으면 그쪽으로 내려 준다
+    requestAnimationFrame(() => {
+      const el = document.getElementById('market-detail-anchor');
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.8) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   return (
     <div className="grid gap-6">
@@ -527,6 +534,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         />
       )}
 
+      <div id="market-detail-anchor" className="scroll-mt-4" />
       <DistrictDetail
         name={district}
         province={province}
