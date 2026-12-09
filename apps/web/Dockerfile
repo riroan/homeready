@@ -12,6 +12,9 @@ RUN pnpm install --frozen-lockfile
 COPY packages ./packages
 COPY apps/web ./apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
+# 공유 미리보기(og:image)의 절대 주소. 비우면 localhost로 나간다
+ARG SITE_URL=
+ENV SITE_URL=$SITE_URL
 RUN pnpm --filter web build
 
 FROM node:24-alpine AS runner

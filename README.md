@@ -102,6 +102,7 @@ Actions 에서 `Deploy` 를 수동 실행하면서 예전 태그를 넣으면 �
 | Repository secret | `GITLAB_REGISTRY_TOKEN` | `write_registry` 권한 토큰 |
 | Environment `production` secret | `KUBE_CONFIG` | 아래에서 만드는 kubeconfig 내용 (base64 아님) |
 | Variable (선택) | `K8S_NAMESPACE`, `K8S_DEPLOYMENT`, `K8S_CONTAINER` | 기본값 모두 `homeready` |
+| Variable (선택) | `SITE_URL` | 서비스 주소 (예: `https://homeready.example.com`). 링크 공유 미리보기 이미지 주소에 쓴다 |
 
 ### 쿠버네티스 최초 설치
 
