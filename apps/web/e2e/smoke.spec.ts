@@ -206,3 +206,17 @@ test('매수 절차의 계약일을 돈 내는 일정도 쓰고, 주말이면 �
   await expect(page.getByText('3/10(수) (D+60)').first()).toBeVisible();
   await expect(page.getByText('주말 · 은행 영업일로')).toHaveCount(1);
 });
+
+test('정책대출: 집값만 걸리면 상한 가격으로 계산해 보고 되돌릴 수 있다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#income').fill('5000');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '대출' }).click();
+  await page.getByRole('tab', { name: '정책대출' }).click();
+  const tryBtn = page.getByRole('button', { name: /집이면 가능 · 이 값으로 계산/ }).first();
+  await expect(tryBtn).toBeVisible();
+  const before = await page.locator('#price').inputValue();
+  await tryBtn.click();
+  await expect(page.locator('#price')).not.toHaveValue(before);
+  await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.locator('#price')).toHaveValue(before);
+});

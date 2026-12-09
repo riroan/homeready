@@ -147,7 +147,13 @@ export default function Calculator() {
   const [firstVisit, setFirstVisit] = useState(false);
   const [tab, setTab] = useState<Tab>('levers');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [toast, setToast] = useState('');
+  const [toast, setToastRaw] = useState('');
+  // 계산 조건을 바꾸는 알림에는 '되돌리기'를 붙인다 (바꾸기 전 상태)
+  const [undoState, setUndoState] = useState<State | null>(null);
+  const setToast = (msg: string, undo?: State) => {
+    setUndoState(undo ?? null);
+    setToastRaw(msg);
+  };
   const [rentPrefill, setRentPrefill] = useState<{ deposit: number; monthlyRent: number; label: string; n: number; type?: 'apt' | 'villa' } | null>(null);
   const resultRef = useRef<HTMLElement>(null);
   const toolsRef = useRef<HTMLElement>(null);
@@ -206,9 +212,9 @@ export default function Calculator() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(''), 2600);
+    const t = setTimeout(() => setToast(''), undoState ? 7000 : 2600);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, undoState]);
 
   const { input: rawInput, mode, scenario2027, province, district, sale } = state;
   // 오늘 날짜의 규칙 (미리 그린 화면과 맞추려고 처음엔 2026년 하반기, 화면이 뜬 뒤 오늘 기준으로 바꾼다)
@@ -523,7 +529,7 @@ export default function Calculator() {
                 district={district}
                 onPick={(price, over85) => {
                   patch({ price, over85 });
-                  setToast(`${district} 시세 ${won(price)}으로 계산했어요.`);
+                  setToast(`${district} 시세 ${won(price)}으로 계산했어요.`, state);
                 }}
               />
             </div>
@@ -665,8 +671,8 @@ export default function Calculator() {
         </div>
         <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
           <PanelBoundary key={activeTab}>
-          {activeTab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, p.cash - saleCash) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.'); }} />}
-          {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} household={state.household} onHousehold={(h) => setState((st) => ({ ...st, household: h }))} />}
+          {activeTab === 'levers' && <LeversPanel input={effectiveInput} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, p.cash - saleCash) } : p); setToast('적용했어요. 위 결과가 바뀌었습니다.', state); }} />}
+          {activeTab === 'policy' && <PolicyPanel input={effectiveInput} result={result} household={state.household} onHousehold={(h) => setState((st) => ({ ...st, household: h }))} onTryPrice={(price) => { setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price } })); setToast(`${won(price)}짜리 집을 살 수 있는지 계산했어요.`, state); }} />}
           {activeTab === 'sale' && <SalePanel sale={sale} result={saleResult} onChange={(next) => setState((st) => ({ ...st, sale: next }))} />}
           {activeTab === 'holding' && <HoldingPanel input={effectiveInput} result={result} />}
           {activeTab === 'market' && (
@@ -687,7 +693,7 @@ export default function Calculator() {
               onPickDistrict={(p, d) => setPlace(p, d)}
               onUsePrice={(t) => {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
-                setToast(`${t.aptName} ${won(t.price)}으로 계산했어요.`);
+                setToast(`${t.aptName} ${won(t.price)}짜리 집을 살 수 있는지 계산했어요.`, state);
               }}
               onUseRent={(r, salePrice, type) => {
                 const rent = `${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`;
@@ -716,7 +722,7 @@ export default function Calculator() {
               result={result}
               onApply={(add) => {
                 set('cash', rawInput.cash + Math.round(add));
-                setToast(`보유 현금에 ${won(add)}원을 더했어요.`);
+                setToast(`보유 현금에 ${won(add)}원을 더했어요.`, state);
               }}
             />
           )}
@@ -737,7 +743,7 @@ export default function Calculator() {
               onSave={saveScenario}
               onLoad={(s) => {
                 setState((st) => ({ ...st, sale: { ...st.sale, include: false }, input: { ...s.input, owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
-                setToast(`"${s.name}" 조건을 불러왔어요.`);
+                setToast(`"${s.name}" 조건을 불러왔어요.`, state);
               }}
               onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}
             />
@@ -767,8 +773,20 @@ export default function Calculator() {
       )}
 
       {toast && (
-        <div role="status" className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm text-stone shadow-lg">
-          {toast}
+        <div role="status" className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto flex max-w-md items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
+          <span className="min-w-0 py-1 text-center">{toast}</span>
+          {undoState && (
+            <button
+              type="button"
+              onClick={() => {
+                setState(undoState);
+                setToast('되돌렸어요.');
+              }}
+              className="min-h-11 shrink-0 rounded-lg px-2 font-bold text-stone underline underline-offset-2"
+            >
+              되돌리기
+            </button>
+          )}
         </div>
       )}
     </div>

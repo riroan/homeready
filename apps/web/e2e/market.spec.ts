@@ -32,7 +32,7 @@ test('실거래가: 거래 가격으로 다시 계산', async ({ page }) => {
   const first = page.getByRole('button', { name: /^이 값으로/ }).first();
   const label = (await first.getAttribute('aria-label'))!;
   await first.click();
-  await expect(page.getByRole('status').filter({ hasText: '으로 계산했어요' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '살 수 있는지 계산했어요' })).toBeVisible();
   // 지금 매매가 입력이 그 거래 가격이 된다 (테스트단지1 49.9㎡, 노원 수준)
   expect(label).toContain('테스트단지1');
   await expect(page.locator('#price')).not.toHaveValue('90000');

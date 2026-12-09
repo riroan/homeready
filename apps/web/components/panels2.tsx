@@ -44,11 +44,13 @@ export interface Household {
 }
 export const DEFAULT_HOUSEHOLD: Household = { newlywed: false, newborn: false, dualIncome: false, netAssets: null };
 
-export function PolicyPanel({ input, result, household, onHousehold }: {
+export function PolicyPanel({ input, result, household, onHousehold, onTryPrice }: {
   input: PurchaseInput;
   result: PurchaseResult;
   household: Household;
   onHousehold: (h: Household) => void;
+  /** 집값 상한 때문에 안 되는 상품을 그 상한 가격으로 계산해 보기 */
+  onTryPrice?: (price: number) => void;
 }) {
   const { newlywed, newborn, dualIncome } = household;
   const netAssets = household.netAssets ?? Math.max(0, input.cash);
@@ -69,6 +71,19 @@ export function PolicyPanel({ input, result, household, onHousehold }: {
       }),
     [input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85],
   );
+  // 집값만 낮추면 되는 상품: 상한 가격으로 다시 보면 해당되는 경우
+  const priceOnly = useMemo(() => {
+    const out = new Set<string>();
+    for (const c of checks) {
+      if (c.eligible || !(c.priceLimit < input.price)) continue;
+      const again = checkPolicyLoans({
+        owner: input.owner, region: input.region, price: c.priceLimit, householdIncome: input.annualIncome,
+        newlywed, newborn, dualIncome, netAssets, areaM2: input.over85 ? 85.01 : undefined,
+      }).find((x) => x.product.id === c.product.id);
+      if (again?.eligible) out.add(c.product.id);
+    }
+    return out;
+  }, [checks, input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85]);
   const best = checks.filter((c) => c.eligible).sort((a, b) => b.amount - a.amount)[0];
 
   return (
@@ -121,6 +136,11 @@ export function PolicyPanel({ input, result, household, onHousehold }: {
                     <li key={r}>{r}</li>
                   ))}
                 </ul>
+              )}
+              {onTryPrice && priceOnly.has(c.product.id) && (
+                <button type="button" onClick={() => onTryPrice(c.priceLimit)} className="mt-2 min-h-11 rounded-lg border border-ink px-3 text-sm font-bold hover:bg-ink hover:text-stone">
+                  {won(c.priceLimit)} 집이면 가능 · 이 값으로 계산
+                </button>
               )}
             </li>
           ))}
