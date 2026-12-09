@@ -387,3 +387,16 @@ export function affordableUnits(complexes: Complex[], maxPrice: number, limit = 
   }
   return out.sort((a, b) => b.median - a.median || b.count - a.count).slice(0, limit);
 }
+
+/**
+ * 거래 가격이 같은 단지·같은 면적(소수점 버림) 중앙값보다 얼마나 높고 낮은지 (−0.1 = 10% 낮음).
+ * 비교할 거래가 minCount건 미만이면 null
+ */
+export function vsComplexMedian(t: Trade, complexes: Complex[], minCount = 3): number | null {
+  const c = complexes.find((x) => x.dong === t.dong && x.aptName === t.aptName && x.buildYear === t.buildYear);
+  if (!c) return null;
+  const same = c.trades.filter((x) => Math.floor(x[1]) === Math.floor(t.areaM2)).map((x) => x[3]);
+  if (same.length < minCount) return null;
+  const m = median(same);
+  return m > 0 ? t.price / m - 1 : null;
+}

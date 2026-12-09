@@ -7,6 +7,7 @@ import {
   affordableUnits,
   complexAreas,
   matchComplex,
+  vsComplexMedian,
   type Complex,
   type JeonseSummary,
   jeonseKey,
@@ -625,7 +626,15 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
                       {t.date.slice(2).replace(/-/g, '.')} · 전용 {m2(t.areaM2)} · {t.floor}층 · {t.dong}
                     </p>
                   </div>
-                  <p className={`num flex-none whitespace-nowrap text-right text-[15px] font-bold ${t.price > maxPrice ? 'text-mute' : ''}`}>{won(t.price)}</p>
+                  <div className="flex-none text-right">
+                    <p className={`num whitespace-nowrap text-[15px] font-bold ${t.price > maxPrice ? 'text-mute' : ''}`}>{won(t.price)}</p>
+                    {(() => {
+                      const d = load.data.complexes ? vsComplexMedian(t, load.data.complexes) : null;
+                      return d !== null && d <= -0.08 ? (
+                        <p className="num whitespace-nowrap text-[12px] font-bold text-ok">단지 중앙값보다 {Math.round(-d * 100)}% 낮음</p>
+                      ) : null;
+                    })()}
+                  </div>
                   <button
                     type="button"
                     onClick={() => onUsePrice(t)}

@@ -175,3 +175,9 @@ test('실거래가: 예산 안의 단지에 정책대출 표시', async ({ page 
   await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^도봉구/ }).click();
   await expect(page.getByRole('list', { name: '예산 안의 단지' }).getByText(/디딤돌|보금자리론/).first()).toBeVisible();
 });
+
+test('단지 중앙값보다 크게 낮은 거래에 표시', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await expect(page.getByText(/단지 중앙값보다 1\d% 낮음/)).toHaveCount(1);
+});

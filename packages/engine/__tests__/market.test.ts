@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -130,4 +130,12 @@ describe('예산 안의 단지', () => {
     expect(affordableUnits(cs, 100_000)[0]).toMatchObject({ areaM2: 84, median: 91_000 });
     expect(affordableUnits(cs, 40_000)).toEqual([]);
   });
+});
+
+test('단지 중앙값 대비', () => {
+  const ts = [100, 100, 100, 90].map((p, i) => ({ aptName: '가', dong: '동', jibun: '', areaM2: 84.9, floor: i + 1, price: p * 1000, date: `2026-10-1${i}`, buildYear: 2000 }));
+  const cs = groupByComplex(ts);
+  expect(vsComplexMedian(ts[3]!, cs)).toBeCloseTo(90 / 100 - 1, 6);
+  expect(vsComplexMedian({ ...ts[0]!, areaM2: 59.9 }, cs)).toBeNull(); // 같은 면적 거래 없음
+  expect(vsComplexMedian(ts[0]!, cs, 5)).toBeNull();
 });
