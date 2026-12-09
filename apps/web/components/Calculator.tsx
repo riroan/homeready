@@ -666,8 +666,11 @@ export default function Calculator() {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
                 setToast(`${t.aptName} ${won(t.price)}으로 계산했어요.`);
               }}
-              onUseRent={(r) => {
-                const label = `${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`;
+              onUseRent={(r, salePrice) => {
+                const rent = `${r.aptName} ${r.monthlyRent > 0 ? `월세 ${won(r.deposit)}/${won(r.monthlyRent)}` : `전세 ${won(r.deposit)}`}`;
+                // 같은 단지·면적 매매 중앙값이 있으면 그 가격으로 사는 경우와 비교한다
+                if (salePrice) setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: salePrice, over85: r.areaM2 > 85 } }));
+                const label = salePrice ? `${rent}, 같은 단지 매매 중앙값 ${won(salePrice)}` : `${rent} (같은 단지 매매가 없어 지금 매매가 ${won(input.price)} 기준)`;
                 setRentPrefill((p) => ({ deposit: r.deposit, monthlyRent: r.monthlyRent, label, n: (p?.n ?? 0) + 1 }));
                 setTab('rent');
                 toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });

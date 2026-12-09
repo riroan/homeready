@@ -367,7 +367,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        {prefill && <p className="text-sm text-mute">실거래 {prefill.label} 기준으로 채웠어요.</p>}
+        {prefill && <p className="text-sm text-mute">실거래로 채웠어요: {prefill.label}</p>}
         <div>
           <MoneyInput id="rvb-deposit" label={wolse ? '같은 집 월세 보증금' : '같은 집 전세 보증금'} value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
           {result.price > 0 && deposit / result.price >= 0.8 && (

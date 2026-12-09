@@ -120,6 +120,8 @@ export function detail(lawd: string) {
         monthlyRent: i % 2 ? 120 : 0,
         date: `2026-11-${String(20 - i).padStart(2, '0')}`,
         buildYear: 2005,
+        // 네 번째는 매매 자료가 있는 푸른숲마을 59㎡
+        ...(i === 3 ? { aptName: '푸른숲마을', dong: '연습동', areaM2: 59.92, buildYear: 1995 } : {}),
       })),
       byComplexArea: { '연습동|푸른숲마을|59': Math.round(lv * 38_000), '연습동|푸른숲마을|84': Math.round(lv * 53_000) },
     },

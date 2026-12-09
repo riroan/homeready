@@ -14,11 +14,13 @@ export async function GET(req: Request) {
   try {
     // 한 곳이 실패해도 나머지는 보여 준다 (실패한 곳은 빼고, 모두 실패하면 오류)
     let failed = 0;
+    let rentFailed = 0;
     let firstError: unknown;
     const all = await pool(places, 4, async (d) => {
       try {
         // 전월세는 실패해도 매매 개요는 보여 준다 (전세 색칠만 빠진다)
         const [trades, rents] = await Promise.all([fetchTrades(d.code, months), fetchRentsOrNull(d.code, months)]);
+        if (!rents) rentFailed++;
         return districtOverview(d.code, trades, rents);
       } catch (e) {
         failed++;
@@ -30,8 +32,9 @@ export async function GET(req: Request) {
     if (districts.length === 0) throw firstError;
     if (failed) console.warn(`[market] 개요 ${failed}곳 실패`, firstError instanceof Error ? firstError.message : firstError);
     return Response.json(
-      { months, districts, partial: failed > 0 },
-      { headers: { 'cache-control': failed ? 'no-store' : 'public, max-age=1800' } },
+      // rentPartial: 전월세를 못 받은 곳이 있다 (전세 색칠만 빠짐). 브라우저가 붙잡고 있지 않게 한다
+      { months, districts, partial: failed > 0, rentPartial: rentFailed > 0 },
+      { headers: { 'cache-control': failed || rentFailed ? 'no-store' : 'public, max-age=1800' } },
     );
   } catch (e) {
     return errorResponse(e);

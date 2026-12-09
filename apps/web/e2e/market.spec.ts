@@ -282,5 +282,12 @@ test('실거래가: 전월세 거래로 매수와 비교', async ({ page }) => {
   await expect(page.getByRole('tab', { name: '전월세 vs 매수', selected: true })).toBeVisible();
   await expect(page.locator('#rvb-deposit')).toHaveValue('10000');
   await expect(page.locator('#rvb-rent')).toHaveValue('120');
-  await expect(page.getByText('실거래 전세단지2 월세 1억/120만 기준으로 채웠어요.')).toBeVisible();
+  await expect(page.getByText(/실거래로 채웠어요: 전세단지2 월세 1억\/120만 \(같은 단지 매매가 없어 지금 매매가 9억 기준\)/)).toBeVisible();
+  await expect(page.locator('#price')).toHaveValue('90000');
+  // 같은 단지 매매가 있으면 그 중앙값으로 사는 경우와 비교
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await page.getByRole('button', { name: /^매수와 비교: 푸른숲마을 월세/ }).click();
+  await expect(page.getByText(/실거래로 채웠어요: 푸른숲마을 월세 1억\/120만, 같은 단지 매매 중앙값 /)).toBeVisible();
+  await expect(page.locator('#price')).not.toHaveValue('90000');
 });
