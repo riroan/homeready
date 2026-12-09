@@ -109,8 +109,10 @@ interface Watch {
 /** 거래가 가장 많은 면적 (같으면 작은 면적) */
 const topArea = (c: Complex) => [...complexAreas(c)].sort((a, b) => b.count - a.count)[0];
 const WATCH_KEY = 'homeready.watch.v1';
+/** 관심 단지 목록은 최근 6개월 자료로 보므로, 기준도 6개월 거래로 잡는다 (상세를 1년으로 보고 있어도) */
 const baseOf = (c: Complex): Watch['base'] => {
-  const t = topArea(c);
+  const from = recentDealMonths(6)[0]!;
+  const t = topArea({ ...c, trades: c.trades.filter((x) => x[0].slice(0, 7).replace('-', '') >= from) });
   return t ? { areaM2: t.areaM2, median: t.median, at: new Date().toISOString().slice(0, 10) } : undefined;
 };
 function useWatchlist(): [Watch[], (w: Watch[]) => void] {
@@ -212,7 +214,13 @@ function recentChange(monthly: MarketSummary['monthly']): number | null {
 }
 
 /** 월별 거래량 막대. 이번 달은 신고 기한(30일)이 안 지나 흐리게 */
-function VolumeBars({ monthly }: { monthly: MarketSummary['monthly'] }) {
+function VolumeBars({ monthly: given, months }: { monthly: MarketSummary['monthly']; months: number }) {
+  // 거래가 없던 달도 0으로 채워 빈칸이 보이게
+  const byMonth = new Map(given.map((m) => [m.month, m]));
+  const monthly = recentDealMonths(months).map((ym) => {
+    const month = `${ym.slice(0, 4)}-${ym.slice(4)}`;
+    return byMonth.get(month) ?? { month, count: 0, medianPerPyeong: 0 };
+  });
   const max = Math.max(1, ...monthly.map((m) => m.count));
   const thisMonth = recentDealMonths(1)[0];
   return (
@@ -667,7 +675,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
                 format={won}
                 series={[{ label: '평당 중앙값', values: s.monthly.map((m) => m.medianPerPyeong), color: 'var(--color-brick)', area: true }]}
               />
-              <VolumeBars monthly={s.monthly} />
+              <VolumeBars monthly={s.monthly} months={load.data.months} />
             </div>
           )}
 

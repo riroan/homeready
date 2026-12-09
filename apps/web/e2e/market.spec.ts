@@ -80,6 +80,8 @@ test('전세 vs 매수: 지역 전세가율로 보증금 채우기', async ({ pa
   await page.locator('#rvb-deposit').fill('10000');
   await page.getByRole('button', { name: /노원구 전환율 연 5%로 월세 채우기/ }).click();
   await expect(page.locator('#rvb-rent')).toHaveValue('167');
+  // 월세일 때는 전세가율 채우기를 숨긴다 (보증금이 전세만큼 되어 버리므로)
+  await expect(page.getByRole('button', { name: /전세가율 55%로 채우기/ })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '월세로 살 때' })).toBeVisible();
   await expect(page.locator('label[for="rvb-deposit"]')).toHaveText('같은 집 월세 보증금');
 });
@@ -207,5 +209,6 @@ test('실거래가: 월별 거래량', async ({ page }) => {
   await openMarket(page);
   const bars = page.getByRole('list', { name: '월별 거래량' }).getByRole('listitem');
   await expect(bars).toHaveCount(6);
-  await expect(bars.first()).toContainText('6월 30건');
+  await expect(bars.first()).toContainText(/\d+월 30건/);
+  await expect(bars.last()).toContainText('(신고 중)');
 });

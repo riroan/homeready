@@ -57,7 +57,12 @@ export function detail(lawd: string) {
   });
   // 두 번째 거래는 푸른숲마을 59㎡를 단지 중앙값보다 15% 싸게 (시세보다 싼 거래 표시용)
   recent[1] = { ...recent[1]!, aptName: '푸른숲마을', dong: '연습동', areaM2: 59.92, buildYear: 1995, price: Math.round(lv * 70_000 * 0.85) };
-  const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+  // 최근 6개월 (이번 달 포함, 한국 시간)
+  const kst = new Date(Date.now() + 9 * 3600_000);
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth() - 5 + i, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
   return {
     lawd,
     months: 6,

@@ -53,7 +53,11 @@ async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: st
 export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, now = Date.now()): Promise<Row<K>[]> {
   const k = `${kind}:${lawd}:${ymd}`;
   const hit = cache.get(k);
-  if (hit && now - hit.at < hit.ttl) return hit.value as Promise<Row<K>[]>;
+  if (hit && now - hit.at < hit.ttl) {
+    cache.delete(k); // 최근에 쓴 것을 뒤로
+    cache.set(k, hit);
+    return hit.value as Promise<Row<K>[]>;
+  }
   const stale = hit?.ok;
   const staleAt = hit?.okAt;
   const current = ymd >= recentDealMonths(2)[0]!; // 이번 달·지난달은 신고가 계속 들어온다

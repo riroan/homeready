@@ -350,7 +350,7 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
       <div className="grid content-start gap-3">
         <div>
           <MoneyInput id="rvb-deposit" label={wolse ? '같은 집 월세 보증금' : '같은 집 전세 보증금'} value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
-          {jeonseRatio > 0 && (
+          {jeonseRatio > 0 && !wolse && (
             <button
               type="button"
               onClick={() => setDeposit(Math.round((result.price * jeonseRatio) / 1000) * 1000)}
