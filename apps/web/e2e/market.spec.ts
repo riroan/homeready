@@ -67,12 +67,12 @@ test('실거래가: 역산 결과에서 바로 지도로', async ({ page }) => {
   await expect(page.getByText('살 수 있는 비율이 높은 구')).toBeVisible();
 });
 
-test('전세 vs 매수: 지역 전세가율로 보증금 채우기', async ({ page }) => {
+test('전월세 vs 매수: 지역 전세가율로 보증금 채우기', async ({ page }) => {
   await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
-  await page.getByRole('tab', { name: '전세 vs 매수' }).click();
+  await page.getByRole('tab', { name: '전월세 vs 매수' }).click();
   await page.getByRole('button', { name: '노원구 전세가율 55%로 채우기' }).click();
   // 예시 매매가 9억 × 55% = 4억 9,500만 → 천만 단위 반올림
   await expect(page.locator('#rvb-deposit')).toHaveValue('50000');
@@ -279,7 +279,7 @@ test('실거래가: 전월세 거래로 매수와 비교', async ({ page }) => {
   await mockMarket(page);
   await openMarket(page);
   await page.getByRole('button', { name: /^매수와 비교: 전세단지2 월세 1억\/120만/ }).click();
-  await expect(page.getByRole('tab', { name: '전세 vs 매수', selected: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '전월세 vs 매수', selected: true })).toBeVisible();
   await expect(page.locator('#rvb-deposit')).toHaveValue('10000');
   await expect(page.locator('#rvb-rent')).toHaveValue('120');
   await expect(page.getByText('실거래 전세단지2 월세 1억/120만 기준으로 채웠어요.')).toBeVisible();

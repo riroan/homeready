@@ -92,7 +92,7 @@ const TABS: Array<[Tab, string]> = [
   ['repay', '상환 계획'],
   ['holding', '보유 비용'],
   ['market', '실거래가'],
-  ['rent', '전세 vs 매수'],
+  ['rent', '전월세 vs 매수'],
   ['savings', '저축 로드맵'],
   ['checklist', '매수 절차'],
   ['compare', '조건 비교'],
