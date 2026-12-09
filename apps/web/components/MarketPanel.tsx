@@ -161,6 +161,7 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
   const load = useJson<DetailData>(`/api/market/${w.lawd}?months=6`);
   const c = load?.state === 'ok' ? load.data.complexes?.find((x) => sameComplex(w.key, x)) : undefined;
   const top = c ? topArea(c) : undefined;
+  const jeonseMed = top && c && load?.state === 'ok' ? load.data.jeonse?.byComplexArea[jeonseKey({ dong: c.dong, aptName: c.aptName, areaM2: top.areaM2 })] : undefined;
   // 가장 최근 거래가 그 면적 중앙값보다 8% 넘게 낮으면 (거래 3건 이상)
   const dip = top && top.count >= 3 && top.median > 0 && top.last[3] / top.median - 1 <= -0.08 ? top.last[3] / top.median - 1 : null;
   const since = top && w.base && w.base.areaM2 === top.areaM2 && w.base.median > 0 ? top.median / w.base.median - 1 : null;
@@ -183,6 +184,7 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
       {top && (
         <span className="flex-none text-right">
           <span className={`num block text-[15px] font-bold ${top.median > maxPrice ? 'text-mute' : ''}`}>{won(top.median)}</span>
+          {jeonseMed !== undefined && <span className="num block text-[12px] text-mute">전세 {won(jeonseMed)}</span>}
           {since !== null && Math.abs(since) >= 0.005 && (
             <span className={`num block text-[12px] font-bold ${since > 0 ? 'text-brick' : 'text-ok'}`}>
               담은 뒤 {since > 0 ? '+' : '−'}{(Math.abs(since) * 100).toFixed(1)}%
