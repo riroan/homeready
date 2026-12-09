@@ -81,6 +81,8 @@ export function detail(lawd: string) {
       },
       ratio: 0.55,
       pairs: 40,
+      conversionPct: 5,
+      conversionPairs: 20,
       byComplexArea: { '연습동|푸른숲마을|59': Math.round(lv * 38_000), '연습동|푸른숲마을|84': Math.round(lv * 53_000) },
     },
     complexes: Array.from({ length: 9 }, (_, k) => ({

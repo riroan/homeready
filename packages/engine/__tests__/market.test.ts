@@ -139,3 +139,23 @@ test('단지 중앙값 대비', () => {
   expect(vsComplexMedian({ ...ts[0]!, areaM2: 59.9 }, cs)).toBeNull(); // 같은 면적 거래 없음
   expect(vsComplexMedian(ts[0]!, cs, 5)).toBeNull();
 });
+
+test('전월세 전환율', () => {
+  const base = { aptName: '가', dong: '동', areaM2: 84.9, floor: 3, date: '2026-10-01', buildYear: 2000 };
+  const rents = [
+    { ...base, deposit: 50_000, monthlyRent: 0 },
+    { ...base, deposit: 50_000, monthlyRent: 0 },
+    // 보증금 2억, 월 100만 → 1,200 ÷ 30,000 = 4%
+    { ...base, deposit: 20_000, monthlyRent: 100 },
+    // 보증금 1억, 월 200만 → 2,400 ÷ 40,000 = 6%
+    { ...base, deposit: 10_000, monthlyRent: 200 },
+    // 보증금이 전세에 가까우면 제외
+    { ...base, deposit: 48_000, monthlyRent: 30 },
+    // 전세가 없는 단지는 제외
+    { ...base, aptName: '나', deposit: 10_000, monthlyRent: 150 },
+  ];
+  const j = summarizeJeonse(rents, []);
+  expect(j.conversionPairs).toBe(2);
+  expect(j.conversionPct).toBe(5);
+  expect(summarizeJeonse(rents.slice(0, 2), []).conversionPct).toBe(0);
+});

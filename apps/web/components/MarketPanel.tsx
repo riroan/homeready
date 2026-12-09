@@ -581,6 +581,14 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, annualIn
                 </Help>
               </>
             )}
+            {j && (j.conversionPairs ?? 0) > 0 && (j.conversionPct ?? 0) > 0 && (
+              <>
+                {' '}· 전월세 전환율 <b className="num text-ink">연 {j.conversionPct}%</b>
+                <Help term="전월세 전환율">
+                  {`같은 단지·같은 면적의 월세 계약 ${j.conversionPairs}건에서 (월세×12) ÷ (전세 − 월세 보증금)의 중앙값이에요. 전세보다 보증금을 1억 줄이면 월세가 약 ${won(Math.round((10_000 * (j.conversionPct ?? 0)) / 100 / 12))} 늘어요.`}
+                </Help>
+              </>
+            )}
           </p>
 
           {s.monthly.length >= 2 && (

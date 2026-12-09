@@ -1,4 +1,4 @@
-import { calcPurchase, getRuleSetById, rentVsBuy, type PurchaseInput, type RentVsBuyInput } from '../src';
+import { calcPurchase, getRuleSetById, rentVsBuy, rentFromConversion, type PurchaseInput, type RentVsBuyInput } from '../src';
 
 const rules = getRuleSetById('2026H2');
 const seoul: PurchaseInput = {
@@ -31,5 +31,23 @@ describe('전세 vs 매수', () => {
     const lo = rentVsBuy(r, { ...base, priceGrowthPct: 0 });
     const hi = rentVsBuy(r, { ...base, priceGrowthPct: 5 });
     expect(hi.buyAdvantage).toBeGreaterThan(lo.buyAdvantage);
+  });
+});
+
+describe('월세', () => {
+  const r = calcPurchase(seoul, rules);
+  test('월세 합계가 비용에 더해지고 보증금이 줄면 기회비용이 준다', () => {
+    const j = rentVsBuy(r, base);
+    const w = rentVsBuy(r, { ...base, deposit: 10_000, monthlyRent: 150 });
+    expect(w.rent.rentPaid).toBe(150 * 12 * 5);
+    expect(w.rent.jeonseLoan).toBe(0);
+    expect(w.rent.net).toBeCloseTo(w.rent.opportunity + w.rent.rentPaid, 6);
+    expect(w.rent.opportunity).toBeLessThan(j.rent.opportunity);
+    expect(j.rent.rentPaid).toBe(0);
+  });
+  test('전환율로 월세 계산', () => {
+    // 전세 5억, 보증금 1억, 연 5% → 4억 × 5% ÷ 12 ≈ 166.7만
+    expect(rentFromConversion(50_000, 10_000, 5)).toBeCloseTo(40_000 * 0.05 / 12, 6);
+    expect(rentFromConversion(50_000, 60_000, 5)).toBe(0);
   });
 });

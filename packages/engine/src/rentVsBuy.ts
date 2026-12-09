@@ -20,6 +20,8 @@ export interface RentVsBuyInput {
   extraMonthlyCost: number;
   /** 매수 대출 금리 (%) */
   ratePct: number;
+  /** 월세 (만원/월). 0이나 없으면 전세 */
+  monthlyRent?: number;
 }
 
 export interface RentVsBuyResult {
@@ -42,6 +44,8 @@ export interface RentVsBuyResult {
     jeonseLoan: number;
     opportunity: number;
     loanInterest: number;
+    /** 낸 월세 합계 */
+    rentPaid: number;
     net: number;
   };
   /** 사는 쪽이 아끼는 돈 (음수면 전세가 유리) */
@@ -64,7 +68,12 @@ function buyNet(r: PurchaseResult, i: RentVsBuyInput, growthPct: number) {
   return { interest, holdingTax, extra, oneTime, opportunity, appreciation, net: interest + holdingTax + extra + oneTime + opportunity - appreciation };
 }
 
-/** 같은 집에 전세로 살 때와 사서 살 때의 n년 총비용 비교 (간이) */
+/** 전월세 전환율로 보증금을 줄였을 때의 월세 (만원/월) */
+export function rentFromConversion(jeonse: number, deposit: number, conversionPct: number): number {
+  return Math.max(0, ((jeonse - deposit) * conversionPct) / 100 / 12);
+}
+
+/** 같은 집에 전세(또는 월세)로 살 때와 사서 살 때의 n년 총비용 비교 (간이) */
 export function rentVsBuy(r: PurchaseResult, i: RentVsBuyInput): RentVsBuyResult {
   const n = Math.max(1, Math.round(i.years));
   const buy = buyNet(r, i, i.priceGrowthPct);
@@ -73,7 +82,8 @@ export function rentVsBuy(r: PurchaseResult, i: RentVsBuyInput): RentVsBuyResult
   const jeonseLoan = Math.max(0, i.deposit - ownDeposit);
   const opportunity = ownDeposit * (Math.pow(1 + i.opportunityPct / 100, n) - 1);
   const loanInterest = (jeonseLoan * i.jeonseLoanRatePct * n) / 100;
-  const rent = { ownDeposit, jeonseLoan, opportunity, loanInterest, net: opportunity + loanInterest };
+  const rentPaid = Math.max(0, i.monthlyRent ?? 0) * 12 * n;
+  const rent = { ownDeposit, jeonseLoan, opportunity, loanInterest, rentPaid, net: opportunity + loanInterest + rentPaid };
 
   // 손익분기 상승률: buyNet(g) = rent.net 이 되는 g를 이분 탐색 (buyNet은 g에 대해 감소)
   let lo = -20;

@@ -6,6 +6,7 @@ import {
   formatManwon as won,
   holdingTax,
   rentVsBuy,
+  rentFromConversion,
   TAX_2026,
   TAX_2027_PROVISIONAL,
   type PurchaseInput,
@@ -290,6 +291,9 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
 export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInput; result: PurchaseResult; district?: string }) {
   const market = useDistrictMarket(district ?? '');
   const jeonseRatio = market?.jeonse && market.jeonse.pairs >= 5 ? market.jeonse.ratio : 0;
+  const conversionPct = market?.jeonse && (market.jeonse.conversionPairs ?? 0) >= 5 ? (market.jeonse.conversionPct ?? 0) : 0;
+  const [monthlyRent, setMonthlyRent] = useState(0);
+  const wolse = monthlyRent > 0;
   const [years, setYears] = useState(5);
   const [growth, setGrowth] = useState(2);
   const [opp, setOpp] = useState(3);
@@ -300,9 +304,9 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
     () =>
       rentVsBuy(result, {
         years, priceGrowthPct: growth, opportunityPct: opp, deposit, jeonseLoanRatePct: jeonseRate,
-        cash: input.cash, annualHoldingTax: tax, extraMonthlyCost: 0, ratePct: input.ratePct,
+        cash: input.cash, annualHoldingTax: tax, extraMonthlyCost: 0, ratePct: input.ratePct, monthlyRent,
       }),
-    [result, years, growth, opp, deposit, jeonseRate, input.cash, input.ratePct, tax],
+    [result, years, growth, opp, deposit, jeonseRate, input.cash, input.ratePct, tax, monthlyRent],
   );
   const buyWins = x.buyAdvantage >= 0;
   const buyRows: Array<[string, number]> = [
@@ -313,9 +317,12 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
     ['집값 상승분 (−)', -x.buy.appreciation],
   ];
   const rentRows: Array<[string, number]> = [
-    ['전세대출 이자', x.rent.loanInterest],
+    ...(wolse ? [['월세', x.rent.rentPaid] as [string, number]] : []),
+    [wolse ? '보증금 대출 이자' : '전세대출 이자', x.rent.loanInterest],
     ['보증금 기회비용', x.rent.opportunity],
   ];
+  const jeonseEstimate = jeonseRatio > 0 ? Math.round((result.price * jeonseRatio) / 1000) * 1000 : 0;
+  const suggestedRent = conversionPct > 0 && jeonseEstimate > deposit ? Math.round(rentFromConversion(jeonseEstimate, deposit, conversionPct)) : 0;
   const Table = ({ title, rows, total }: { title: string; rows: Array<[string, number]>; total: number }) => (
     <table className="w-full border-collapse text-sm">
       <thead>
@@ -342,7 +349,7 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
         <div>
-          <MoneyInput id="rvb-deposit" label="같은 집 전세 보증금" value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
+          <MoneyInput id="rvb-deposit" label={wolse ? '같은 집 월세 보증금' : '같은 집 전세 보증금'} value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
           {jeonseRatio > 0 && (
             <button
               type="button"
@@ -350,6 +357,18 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
               className="mt-1 min-h-9 text-sm text-brick underline underline-offset-4"
             >
               {district} 전세가율 {Math.round(jeonseRatio * 100)}%로 채우기
+            </button>
+          )}
+        </div>
+        <div>
+          <MoneyInput id="rvb-rent" label="월세 (0이면 전세)" value={monthlyRent} onChange={(v) => setMonthlyRent(Math.max(0, v))} steps={[10, 50]} />
+          {suggestedRent > 0 && (
+            <button
+              type="button"
+              onClick={() => setMonthlyRent(suggestedRent)}
+              className="mt-1 min-h-9 text-left text-sm text-brick underline underline-offset-4"
+            >
+              {district} 전환율 연 {conversionPct}%로 월세 채우기 ({won(suggestedRent)})
             </button>
           )}
         </div>
@@ -377,14 +396,14 @@ export function RentVsBuyPanel({ input, result, district }: { input: PurchaseInp
       <div>
         <p className="flex items-center gap-0.5 text-sm text-mute">{years}년 살면<Help term="비교 기준">관리비는 양쪽이 같다고 보고 뺐습니다. 팔 때 드는 중개보수·양도세, 전세 보증금 떼일 위험, 이사 비용은 넣지 않은 간이 비교입니다.</Help></p>
         <p className="text-[clamp(26px,3.6vw,40px)] font-extrabold leading-tight">
-          {buyWins ? '사는 쪽이' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 듭니다
+          {buyWins ? '사는 쪽이' : wolse ? '월세가' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 듭니다
         </p>
         <p className="mt-2 text-[15px]">
           집값이 매년 <b className="num">{x.breakEvenGrowthPct.toFixed(1)}%</b> 넘게 오르면 사는 쪽이 유리합니다.
         </p>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />
-          <Table title="전세로 살 때" rows={rentRows} total={x.rent.net} />
+          <Table title={wolse ? '월세로 살 때' : '전세로 살 때'} rows={rentRows} total={x.rent.net} />
         </div>
       </div>
     </div>

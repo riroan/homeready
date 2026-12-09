@@ -326,6 +326,12 @@ export interface JeonseSummary {
   pairs: number;
   /** 단지·면적별 전세 중앙값 (키: 동|단지명|전용㎡ 버림) */
   byComplexArea: Record<string, number>;
+  /**
+   * 전월세 전환율 (연 %): 같은 단지·면적의 월세 계약에서 월세×12 ÷ (전세 중앙값 − 월세 보증금)의 중앙값.
+   * 계산할 짝이 없으면 0
+   */
+  conversionPct?: number;
+  conversionPairs?: number;
 }
 
 export function summarizeJeonse(rents: Rent[], trades: Trade[]): JeonseSummary {
@@ -352,7 +358,18 @@ export function summarizeJeonse(rents: Rent[], trades: Trade[]): JeonseSummary {
     const sale = saleByKey.get(k);
     if (sale?.length) ratios.push(med / median(sale));
   }
+  const conv: number[] = [];
+  for (const r of rents) {
+    if (r.monthlyRent <= 0) continue;
+    const j = byComplexArea[complexKey(r)];
+    // 보증금이 전세의 90% 이상이면 차이가 작아 비율이 크게 튄다
+    if (!j || r.deposit >= j * 0.9) continue;
+    const pct = ((r.monthlyRent * 12) / (j - r.deposit)) * 100;
+    if (pct >= 1 && pct <= 20) conv.push(pct);
+  }
   return {
+    conversionPct: conv.length ? Math.round(median(conv) * 10) / 10 : 0,
+    conversionPairs: conv.length,
     count: jeonse.length,
     bands: {
       small: { count: bands.small.length, median: median(bands.small) },
