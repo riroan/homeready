@@ -15,6 +15,7 @@ export {
   brokerageFee,
   leaseBrokerageFee,
   miscCosts,
+  stampDuty,
   purchaseCosts,
 } from './costs';
 export { calcPurchase, maxAffordablePrice } from './purchase';

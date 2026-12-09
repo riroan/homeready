@@ -127,3 +127,15 @@ describe('저축 로드맵', () => {
     expect(p.points.length).toBe(11);
   });
 });
+
+import { miscCosts, stampDuty } from '../src';
+describe('인지세', () => {
+  test('주택 1억 이하 비과세, 10억까지 15만, 넘으면 35만', () => {
+    expect(stampDuty(10_000)).toBe(0);
+    expect(stampDuty(50_000)).toBe(15);
+    expect(stampDuty(100_000)).toBe(15);
+    expect(stampDuty(100_001)).toBe(35);
+    // 1~10억 구간은 예전 추정(0.2% + 50만)과 같다
+    expect(miscCosts(50_000)).toBeCloseTo(50_000 * 0.002 + 50, 6);
+  });
+});

@@ -80,9 +80,19 @@ export function leaseBrokerageFee(deposit: number, monthlyRent = 0, includeVat =
   return includeVat ? fee * 1.1 : fee;
 }
 
-/** 법무비·등기·국민주택채권 할인·인지세 등 추정 (매매가의 0.2% + 50만원) */
+/**
+ * 매매계약서 인지세 (인지세법 3조, 부동산 소유권 이전 증서). 주택은 1억 이하 비과세(6조).
+ * 계약서마다 붙으며 매수인이 자기 몫 1부를 낸다고 본다.
+ */
+export function stampDuty(price: number): number {
+  if (price <= 10_000) return 0;
+  if (price <= 100_000) return 15;
+  return 35;
+}
+
+/** 인지세 + 법무사 보수·등기 수수료·국민주택채권 할인 등 추정 (매매가의 0.2% + 35만원) */
 export function miscCosts(price: number): number {
-  return price > 0 ? price * 0.002 + 50 : 0;
+  return price > 0 ? stampDuty(price) + price * 0.002 + 35 : 0;
 }
 
 export function purchaseCosts(

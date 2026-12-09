@@ -651,7 +651,7 @@ export default function Calculator() {
               <p>
                 취득세 {result.costs.acquisitionTax.ratePct}% 기준 {won(result.costs.acquisitionTax.total)}
                 {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
-                {won(result.costs.brokerage)} · 법무·기타 추정 {won(result.costs.misc)}
+                {won(result.costs.brokerage)} · 법무·인지세·기타 추정 {won(result.costs.misc)}
                 {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
               </p>
             </div>
