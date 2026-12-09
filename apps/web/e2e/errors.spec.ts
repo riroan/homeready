@@ -17,6 +17,7 @@ test('깨진 시세 자료는 오류로 보여 주고 화면은 멀쩡하다', a
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
   await page.getByRole('tab', { name: '실거래가' }).click();
   await expect(page.getByText('노원구 실거래가를 불러오지 못했어요.')).toBeVisible();
@@ -35,6 +36,7 @@ test('일부 지역만 받은 개요는 안내', async ({ page }) => {
   });
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
   await page.getByRole('tab', { name: '실거래가' }).click();
   await expect(page.getByText('일부 지역 자료를 받지 못해 빈칸으로 보여요.', { exact: false })).toBeVisible();

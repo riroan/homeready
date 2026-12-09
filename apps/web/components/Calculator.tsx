@@ -107,9 +107,9 @@ const GROUPS: Array<[Group, string, Tab[]]> = [
   ['ready', '살 준비', ['subscription', 'checklist']],
 ];
 const groupOf = (t: Tab): Group => GROUPS.find(([, , ts]) => ts.includes(t))![0];
-const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' };
+const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR', budget: '내 월 상환 상한' };
 /** 엘티브이가, 한도가, 디에스알이 */
-const LIMIT_JOSA: Record<LimitKind, string> = { ltv: '가', cap: '가', dsr: '이' };
+const LIMIT_JOSA: Record<LimitKind, string> = { ltv: '가', cap: '가', dsr: '이', budget: '이' };
 const REGION_NAME = { regulated: '규제지역', metro: '수도권 비규제', local: '지방' } as const;
 const STORAGE_KEY = 'homeready.calculator.v2';
 const SCENARIO_KEY = 'homeready.scenarios.v1';
@@ -281,6 +281,7 @@ export default function Calculator() {
         : '집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나 LTV가 높은 조건(생애최초, 비규제지역)을 검토해 보세요.',
     cap: '수도권·규제지역의 시가 구간별 총액 한도가 막고 있어요. 소득이 늘어도 한도는 더 늘지 않습니다.',
     dsr: '소득 대비 상환액(DSR)이 막고 있어요. 아래 "한도 늘리기"에서 방법별로 얼마나 늘어나는지 확인해 보세요.',
+    budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽입니다.',
   };
 
   const notes: Array<{ tone: 'ok' | 'bad'; text: string }> = [];
@@ -316,7 +317,8 @@ export default function Calculator() {
     );
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+    // data-ready: 저장된 조건을 불러온 뒤 (테스트가 입력 전에 기다린다)
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5" data-ready={loaded ? 'true' : undefined}>
       {firstVisit && (
         <QuickStart
           onSkip={() => setFirstVisit(false)}
@@ -367,10 +369,10 @@ export default function Calculator() {
           </div>
 
           <div className="mt-4 grid gap-2.5">
-            {(Object.keys(result.limits) as LimitKind[]).map((k) => {
+            {(Object.keys(result.limits) as LimitKind[]).filter((k) => k !== 'budget' || Number.isFinite(result.limits.budget)).map((k) => {
               const v = result.limits[k];
               const bind = k === result.binding;
-              const label = k === 'ltv' ? `LTV ${result.ltvPct}%` : k === 'dsr' ? `DSR ${result.dsrLimitPct}%` : '총액 한도';
+              const label = k === 'ltv' ? `LTV ${result.ltvPct}%` : k === 'dsr' ? `DSR ${result.dsrLimitPct}%` : k === 'budget' ? '월 상환 상한' : '총액 한도';
               return (
                 <div key={k} className="grid grid-cols-[5.5em_minmax(0,1fr)_6.5em] items-center gap-3 text-sm sm:grid-cols-[7em_minmax(0,1fr)_7em]">
                   <span className={bind ? 'font-extrabold text-brick' : ''}>{label}</span>
@@ -586,6 +588,7 @@ export default function Calculator() {
             options={[['bank', '은행 (DSR 40%)'], ['nonBank', '2금융권 (DSR 50%)']] as const}
             onChange={(v) => set('lender', v)}
           />
+          <MoneyInput id="maxMonthly" label="한 달 상환 상한 (선택)" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 집값을 계산해요. 0이면 따지지 않아요.</Help>} />
           <MoneyInput id="moving" label="이사·입주 비용 (선택)" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 집값에 반영돼요.</Help>} />
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />

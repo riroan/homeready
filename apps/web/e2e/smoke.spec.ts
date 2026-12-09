@@ -7,6 +7,7 @@ async function openWithExample(page: Page) {
     if (!localStorage.getItem('homeready.calculator.v2')) localStorage.setItem('homeready.calculator.v2', '{}');
   });
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
 }
 
 function collectErrors(page: Page) {
@@ -19,6 +20,7 @@ function collectErrors(page: Page) {
 test('첫 방문: 네 가지 입력 후 최대 매매가', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
   await page.locator('#qs-cash').fill('30000');
   await page.locator('#qs-income').fill('8000');
@@ -101,6 +103,7 @@ test('진행 기록: 지난 기록으로 한 달 평균과 도달 시점', async
     );
   });
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '저축 로드맵' }).click();
   await expect(page.getByText('한 달 평균')).toContainText('+500만');
@@ -140,6 +143,7 @@ test('설명 아이콘: 올리면 보이고 Esc로 닫힌다', async ({ page }) 
 test('규칙 기한이 지나면 2027년 가정으로 계산하고 알린다', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-05T10:00:00+09:00'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.getByText('2027년 규제가 아직 앱에 반영되지 않아')).toBeVisible();
   await expect(page.getByText(/2027년 상반기 가정.*기준 \(발표 전 가정\)/)).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toHaveCount(0);
@@ -148,6 +152,7 @@ test('규칙 기한이 지나면 2027년 가정으로 계산하고 알린다', a
 test('2026년 12월에는 현행 규칙과 2027년 가정 선택', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-20T10:00:00+09:00'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toBeVisible();
   await expect(page.getByText('2026년 하반기 현행 규제 기준')).toBeVisible();
 });
@@ -173,6 +178,7 @@ test('이사·입주 비용을 넣으면 필요 현금 내역에 더해진다', 
 
 test('빠른 시작은 서울 구를 몰래 고르지 않는다', async ({ page }) => {
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.locator('#qs-dist')).toContainText('아직 몰라요');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.locator('#district')).toContainText('아직 몰라요');
@@ -237,4 +243,12 @@ test('돈 내는 일정에서 잔금일을 먼저 바꿔도 매수 절차에 계
   await page.getByRole('tab', { name: '매수 절차' }).click();
   await expect(page.locator('#ck-contract')).not.toHaveValue('');
   await expect(page.locator('#ck-days')).toHaveValue('90');
+});
+
+test('한 달 상환 상한을 넣으면 그 상한이 대출을 정한다', async ({ page }) => {
+  await openWithExample(page);
+  await expect(page.getByText('DSR이 결정').first()).toBeVisible();
+  await page.locator('#maxMonthly').fill('100');
+  await expect(page.getByText('내 월 상환 상한이 결정').first()).toBeVisible();
+  await expect(page.getByText('월 상환 상한', { exact: true })).toBeVisible();
 });

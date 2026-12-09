@@ -102,6 +102,8 @@ export interface BorrowerInput {
   creditRatePct: number;
   /** 그 밖의 대출 연 원리금 (만원) */
   otherAnnualDebt: number;
+  /** 스스로 정한 주담대 월 상환 상한 (만원). 0이거나 없으면 따지지 않는다 */
+  maxMonthlyPayment?: number;
 }
 
 export interface PurchaseInput extends BorrowerInput {
@@ -117,7 +119,8 @@ export interface PurchaseInput extends BorrowerInput {
   movingCost?: number;
 }
 
-export type LimitKind = 'ltv' | 'cap' | 'dsr';
+/** budget: 스스로 정한 월 상환 상한으로 정해지는 대출액 */
+export type LimitKind = 'ltv' | 'cap' | 'dsr' | 'budget';
 
 export interface LimitItem {
   kind: LimitKind;

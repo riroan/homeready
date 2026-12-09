@@ -9,6 +9,7 @@ test('좁은 화면(320px)에서 모든 탭이 가로로 넘치지 않는다', a
   await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   const groups = page.getByLabel('도구 묶음').getByRole('button');
   const problems: string[] = [];
   for (let g = 0; g < (await groups.count()); g++) {

@@ -7,6 +7,7 @@ test('접근성: 첫 화면과 모든 도구 탭', async ({ page }) => {
   await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   const found: string[] = [];
   const scan = async (where: string) => {
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -27,6 +28,7 @@ test('접근성: 첫 화면과 모든 도구 탭', async ({ page }) => {
 
 test('접근성: 첫 방문 빠른 시작', async ({ page }) => {
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(r.violations.map((v) => `${v.id} ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
 });
@@ -35,6 +37,7 @@ test('접근성: 다크 모드', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(r.violations.map((v) => `${v.id} ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
 });

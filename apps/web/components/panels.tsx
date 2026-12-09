@@ -21,7 +21,7 @@ import {
 import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
 import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
-const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR' } as const;
+const LIMIT_NAME = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR', budget: '내 월 상환 상한' } as const;
 
 /* ───────── 한도 늘리는 방법 ───────── */
 export function LeversPanel({ input, rules, result, onApply, ownCash = input.cash }: {
@@ -64,9 +64,10 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
   if (levers.length === 0) {
     return (
       <p className="text-mute">
-        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>{result.binding === 'dsr' ? '이' : '가'} 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않습니다.
+        지금 한도는 <b className="text-ink">{LIMIT_NAME[result.binding]}</b>{result.binding === 'dsr' || result.binding === 'budget' ? '이' : '가'} 결정하고 있어서 금리 유형, 만기, 신용대출을 바꿔도 더 늘지 않습니다.
         {result.binding === 'cap' && ' 시가 구간별 총액 한도는 소득과 상관없이 고정입니다.'}
         {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법입니다.'}
+        {result.binding === 'budget' && ' 직접 정한 월 상환 상한을 높이거나 비워 두면 규제 한도까지 볼 수 있어요.'}
       </p>
     );
   }
@@ -81,7 +82,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
                 <b>{l.label}</b>
                 <Help term={l.label}>
                   {l.caveat}
-                  {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' ? '이' : '가'} 한도를 결정합니다.
+                  {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 듭니다.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' || l.binding === 'budget' ? '이' : '가'} 한도를 결정합니다.
                 </Help>
                 <span className="num font-bold text-brick">+{won(l.gain)}</span>
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>

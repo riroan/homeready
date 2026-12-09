@@ -222,6 +222,19 @@ describe('매수 시뮬레이션', () => {
     expect(calcPurchase({ ...seoul, movingCost: -100 }, rules).costs.moving).toBe(0);
   });
 
+  test('월 상환 상한을 넣으면 대출이 그 안으로 줄고 상한이 한도를 정한다', () => {
+    const free = calcPurchase(seoul, rules);
+    const capped = calcPurchase({ ...seoul, maxMonthlyPayment: 120 }, rules);
+    expect(free.limits.budget).toBe(Infinity);
+    expect(capped.binding).toBe('budget');
+    expect(capped.loan).toBeLessThan(free.loan);
+    expect(capped.monthlyPayment).toBeLessThanOrEqual(120 + 1e-6);
+    // 상한이 넉넉하면 아무 영향 없다
+    expect(calcPurchase({ ...seoul, maxMonthlyPayment: 10_000 }, rules).loan).toBe(free.loan);
+    const { price: _p, ...rest } = seoul;
+    expect(maxAffordablePrice({ ...rest, maxMonthlyPayment: 120 }, rules).price).toBeLessThan(maxAffordablePrice(rest, rules).price);
+  });
+
   test('최대 매수가에서는 현금이 맞고, 조금 더 비싸면 부족', () => {
     const { price: _p, ...rest } = seoul;
     const best = maxAffordablePrice(rest, rules);

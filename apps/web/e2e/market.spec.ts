@@ -4,6 +4,7 @@ import { mockMarket } from './fixtures/market';
 async function openMarket(page: Page) {
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
   await page.getByRole('tab', { name: '실거래가' }).click();
 }
@@ -61,6 +62,7 @@ test('실거래가: 역산 결과에서 바로 지도로', async ({ page }) => {
   await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
   await page.getByRole('button', { name: '이 가격으로 살 수 있는 동네 보기' }).click();
   await expect(page.getByRole('tab', { name: '실거래가' })).toHaveAttribute('aria-selected', 'true');
@@ -71,6 +73,7 @@ test('전월세 vs 매수: 지역 전세가율로 보증금 채우기', async ({
   await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
   await page.getByRole('tab', { name: '전월세 vs 매수' }).click();
   await page.getByRole('button', { name: '노원구 전세가율 55%로 채우기' }).click();
@@ -149,6 +152,7 @@ test('매매가: 지역 시세 중앙값으로 채우기', async ({ page }) => {
   await mockMarket(page);
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByRole('group', { name: '매매가를 노원구 시세 중앙값으로' }).getByRole('button', { name: /^60~85㎡/ }).click();
   // 노원 수준 0.85 × 96,000
   await expect(page.locator('#price')).toHaveValue('81600');
@@ -160,6 +164,7 @@ test('키가 없으면 매매가 시세 버튼도 없다', async ({ page }) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.locator('#price')).toBeVisible();
   await page.waitForTimeout(300);
   await expect(page.getByRole('group', { name: /^매매가를/ })).toHaveCount(0);
@@ -183,6 +188,7 @@ test('실거래가: 예산 안의 단지에 정책대출 표시', async ({ page 
     localStorage.setItem('homeready.calculator.v2', JSON.stringify({ input: { annualIncome: 6000, cash: 20000, creditBalance: 0 } })),
   );
   await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
   await page.getByRole('tab', { name: '실거래가' }).click();
   await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^도봉구/ }).click();

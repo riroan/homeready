@@ -44,7 +44,7 @@ export function existingAnnualDebt(input: BorrowerInput, rules: RuleSet): { annu
   return { annual: credit + Math.max(0, input.otherAnnualDebt), creditStress };
 }
 
-const ORDER: LimitKind[] = ['ltv', 'cap', 'dsr'];
+const ORDER: LimitKind[] = ['ltv', 'cap', 'dsr', 'budget'];
 
 /**
  * 주택구입 목적 주담대 한도.
@@ -63,12 +63,14 @@ export function calcLoanLimit(input: BorrowerInput & { price: number }, rules: R
     ltv: (input.price * ltvPct) / 100,
     cap: priceCap(input.price, input.region, rules),
     dsr: Math.max(0, principalFromAnnual(annualRoom, dsrRatePct, termYears)),
+    // 실제로 낼 금리(스트레스 없이)로 월 상환액이 상한을 넘지 않는 원금
+    budget: (input.maxMonthlyPayment ?? 0) > 0 ? principalFromAnnual(input.maxMonthlyPayment! * 12, input.ratePct, termYears) : Infinity,
   };
 
   let binding: LimitKind = 'ltv';
   for (const k of ORDER) if (limits[k] < limits[binding]) binding = k;
 
-  const raw = Math.max(0, Math.min(limits.ltv, limits.cap, limits.dsr));
+  const raw = Math.max(0, Math.min(limits.ltv, limits.cap, limits.dsr, limits.budget));
   const loan = Math.floor(raw / 100) * 100;
   const dsrAfterPct =
     input.annualIncome > 0
