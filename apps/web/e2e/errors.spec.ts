@@ -25,3 +25,17 @@ test('깨진 시세 자료는 오류로 보여 주고 화면은 멀쩡하다', a
   await expect(page.getByRole('tabpanel')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('일부 지역만 받은 개요는 안내', async ({ page }) => {
+  await mockMarket(page);
+  const { overview } = await import('./fixtures/market');
+  await page.route('**/api/market/overview**', (route) => {
+    const o = overview('seoul');
+    return route.fulfill({ json: { ...o, districts: o.districts.slice(3), partial: true } });
+  });
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.goto('/');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await expect(page.getByText('일부 지역 자료를 받지 못해 빈칸으로 보여요.', { exact: false })).toBeVisible();
+});

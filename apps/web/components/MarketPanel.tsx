@@ -59,7 +59,8 @@ function getJson<T>(url: string): Promise<Load<T>> {
       .catch((): Load<unknown> => ({ state: 'error' }));
     memo.set(url, p);
     // 실패는 다음에 다시 시도할 수 있게 지운다
-    p.then((r) => r.state === 'error' && memo.delete(url));
+    // 일부만 받은 개요(partial)도 다음에 다시 받는다
+    p.then((r) => (r.state === 'error' || (r.state === 'ok' && isObj(r.data) && r.data.partial === true)) && memo.delete(url));
   }
   return p as Promise<Load<T>>;
 }
@@ -288,7 +289,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const lawd = LAWD_CODES[district];
   const status = useJson<{ available: boolean }>('/api/market/status');
   const available = status?.state === 'ok' && status.data.available;
-  const overview = useJson<{ months: number; districts: DistrictOverview[] }>(available ? `/api/market/overview?months=3&region=${area}` : null);
+  const overview = useJson<{ months: number; districts: DistrictOverview[]; partial?: boolean }>(available ? `/api/market/overview?months=3&region=${area}` : null);
   const detail = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=${months}` : null);
   const noKey = (status?.state === 'ok' && !available) || overview?.state === 'no_key' || detail?.state === 'no_key';
   const byCode = useMemo(
@@ -506,6 +507,9 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           <p className="mt-2 text-sm text-mute" role="status">
             {area === 'seoul' ? '실거래가 연결 전이라 지도로 지역만 고를 수 있어요.' : '실거래가 연결 전이에요. 경기 지역은 위 시·군·구 목록에서 골라 주세요.'}
           </p>
+        )}
+        {overview?.state === 'ok' && overview.data.partial && (
+          <p className="mt-2 text-sm text-warn" role="status">일부 지역 자료를 받지 못해 빈칸으로 보여요. 잠시 뒤 다시 열면 채워져요.</p>
         )}
         {overview?.state === 'error' && <p className="mt-2 text-sm text-warn" role="status">실거래가를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
       </div>
