@@ -464,7 +464,7 @@ function DistrictDetail({ name, province, lawd, load, months, onMonths, maxPrice
   const s = load.data.summary;
   const j = load.data.jeonse ?? null;
   const recent = s.recent.filter((t) => band === 'all' || (t.areaM2 > AREA_BANDS[band].min && t.areaM2 <= AREA_BANDS[band].max));
-  const shown = more ? recent : recent.slice(0, 8);
+  const shown = more ? recent : recent.slice(0, 5);
   const affordable = s.recent.length ? s.recent.filter((t) => t.price <= maxPrice).length / s.recent.length : 0;
 
   return (
@@ -726,7 +726,7 @@ function AffordableList({ complexes, maxPrice, onOpen }: { complexes: Complex[];
         </Help>
       </p>
       {units.length === 0 ? (
-        <p className="mt-1 text-sm text-mute">이 구에는 최근 거래 중앙값이 예산 안에 드는 단지가 없어요.</p>
+        <p className="mt-1 text-sm text-mute">이 구에는 예산 안에 드는 단지가 없어요. 지도에서 살 수 있는 비율이 높은 구를 골라 보세요.</p>
       ) : (
         <ul className="mt-1 divide-y divide-line" aria-label="예산 안의 단지">
           {units.map((u) => (
