@@ -260,7 +260,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           </p>
         )}
         {picked && (
-          <div ref={card} className="absolute inset-x-2 bottom-2 z-10 rounded-xl border border-line bg-panel p-3 shadow-lg" role="dialog" aria-label={`${picked.name} 최근 거래`}>
+          <div ref={card} className="absolute inset-x-2 bottom-2 z-10 rounded-xl sm:right-auto sm:w-96 border border-line bg-panel p-3 shadow-lg" role="dialog" aria-label={`${picked.name} 최근 거래`}>
             <p className="flex items-baseline justify-between gap-3">
               <b>{picked.name}</b>
               <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
