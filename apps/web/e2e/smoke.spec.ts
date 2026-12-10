@@ -849,3 +849,19 @@ test('협상 포인트: 정책대출 집값 상한을 조금 넘으면 그 값�
   await page.locator('#price').blur();
   await expect(page.getByText(/협상 포인트: 2,000만 낮춰 6억 이하로 맞추면 보금자리론 대상이 돼요/)).toBeVisible();
 });
+
+test('맨 위 탭: 시세 지도는 입력 없이 바로 열리고, 지도에서 고른 값은 계산기로 넘어간다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('navigation', { name: '화면' }).getByRole('link', { name: '시세 지도' }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(page.getByRole('heading', { name: '시세 지도', level: 1 })).toBeVisible();
+  // 테스트 서버에는 DB·카카오 키가 없어 준비 중 안내가 나온다
+  await expect(page.getByText(/시세 지도는 아직 준비 중이에요/)).toBeVisible();
+  await expect(page.getByRole('link', { name: '시세 지도' })).toHaveAttribute('aria-current', 'page');
+  // 지도에서 '이 값으로 살 수 있나 보기'를 누르면 이 주소로 온다
+  await page.goto('/#price=62000&area=84.9&name=%EA%B0%80%EB%8B%A8%EC%A7%80');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await expect(page.locator('#price')).toHaveValue('62000');
+  await expect(page.getByText('가단지 6억 2,000만짜리 집을 살 수 있는지 계산했어요.')).toBeVisible();
+  await expect(page).not.toHaveURL(/#price=/);
+});

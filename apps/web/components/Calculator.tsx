@@ -290,7 +290,26 @@ export default function Calculator() {
     setFirstVisit(first);
     // 깨진 공유 링크로 처음 온 사람도 빠른 시작이 보이게 (<head> 스크립트는 #s= 만 보고 숨긴다)
     document.documentElement.classList.toggle('hr-returning', !first);
-    const next = merge(saved);
+    let next = merge(saved);
+    // 시세 지도에서 '이 값으로 살 수 있나 보기'로 온 경우: 저장된 조건에 그 매매가만 넣는다
+    const fromMap = window.location.hash.match(/^#price=(\d+)(?:&area=([\d.]+))?(?:&name=([^&]*))?/);
+    if (fromMap) {
+      const price = Number(fromMap[1]);
+      const area = Number(fromMap[2] ?? 0);
+      let name = '';
+      try {
+        name = decodeURIComponent(fromMap[3] ?? '').slice(0, 40);
+      } catch {
+        name = '';
+      }
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      if (price > 0 && price < 10_000_000) {
+        const before = next;
+        next = { ...next, mode: 'forward', input: { ...next.input, price, ...(area > 0 ? { over85: area > 85 } : {}) } };
+        setBlank(({ price: _drop, ...rest }) => rest);
+        setToast(`${name ? `${name} ` : ''}${won(price)}짜리 집을 살 수 있는지 계산했어요.`, first ? undefined : before);
+      }
+    }
     setState(next);
     // 불러온 값을 바뀐 값으로 보고 빈칸 표시를 지우지 않게 한다
     setPrevInput(next.input);

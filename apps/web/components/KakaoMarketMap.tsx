@@ -79,7 +79,7 @@ function getItems(url: string) {
   return p;
 }
 
-export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void }) {
+export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KMap | null>(null);
   const overlays = useRef<KOverlay[]>([]);
@@ -118,7 +118,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice }: { jsKey: s
                 const el = document.createElement('button');
                 el.type = 'button';
                 const price = lv === 'complex' ? it.lastPrice : it.medianPrice;
-                const fits = price != null && price <= latest.current.maxPrice;
+                const fits = latest.current.maxPrice > 0 && price != null && price <= latest.current.maxPrice;
                 el.className = `hr-pin ${lv} ${fits ? 'fits' : ''}`;
                 el.innerHTML = '';
                 const nm = document.createElement('span');
@@ -165,14 +165,14 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice }: { jsKey: s
   return (
     <div>
       <div className="relative">
-        <div ref={box} className="h-[420px] w-full overflow-hidden rounded-xl border border-line sm:h-[520px]" aria-label="실거래 가격 지도" role="region" />
+        <div ref={box} className={`w-full overflow-hidden rounded-xl border border-line ${tall ? 'h-[max(420px,calc(100dvh-300px))]' : 'h-[420px] sm:h-[520px]'}`} aria-label="실거래 가격 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
         {state === 'error' && (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-mute">지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>
         )}
       </div>
       <p className="mt-2 text-[13px] text-mute">
-        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : '단지별 최근 거래가예요. 초록색은 내 최대 매매가 안이에요.'} 자료는 매일 새벽에 새로 모아요.
+        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : `단지별 최근 거래가예요.${maxPrice > 0 ? ' 초록색은 내 최대 매매가 안이에요.' : ''}`} 자료는 매일 새벽에 새로 모아요.
         {note && <span className="block">{note}</span>}
       </p>
       {picked && (
