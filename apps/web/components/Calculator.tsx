@@ -657,7 +657,7 @@ export default function Calculator() {
                   type="button"
                   aria-pressed={mode === m}
                   onClick={() => setState((s) => ({ ...s, mode: m }))}
-                  className={`min-h-11 flex-1 rounded-lg border px-3 text-[15px] ${mode === m ? 'border-ink bg-ink text-stone' : 'border-line bg-stone'}`}
+                  className={`min-h-11 flex-1 whitespace-nowrap rounded-lg border px-1.5 text-[14px] sm:px-3 sm:text-[15px] ${mode === m ? 'border-ink bg-ink text-stone' : 'border-line bg-stone'}`}
                 >
                   {t}
                 </button>
