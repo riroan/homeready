@@ -108,7 +108,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
             <p className="mt-1 text-[13px] text-mute">예금·적금·주식처럼 바로 쓸 돈만 넣으세요. {owner === 'oneHomeDispose' ? '기존 집 판 돈' : '돌려받을 보증금'}은 아래에서 따로 넣어요.</p>
           </div>
           {owner === 'oneHomeDispose' ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2 min-[400px]:grid-cols-2">
               <MoneyInput id="qs-sale" label="기존 집 시세" value={salePrice} onChange={setSalePrice} onClear={() => setSalePrice(null)} required showMissing={tried} steps={[5_000]} />
               <MoneyInput id="qs-saleLoan" label="기존 집 남은 대출" value={saleLoan} onChange={setSaleLoan} onClear={() => setSaleLoan(null)} required showMissing={tried} placeholder="없으면 0" steps={[1_000]} />
             </div>

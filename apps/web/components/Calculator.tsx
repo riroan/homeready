@@ -559,6 +559,10 @@ export default function Calculator() {
                 {sale.missing?.length ? ' (양도세는 아직 반영 전)' : ''}
               </button>
             )}
+            {saleCash > 0 && (
+              // 처분조건부는 사고 나서 6개월 안에 팔아도 되지만, 그러면 판 돈이 새 집 잔금에 늦는다
+              <p className="mt-0.5 text-[13px] text-mute">기존 집 잔금을 새 집 잔금보다 먼저 받아야 이 돈을 잔금에 쓸 수 있어요. 먼저 사고 나중에 팔 계획이면 &apos;돈 내는 일정&apos;에서 확인하세요.</p>
+            )}
           </div>
           <div>
             <MoneyInput
