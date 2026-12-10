@@ -474,6 +474,8 @@ export function ProgressLog({ cash, needed, stage }: { cash: number; needed: num
             {eta !== null ? (
               <>
                 {' '}· 이 속도면 <b className="num text-brick">{Math.floor(eta / 12) > 0 ? `${Math.floor(eta / 12)}년 ` : ''}{eta % 12}개월</b> 뒤 필요 현금에 닿아요
+                {/* 위 저축 로드맵은 넣은 월 저축과 집값·소득 상승을 따지므로 날짜가 다를 수 있다 */}
+                <span className="block text-[13px] text-mute">기록한 실제 속도로 지금 집값 기준을 셈한 값이라, 집값 상승을 넣은 위 로드맵과 날짜가 다를 수 있어요.</span>
               </>
             ) : gap <= 0 ? (
               ' · 필요 현금을 모았어요'

@@ -871,7 +871,8 @@ export default function Calculator() {
               조건 링크 복사
             </button>
             <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink disabled:opacity-40">
-              비교에 추가
+              {/* 꽉 차면 왜 못 누르는지 버튼에 적는다 (지우는 곳은 '조건 비교') */}
+              {scenarios.length >= 6 ? '비교 목록이 꽉 찼어요 (6개)' : '비교에 추가'}
             </button>
             <button type="button" onClick={() => { toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); toolsRef.current?.focus({ preventScroll: true }); }} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
               도구 {TABS.length}가지 보기 <span aria-hidden>↓</span>
