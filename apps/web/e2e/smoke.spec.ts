@@ -688,3 +688,21 @@ test('저축 로드맵: 얼마짜리까지 되나 모드에서는 목표 집값�
   await expect(page.getByText('목표 달성 시점')).toBeVisible();
   await expect(page.getByText(/집은 지금 바로 살 수 있어요/)).toHaveCount(0);
 });
+
+test('한 달 살림: 연소득으로 실수령을 어림하고, 생활비를 넣으면 남는 돈을 보여 준다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '한 달 살림' }).click();
+  await expect(page.getByText(/세전 연소득 .+ 기준 어림이에요/)).toBeVisible();
+  await expect(page.getByText('집·대출에 쓰고 매달 남는 돈 (생활비 빼기 전)')).toBeVisible();
+  await expect(page.getByText(/실수령액의 \d+%가 집/)).toBeVisible();
+  // 생활비를 아주 크게 넣으면 모자란다고 알린다
+  await page.locator('#living').fill('5000');
+  await page.locator('#living').blur();
+  await expect(page.getByText('생활비까지 쓰고 매달 남는 돈')).toBeVisible();
+  await expect(page.getByText(/매달 .+이 모자라요/)).toBeVisible();
+  // 실수령액을 직접 넣으면 되돌리기 버튼이 생긴다
+  await page.locator('#take-home').fill('900');
+  await page.locator('#take-home').blur();
+  await expect(page.getByRole('button', { name: /연소득으로 어림한 .+으로 되돌리기/ })).toBeVisible();
+});

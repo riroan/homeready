@@ -38,6 +38,8 @@ export { prepay, type PrepayInput, type PrepayResult } from './prepay';
 export { affordableByRegion, affordableByCash, cashLevels, equityPath, type RegionAffordability, type CashAffordability, type EquityPoint } from './regionCompare';
 export { GIFT_2026, type GiftRules } from './rules/gift';
 export { SUBSCRIPTION_SCORE } from './rules/subscription';
+export { PAYROLL_2026, type PayrollRules } from './rules/payroll';
+export { takeHomePay, postPurchaseBudget, type TakeHome, type BudgetInput, type Budget } from './payroll';
 export { giftTax, familyLoan, subscriptionScore, type GiftInput, type GiftResult, type FamilyLoanResult, type SubscriptionInput, type SubscriptionScore } from './family';
 export { refinance, type RefinanceInput, type RefinanceResult } from './refinance';
 export {

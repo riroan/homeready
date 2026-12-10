@@ -1,0 +1,70 @@
+import { PAYROLL_2026, type PayrollRules } from './rules/payroll';
+import { progressive } from './tax';
+
+export interface TakeHome {
+  /** 세전 월급 */
+  grossMonthly: number;
+  pension: number;
+  health: number;
+  longTermCare: number;
+  employment: number;
+  /** 소득세 + 지방소득세 (월) */
+  incomeTax: number;
+  /** 월 실수령액 */
+  net: number;
+}
+
+/** 연봉(세전, 만원)으로 월 실수령액을 어림한다 (본인 1인, 비과세·특별공제 제외) */
+export function takeHomePay(annualIncome: number, r: PayrollRules = PAYROLL_2026): TakeHome {
+  const gross = Math.max(0, annualIncome);
+  const m = gross / 12;
+  const pension = (Math.min(m, r.pensionMonthlyCap) * r.pensionPct) / 100;
+  const health = (m * r.healthPct) / 100;
+  const longTermCare = (health * r.longTermCareOfHealthPct) / 100;
+  const employment = (m * r.employmentPct) / 100;
+
+  const earnedDeduction = Math.min(r.earnedIncomeDeductionCap, progressive(gross, r.earnedIncomeDeduction));
+  // 연금보험료와 건강·고용보험료는 소득에서 빼 준다
+  const insuranceYear = (pension + health + longTermCare + employment) * 12;
+  const taxBase = Math.max(0, gross - earnedDeduction - r.personalDeduction - insuranceYear);
+  const computed = progressive(taxBase, r.brackets);
+  const c = r.earnedTaxCredit;
+  const creditRaw = computed <= c.threshold ? (computed * c.lowPct) / 100 : (c.threshold * c.lowPct) / 100 + ((computed - c.threshold) * c.highPct) / 100;
+  const tier = [...r.earnedTaxCreditCap].reverse().find((t) => gross > t.from) ?? r.earnedTaxCreditCap[0];
+  const creditCap = Math.max(tier.min, tier.base - (gross - tier.from) * tier.slope);
+  const tax = Math.max(0, computed - Math.min(creditRaw, creditCap) - r.standardCredit);
+  const incomeTax = (tax * (1 + r.localTaxPct / 100)) / 12;
+  const net = m - pension - health - longTermCare - employment - incomeTax;
+  return { grossMonthly: m, pension, health, longTermCare, employment, incomeTax, net };
+}
+
+export interface BudgetInput {
+  /** 월 실수령액 */
+  takeHome: number;
+  /** 주담대 월 상환 */
+  mortgage: number;
+  /** 다른 대출 월 상환 */
+  otherDebt: number;
+  /** 연 보유세 (재산세 + 종부세) */
+  holdingTaxYear: number;
+  /** 월 관리비 */
+  maintenance: number;
+  /** 월 생활비 (식비·교통·통신·보험 등) */
+  living: number;
+}
+
+export interface Budget {
+  /** 매달 나가는 돈 합계 */
+  spend: number;
+  /** 남는 돈 (음수면 모자람) */
+  left: number;
+  /** 실수령액 대비 집에 드는 돈(상환 + 보유세 + 관리비) 비율 % */
+  housingSharePct: number;
+}
+
+/** 집을 산 뒤 한 달 살림 */
+export function postPurchaseBudget(b: BudgetInput): Budget {
+  const housing = b.mortgage + b.holdingTaxYear / 12 + b.maintenance;
+  const spend = housing + b.otherDebt + b.living;
+  return { spend, left: b.takeHome - spend, housingSharePct: b.takeHome > 0 ? (housing / b.takeHome) * 100 : 0 };
+}
