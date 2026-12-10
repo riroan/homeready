@@ -90,6 +90,8 @@ summary:focus-visible {
 .hr-pin .p { font-variant-numeric: tabular-nums; }
 .hr-pin.complex .n { font-weight: 400; font-size: 11px; }
 .hr-pin.complex .p { font-weight: 800; font-size: 13px; }
-.hr-pin.fits { border-color: var(--color-ok); }
+.hr-pin.fits { border-color: var(--color-ok); box-shadow: 0 0 0 1px var(--color-ok), 0 1px 3px rgb(0 0 0 / 0.25); }
+/* 내 최대 매매가를 넘는 곳은 흐리게 (살 수 있는 곳이 눈에 띄게) */
+.hr-pin.over { border-color: var(--color-line); color: var(--color-mute); box-shadow: none; }
 .hr-pin.fits .p { color: var(--color-ok); }
 .hr-pin:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
