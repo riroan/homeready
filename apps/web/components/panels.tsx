@@ -448,7 +448,7 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
         <div>
           <MoneyInput id="monthly" label="매달 모으는 돈" value={monthly} onChange={setMonthly} steps={[50, 100]} />
           {input.annualIncome > 0 && (
-            <p className="mt-1 text-[13px] text-mute">세전 월소득의 {Math.round((monthly / (input.annualIncome / 12)) * 100)}%예요. 처음 값은 약 30%로 잡았어요.</p>
+            <p className="mt-1 text-[13px] text-mute">세전 월소득의 {Math.round((monthly / (input.annualIncome / 12)) * 100)}%예요.</p>
           )}
         </div>
         <NumberInput id="ret" label="모은 돈 연 수익률" unit="%" value={ret} step={0.5} onChange={setRet} />

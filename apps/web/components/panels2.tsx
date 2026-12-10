@@ -391,6 +391,10 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
             {won(Math.abs(Math.round(other.total) - Math.round(t.total)))}){!y2027 && ' · 2027년부터 실거주 공제 14억, 과표 6억 초과 세율 인상'}
           </p>
         )}
+        {y2027 && Math.abs(Math.round(other.total) - Math.round(t.total)) < 1 && (
+          // 켜도 숫자가 그대로면 눌린 게 맞는지 헷갈리니 같다고 알린다
+          <p className="text-[13px] text-mute">2027년 기준으로 봐도 1년 보유세가 2026년과 같아요{t.comprehensive.tax === 0 ? ' (종부세 없음)' : ''}.</p>
+        )}
         {t.comprehensive.creditPct > 0 && <p className="text-[13px] text-ok">종부세 세액공제 {t.comprehensive.creditPct}% 적용 (−{won(t.comprehensive.gross - t.comprehensive.tax)})</p>}
         {t.comprehensive.propertyCredit > 0 && <p className="text-[13px] text-mute">종부세에서 재산세 겹치는 몫 −{won(t.comprehensive.propertyCredit)}</p>}
         <p className="text-[13px] text-mute">추정 공시가격 {won(t.assessed)}</p>

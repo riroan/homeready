@@ -353,7 +353,9 @@ export default function Calculator() {
     setToast('되돌렸어요.');
     setToastHold(false);
     const el = undoOrigin.current;
-    if (el?.isConnected) el.focus();
+    // 누른 버튼이 사라졌으면(알림의 되돌리기 등) 결과 카드로 포커스를 둔다
+    if (el?.isConnected && el !== document.body) el.focus();
+    else resultRef.current?.focus({ preventScroll: true });
   };
   // 키보드로는 알림까지 가기 멀어서 Ctrl+Z(⌘Z)로도 되돌린다. 입력 칸 안에서는 브라우저 기본 동작을 둔다
   useEffect(() => {
