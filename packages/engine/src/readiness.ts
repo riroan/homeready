@@ -98,7 +98,7 @@ export function readiness(input: PurchaseInput, r: PurchaseResult, opts: Readine
     next = '고금리 신용대출부터 갚으세요. 이자를 아끼고 주담대 한도도 늘어나요.';
   } else if (!ok('seed')) {
     stage = 2;
-    next = '매달 저축액을 정해 종잣돈을 모으세요. "저축 로드맵"에서 언제 가능한지 볼 수 있어요.';
+    next = '매달 저축액을 정해 종잣돈을 모으세요.';
   } else if (!ok('cash')) {
     stage = 3;
     next = '조금 남았어요. 정책대출 자격, 한도 늘리기, 집값을 낮춘 대안을 비교해 보세요.';
@@ -107,7 +107,7 @@ export function readiness(input: PurchaseInput, r: PurchaseResult, opts: Readine
     next = '다만 여유가 빠듯해요. 비상금을 더 모으거나 대출을 줄이는 쪽을 검토하세요.';
   } else {
     stage = 5;
-    next = '숫자로는 준비됐어요. "매수 절차"에서 계약 전 확인할 것을 챙기세요.';
+    next = '숫자로는 준비됐어요. 계약 전에 확인할 것을 챙기세요.';
   }
   return { stage, title: READINESS_STAGES[stage], next, cashProgressPct, checks };
 }
