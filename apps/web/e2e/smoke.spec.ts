@@ -700,6 +700,9 @@ test('한 달 살림: 연소득으로 실수령을 어림하고, 생활비를 �
   await page.locator('#living').fill('5000');
   await page.locator('#living').blur();
   await expect(page.getByText('생활비까지 쓰고 매달 남는 돈')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '나빠지면 버틸 수 있나' })).toBeVisible();
+  await expect(page.getByText('금리가 2%p 오르면')).toBeVisible();
+  await expect(page.getByText(/내 몫 .+ → /)).toBeVisible();
   await expect(page.getByText(/매달 .+이 모자라요/)).toBeVisible();
   // 실수령액을 직접 넣으면 되돌리기 버튼이 생긴다
   await page.locator('#take-home').fill('900');

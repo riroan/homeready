@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  annualPayment,
   existingAnnualDebt,
   formatManwon as won,
   holdingTax,
@@ -73,6 +74,17 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
     ...(b.left > 0 && living !== null ? [['남는 돈', b.left, 'bg-ok'] as [string, number, string]] : []),
   ];
   const shown = parts.filter(([, v]) => v > 0.5);
+  // 위기 점검: 한 가지씩만 나빠질 때 매달 남는 돈 (생활비를 넣었을 때만 의미가 있다)
+  const leftWith = (o: { mortgage?: number; takeHome?: number }) =>
+    postPurchaseBudget({ takeHome: o.takeHome ?? takeHome, mortgage: o.mortgage ?? result.monthlyPayment, otherDebt, holdingTaxYear: taxYear, maintenance: mgmt, living: living ?? 0 }).left;
+  const shocks: Array<[string, number, string]> = [
+    ['금리가 2%p 오르면', leftWith({ mortgage: annualPayment(result.loan, input.ratePct + 2, result.termYears) / 12 }), '변동·혼합형이라 금리가 다시 정해질 때'],
+    ['수입이 30% 줄면', leftWith({ takeHome: takeHome * 0.7 }), '이직·육아휴직·맞벌이 중 한 명 쉬기'],
+    ['둘 다 겹치면', leftWith({ mortgage: annualPayment(result.loan, input.ratePct + 2, result.termYears) / 12, takeHome: takeHome * 0.7 }), ''],
+  ];
+  // 집값이 20% 내리면 내 몫(집값 − 대출)이 얼마나 줄어드나
+  const equityNow = result.price - result.loan;
+  const equityDrop = result.price * 0.8 - result.loan;
   const tight = b.housingSharePct >= 40;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -158,6 +170,31 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
           <p className="mt-3 text-sm text-mute">
             남는 돈은 실수령액의 {Math.round((b.left / takeHome) * 100)}%예요. 갑자기 쓸 일을 대비해 매달 나가는 돈의 3~6개월치({won(b.spend * 3)}~{won(b.spend * 6)}, 대출 상환 포함) 비상금을 따로 두세요.
           </p>
+        )}
+        {living !== null && (
+          <div className="mt-5">
+            <h3 className="text-base font-bold">나빠지면 버틸 수 있나</h3>
+            <ul className="mt-2 grid gap-1 text-sm">
+              {shocks.map(([k, v, why]) => (
+                <li key={k} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5">
+                  <span>
+                    {k}
+                    {why && <span className="block text-[13px] text-mute">{why}</span>}
+                  </span>
+                  <span className={`num shrink-0 font-bold ${v < 0 ? 'text-brick' : ''}`}>{v < 0 ? `매달 ${won(-v)} 모자람` : `${won(v)} 남음`}</span>
+                </li>
+              ))}
+              <li className="flex items-baseline justify-between gap-3 py-1.5">
+                <span>
+                  집값이 20% 내리면
+                  <span className="block text-[13px] text-mute">팔지 않으면 손실이 아니지만, 갈아타거나 급히 팔 때 내 몫이 줄어요</span>
+                </span>
+                <span className={`num shrink-0 font-bold ${equityDrop < 0 ? 'text-brick' : ''}`}>
+                  내 몫 {won(equityNow)} → {equityDrop < 0 ? `−${won(-equityDrop)}` : won(equityDrop)}
+                </span>
+              </li>
+            </ul>
+          </div>
         )}
         <p className="mt-3 text-[13px] text-mute">보유세는 1년치를 12로 나눴어요. 재산세는 7월·9월, 종부세는 12월에 한꺼번에 나가요.</p>
       </div>
