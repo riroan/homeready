@@ -35,3 +35,23 @@ test('내 데이터: 다른 파일은 거절', async ({ page }) => {
   await page.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
   await expect(page.getByText('홈레디에서 내보낸 파일이 아니에요.')).toBeVisible();
 });
+
+test('내 데이터: 잘못된 값(음수 집값, 없는 구)은 기본값으로 고쳐 불러온다', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('homeready.calculator.v2')) localStorage.setItem('homeready.calculator.v2', '{}');
+  });
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  const bad = {
+    app: 'homeready',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: { 'homeready.calculator.v2': { input: { price: -5, cash: 'abc', ratePct: 4 }, province: 'gyeonggi', district: '없는구' } },
+  };
+  page.on('dialog', (d) => d.accept());
+  await page.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bad)) });
+  await expect(page.locator('#price')).toHaveValue('90000');
+  await expect(page.locator('#cash')).toHaveValue('35000');
+  await expect(page.getByText('없는구')).toHaveCount(0);
+  await expect(page.getByText(/없음원/)).toHaveCount(0);
+});

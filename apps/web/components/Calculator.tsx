@@ -141,9 +141,32 @@ function decodeState(code: string): Partial<State> | null {
     return null;
   }
 }
+/** 숫자 칸은 유한한 0 이상의 수만 받고, 아니면(음수·문자 등) 기본값으로 둔다 (가져온 파일·공유 링크·옛 저장값) */
+function cleanNumbers<T extends object>(v: T, base: T): T {
+  const out = { ...v } as Record<string, unknown>;
+  for (const [k, d] of Object.entries(base)) {
+    const x = out[k];
+    if (typeof d === 'number') out[k] = typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : d;
+    else if (typeof d === 'boolean' && typeof x !== 'boolean') out[k] = d;
+  }
+  return out as T;
+}
 function merge(saved: Partial<State> | null): State {
-  if (!saved) return DEFAULT_STATE;
+  if (!saved || typeof saved !== 'object') return DEFAULT_STATE;
   const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) }, sale: { ...DEFAULT_SALE, ...(saved.sale ?? {}) }, household: { ...DEFAULT_HOUSEHOLD, ...(saved.household ?? {}) } };
+  s.input = cleanNumbers(s.input, DEFAULT_STATE.input);
+  s.sale = cleanNumbers(s.sale, DEFAULT_SALE);
+  if (typeof s.leaseDeposit !== 'number' || !Number.isFinite(s.leaseDeposit) || s.leaseDeposit < 0) s.leaseDeposit = DEFAULT_STATE.leaseDeposit;
+  if (![10, 20, 30, 40].includes(s.input.termYears)) s.input.termYears = DEFAULT_STATE.input.termYears;
+  if (!RATE_TYPES.some(([t]) => t === s.input.rateType)) s.input.rateType = DEFAULT_STATE.input.rateType;
+  if (s.mode !== 'forward' && s.mode !== 'reverse') s.mode = DEFAULT_STATE.mode;
+  // 모르는 시·도나 시·구는 기본값으로 (구는 비워 두면 시·도 기준)
+  if (!PROVINCES.some(([k]) => k === s.province)) {
+    s.province = DEFAULT_STATE.province;
+    s.district = DEFAULT_STATE.district;
+  } else if (typeof s.district !== 'string' || (s.district && !districtsOf(s.province).includes(s.district))) {
+    s.district = '';
+  }
   s.input.region = regionOf(s.province, s.district);
   s.input.owner = toSupportedOwner(s.input.owner);
   return s;
@@ -779,7 +802,7 @@ export default function Calculator() {
               // 살 수 있는 집이 없으면 남는 현금은 '여유'가 아니다
               cashTooLow ? ['지금 현금', won(input.cash)] : [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
               ['월 상환액', won(result.monthlyPayment)],
-              ['금리 2%p 오르면', won(result.monthlyPaymentPlus2)],
+              ['지금 금리가 2%p 높다면', won(result.monthlyPaymentPlus2)],
               ['월 상환 ÷ 월소득', `${burden.toFixed(0)}%`],
               ['스트레스 가산', `+${result.stressAddPct.toFixed(2)}%p`],
             ].map(([k, v]) => (
