@@ -160,6 +160,13 @@ function merge(saved: Partial<State> | null): State {
   if (![10, 20, 30, 40].includes(s.input.termYears)) s.input.termYears = DEFAULT_STATE.input.termYears;
   if (!RATE_TYPES.some(([t]) => t === s.input.rateType)) s.input.rateType = DEFAULT_STATE.input.rateType;
   if (s.mode !== 'forward' && s.mode !== 'reverse') s.mode = DEFAULT_STATE.mode;
+  if (s.input.lender !== 'bank' && s.input.lender !== 'nonBank') s.input.lender = DEFAULT_STATE.input.lender;
+  if (typeof s.scenario2027 !== 'boolean') s.scenario2027 = DEFAULT_STATE.scenario2027;
+  const saleFields = ['acquisitionCost', 'holdYears', 'resideYears'];
+  s.sale.missing = Array.isArray(s.sale.missing) ? s.sale.missing.filter((m) => saleFields.includes(m)) : undefined;
+  const h = s.household as unknown as Record<string, unknown>;
+  for (const k of ['newlywed', 'newborn', 'dualIncome', 'single'] as const) if (k in h && typeof h[k] !== 'boolean') h[k] = false;
+  for (const k of ['netAssets', 'age'] as const) if (h[k] !== undefined && h[k] !== null && !(typeof h[k] === 'number' && Number.isFinite(h[k]) && h[k] >= 0)) h[k] = k === 'netAssets' ? null : undefined;
   // 모르는 시·도나 시·구는 기본값으로 (구는 비워 두면 시·도 기준)
   if (!PROVINCES.some(([k]) => k === s.province)) {
     s.province = DEFAULT_STATE.province;
@@ -380,7 +387,8 @@ export default function Calculator() {
   }, [input, mode, rules, result.price]);
   // 역산에서 매매가가 0이면 대출 규제가 아니라 현금이 취득세·부대비용에도 못 미치는 것이다
   // 역산 매매가가 현실적인 집값(5천만)에 못 미치면 대출 규제가 아니라 현금이 모자란 것이다 (0원이면 계약금·취득세에도 못 미침)
-  const cashTooLow = mode === 'reverse' && result.price < MIN_REALISTIC_PRICE;
+  // 대출이 막힌 경우(LTV 0, 소득 0)는 '대출 불가'로 둔다
+  const cashTooLow = mode === 'reverse' && result.price < MIN_REALISTIC_PRICE && result.ltvPct > 0 && input.annualIncome > 0;
   const badge = cashTooLow ? '현금 부족' : result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`;
   // '돈 내는 일정'에 넣은 계약일·잔금까지 일수·전월세 만기로, 잔금일에 보증금을 못 받는지 본다
   const [dealDates, setDealDates] = useState<ReturnType<typeof loadDealDates> | null>(null);
@@ -746,7 +754,7 @@ export default function Calculator() {
                   {result.price > 0 ? `${won(MIN_REALISTIC_PRICE)}원짜리 집도 사기 어려운 현금이에요.` : '대출을 받아도 계약금·취득세 같은 현금 몫이 모자라요.'} 보유 현금을 넣었는지 확인해 보세요.
                 </p>
               )}
-              {mode === 'reverse' && result.price > 0 && (province === 'seoul' || province === 'gyeonggi') && (
+              {mode === 'reverse' && result.price > 0 && !cashTooLow && (province === 'seoul' || province === 'gyeonggi') && (
                 <button
                   type="button"
                   onClick={() => { setTab('market'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
@@ -1002,8 +1010,9 @@ export default function Calculator() {
                 toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 // 매매가를 바꿨으면 알리고 되돌릴 수 있게 한다 ('이 값으로'와 같게)
                 setToast(
-                  salePrice && salePrice !== input.price ? `매매가를 ${won(salePrice)}으로 바꿔 전월세 vs 매수에서 비교했어요.` : '전월세 vs 매수 탭으로 옮겨 비교했어요.',
-                  salePrice && salePrice !== input.price ? state : undefined,
+                  salePrice && salePrice !== input.price ? `매매가를 ${won(salePrice)}으로 바꿔 전월세 vs 매수에서 비교했어요.` : salePrice && mode !== 'forward' ? "'이 집 살 수 있나'로 바꿔 전월세 vs 매수에서 비교했어요." : '전월세 vs 매수 탭으로 옮겨 비교했어요.',
+                  // 매매가·모드·면적 중 하나라도 바뀌면 되돌릴 수 있게
+                  salePrice && (salePrice !== input.price || mode !== 'forward' || input.over85 !== r.areaM2 > 85) ? state : undefined,
                   { label: '실거래가로', run: () => { scrollToOpenComplexOnReturn(); setTab('market'); } },
                 );
               }}

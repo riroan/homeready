@@ -477,7 +477,8 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
     ['보유세', x.buy.holdingTax],
     ['취득세·중개보수 등', x.buy.oneTime],
     ['내 돈 기회비용', x.buy.opportunity],
-    ['집값 상승분 (−)', -x.buy.appreciation],
+    // 집값이 내리면 손실이라 '하락분'으로 더한다
+    x.buy.appreciation >= 0 ? ['집값 상승분 (−)', -x.buy.appreciation] : ['집값 하락분 (+)', -x.buy.appreciation],
   ];
   const rentRows: Array<[string, number]> = [
     ...(wolse ? [['월세', x.rent.rentPaid] as [string, number]] : []),
@@ -588,7 +589,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
             지금 현금으로는 이 집({won(result.price)})을 사기에 {won(-result.cashGap)} 모자라요. 사는 쪽은 살 수 있다고 가정한 비교예요.
           </p>
         )}
-        {x.rent.jeonseLoan > (deposit * LEASE_RULES.jeonseLoanMaxRatioPct) / 100 && (
+        {!wolse && x.rent.jeonseLoan > (deposit * LEASE_RULES.jeonseLoanMaxRatioPct) / 100 && (
           <p className="mt-2 border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
             전세대출은 보통 보증금의 {LEASE_RULES.jeonseLoanMaxRatioPct}%까지라, 내 돈 {won(x.rent.ownDeposit)}으로는 전세대출 {won(x.rent.jeonseLoan)}을 받기 어려울 수 있어요. 상품별 금액 상한도 있어요.
           </p>

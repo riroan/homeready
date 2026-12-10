@@ -228,6 +228,12 @@ test('얼마짜리까지 모드: 현금이 너무 적어 0원이면 대출 불�
   await page.locator('#income').focus();
   await expect(page.getByText('5,000만원짜리 집도 사기 어려운 현금이에요.')).toBeVisible();
   await expect(page.getByText(/준비 점검 \d가지 중/)).toHaveCount(0);
+  // 소득이 0이라 대출이 막힌 경우는 현금 탓이 아니라 '대출 불가'
+  await page.locator('#cash').fill('3000');
+  await page.locator('#income').fill('0');
+  await page.locator('#rate').focus();
+  await expect(page.getByText('대출 불가', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('현금 부족', { exact: true })).toHaveCount(0);
 });
 
 test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 알리고, 이 집 모드로 바꾼다', async ({ page }) => {

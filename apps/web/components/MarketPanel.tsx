@@ -1232,7 +1232,8 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
                   const same = saleMedianFor(r, load.data.complexes);
                   if (same !== null) return onUseRent(r, same);
                   // 같은 단지 매매가가 없는 전세는 구 전세가율로 매매가를 어림해 비슷한 집끼리 비교한다 (월세는 지금 매매가 그대로)
-                  if (r.monthlyRent === 0 && j.pairs >= 5 && j.ratio > 0) return onUseRent(r, Math.round(r.deposit / j.ratio / 100) * 100, j.ratio);
+                  // 전세가율이 100% 이상(깡통전세 많은 곳)이면 어림이 보증금보다 낮아지니 쓰지 않는다
+                  if (r.monthlyRent === 0 && j.pairs >= 5 && j.ratio > 0.3 && j.ratio < 1) return onUseRent(r, Math.round(r.deposit / j.ratio / 100) * 100, j.ratio);
                   onUseRent(r, null);
                 })
               }
