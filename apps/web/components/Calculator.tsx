@@ -912,6 +912,8 @@ export default function Calculator() {
           )}
           {notes
             .filter((n) => n.tone === 'tip')
+            // 너무 많으면 결과가 묻히니 3개까지만
+            .slice(0, 3)
             .map((n) => (
               <p key={n.text} className="mt-2 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">
                 {n.text}
