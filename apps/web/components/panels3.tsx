@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  LEASE_RULES,
   affordableByCash,
   affordableByRegion,
   DEFAULT_SCHEDULE,
@@ -278,7 +279,9 @@ export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(CHECK_KEY, JSON.stringify({ contract, balanceDays, done }));
+      // '돈 내는 일정'이 같은 곳에 둔 전월세 만기(leaseEnd)를 지우지 않게 합쳐서 저장한다
+      const cur = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as Record<string, unknown>;
+      localStorage.setItem(CHECK_KEY, JSON.stringify({ ...cur, contract, balanceDays, done }));
     } catch {
       /* 무시 */
     }
@@ -297,7 +300,7 @@ export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput
     { id: 'report', when: '계약 후 30일 안', day: 30, title: '거래 신고, 자금조달계획서', detail: '보통 중개사가 신고해요. 규제지역 주택과 비규제 6억 이상 주택은 자금조달계획서와 증빙을 내요.' },
     { id: 'loan', when: '잔금 한 달 전', day: B - 30, title: '대출 신청', detail: '보통 잔금 3~4주 전에 신청해요. 매매계약서, 소득 서류, 재직증명서를 준비해요.' },
     ...(renting
-      ? [{ id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: '만기 2개월 전까지 집주인에게 나간다고 알리고, 잔금일에 보증금을 돌려받도록 날짜를 맞춰요. \'돈 내는 일정\'에 만기일을 넣으면 기한을 알려 줘요.' }]
+      ? [{ id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 집주인에게 나간다고 알리고, 잔금일에 보증금을 돌려받도록 날짜를 맞춰요. '돈 내는 일정'에 만기일을 넣으면 기한을 알려 줘요.` }]
       : []),
     { id: 'balance', when: '잔금일', day: B, title: '잔금, 대출 실행, 소유권 이전 등기', detail: '법무사가 등기와 취득세 납부를 같이 처리하는 경우가 많아요. 관리비·공과금을 정산해요.' },
     { id: 'move', when: '잔금 후 14일 안', day: B + 14, title: '전입신고', detail: '이사 후 14일 안에 주민센터나 정부24에서 해요.' },

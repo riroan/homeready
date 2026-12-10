@@ -115,7 +115,7 @@ const GROUPS: Array<[Group, string, Tab[]]> = [
   ['ready', '살 준비', ['subscription', 'checklist']],
 ];
 /** 집값(역산 결과)에 기대는 도구 */
-const PRICE_TABS: Tab[] = ['levers', 'policy', 'repay', 'schedule', 'holding', 'rent', 'savings'];
+const PRICE_TABS: Tab[] = ['levers', 'policy', 'funding', 'repay', 'schedule', 'holding', 'rent', 'savings'];
 const groupOf = (t: Tab): Group => GROUPS.find(([, , ts]) => ts.includes(t))![0];
 const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR', budget: '내 월 상환 상한' };
 /** 엘티브이가, 한도가, 디에스알이 */
@@ -158,6 +158,7 @@ export default function Calculator() {
   const [state, setState] = useState<State>(DEFAULT_STATE);
   // 비운 필수 칸. 칸을 비워도 계산 값은 그대로라, 그 값이 어떤 경로로든(입력·되돌리기·불러오기·적용) 바뀌면 빈칸 표시를 푼다
   const [blank, setBlank] = useState<Partial<Record<ReqField, true>>>({});
+  const keepBlankKey = useRef(false);
   const [prevInput, setPrevInput] = useState(state.input);
   if (prevInput !== state.input) {
     setPrevInput(state.input);
@@ -217,13 +218,16 @@ export default function Calculator() {
     let saved: Partial<State> | null = hash ? decodeState(hash[1]!) : null;
     let first = false;
     if (hash && saved) setToast('공유받은 조건을 불러왔어요.');
+    // 공유 링크로 연 조건에는 내 빈칸 목록이 없으니, 직접 칸을 비우기 전까지 저장된 목록을 건드리지 않는다
+    if (hash && saved) keepBlankKey.current = true;
     if (!saved) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         saved = raw ? (JSON.parse(raw) as Partial<State>) : null;
         first = !raw;
         const b = JSON.parse(localStorage.getItem(BLANK_KEY) ?? '[]') as unknown;
-        if (Array.isArray(b)) {
+        // 저장된 조건이 없으면(첫 방문) 빈칸 목록도 쓰지 않는다
+        if (raw && Array.isArray(b)) {
           const keys = b.filter((k): k is ReqField => (Object.keys(REQ_NAME) as string[]).includes(String(k)));
           if (keys.length) setBlank(Object.fromEntries(keys.map((k) => [k, true])));
         }
@@ -257,7 +261,12 @@ export default function Calculator() {
     }
   }, [state, loaded, firstVisit]);
   useEffect(() => {
-    if (!loaded) return;
+    // 조건을 저장하지 않는 동안(첫 방문 그대로)에는 빈칸 목록도 저장하지 않는다
+    if (!loaded || (firstVisit && state === DEFAULT_STATE)) return;
+    if (keepBlankKey.current) {
+      if (!Object.keys(blank).length) return;
+      keepBlankKey.current = false;
+    }
     try {
       const keys = Object.keys(blank);
       if (keys.length) localStorage.setItem(BLANK_KEY, JSON.stringify(keys));
@@ -265,7 +274,7 @@ export default function Calculator() {
     } catch {
       /* 무시 */
     }
-  }, [blank, loaded]);
+  }, [blank, loaded, firstVisit, state]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -309,7 +318,8 @@ export default function Calculator() {
   useEffect(() => setCurrent(getRuleSet()), []);
   const rules = scenario2027 && !current.provisional ? getRuleSetById('2027H1-provisional') : current;
   const switching = rawInput.owner === 'oneHomeDispose';
-  const saleResult = useMemo(() => capitalGainsOnSale(sale), [sale]);
+  // 넣지 않은 매도 칸이 있으면 양도차익 0(양도세 없음)으로 보고 계산한다 (화면에도 그렇게 알린다)
+  const saleResult = useMemo(() => capitalGainsOnSale(sale.missing?.length ? { ...sale, acquisitionCost: sale.salePrice } : sale), [sale]);
   const saleCash = switching && sale.include ? Math.max(0, saleResult.netProceeds) : 0;
   // 갈아타기면 기존 집을 팔고 남는 돈을 보유 현금에 더해 계산한다
   const leaseDeposit = Math.max(0, state.leaseDeposit ?? 0);

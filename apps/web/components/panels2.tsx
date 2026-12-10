@@ -258,7 +258,7 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         />
         <MoneyInput id="loanBal" label="기존 집 대출 잔액" value={sale.loanBalance} onChange={(v) => set('loanBalance', v)} />
         <div className="grid grid-cols-2 gap-3">
-          <NumberInput id="hold" label="보유 기간" unit="년" value={isMissing('holdYears') ? null : sale.holdYears} step={0.5} onChange={(v) => set('holdYears', v)} onClear={clear('holdYears')} required showMissing={missing.length > 0} />
+          <NumberInput id="hold" label="보유 기간" unit="년" value={isMissing('holdYears') ? null : sale.holdYears} step={0.5} onChange={(v) => onChange({ ...sale, holdYears: v, resideYears: Math.min(sale.resideYears, v), missing: sale.missing?.filter((m) => m !== 'holdYears') })} onClear={clear('holdYears')} required showMissing={missing.length > 0} />
           <NumberInput id="reside" label="거주 기간" unit="년" value={isMissing('resideYears') ? null : sale.resideYears} step={0.5} onChange={(v) => set('resideYears', isMissing('holdYears') ? v : Math.min(v, sale.holdYears))} onClear={clear('resideYears')} required showMissing={missing.length > 0} />
         </div>
         <Check id="adj" label="살 때 조정대상지역이었음" checked={sale.adjustedAtPurchase} onChange={(v) => set('adjustedAtPurchase', v)} />

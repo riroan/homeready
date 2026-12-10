@@ -6,6 +6,8 @@
  * - 배우자 통장 가입기간의 50% 합산, 최대 3점 (2024.3 시행)
  */
 export const SUBSCRIPTION_SCORE = {
+  /** 청약통장으로 청약할 수 있는 나이 (만) */
+  minAge: 19,
   homeless: { max: 32, startAge: 30 },
   dependents: { base: 5, per: 5, max: 35 },
   account: { max: 17 },

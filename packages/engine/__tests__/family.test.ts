@@ -113,3 +113,10 @@ describe('2027 종부세 가정', () => {
     expect(holdingTax(250_000, 69, undefined, { resident: true }).comprehensive.deduction).toBe(120_000);
   });
 });
+
+describe('청약 나이', () => {
+  test('청약 가능 나이는 규칙에 둔다 (만 19세)', async () => {
+    const { SUBSCRIPTION_SCORE } = await import('../src');
+    expect(SUBSCRIPTION_SCORE.minAge).toBe(19);
+  });
+});

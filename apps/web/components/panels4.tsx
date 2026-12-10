@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  SUBSCRIPTION_SCORE,
   amortize,
   familyLoan,
   formatManwon as won,
@@ -172,7 +173,7 @@ export function SubscriptionPanel() {
   // 비어 있는 필수 칸 (이름)
   const missing = [
     // 청약은 만 19세부터라 그보다 어리면 계산하지 않고 채울 칸으로 본다
-    (age === null || age < 19) && '만 나이(19세 이상)',
+    (age === null || age < SUBSCRIPTION_SCORE.minAge) && `만 나이(${SUBSCRIPTION_SCORE.minAge}세 이상)`,
     married && marriedYears === null && '혼인 기간',
     soldBefore && homelessYears === null && '판 뒤 무주택 기간',
     dependents === null && '부양가족 수',
@@ -183,7 +184,7 @@ export function SubscriptionPanel() {
       missing.length
         ? null
         : subscriptionScore({
-            age: age ?? 19,
+            age: age ?? SUBSCRIPTION_SCORE.minAge,
             married,
             marriedYears: marriedYears ?? 0,
             dependents: dependents ?? 0,
@@ -217,8 +218,8 @@ export function SubscriptionPanel() {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
         <NumberInput id="sub-age" label="만 나이" unit="세" step={1} required {...num('age', true)} />
-        {age !== null && age < 19 && (
-          <p className="-mt-2 text-[13px] font-bold text-brick">청약통장으로 청약하려면 만 19세 이상이어야 해요.</p>
+        {age !== null && age < SUBSCRIPTION_SCORE.minAge && (
+          <p className="-mt-2 text-[13px] font-bold text-brick">청약통장으로 청약하려면 만 {SUBSCRIPTION_SCORE.minAge}세 이상이어야 해요.</p>
         )}
         <Check id="sub-married" label="기혼" checked={married} onChange={(x) => set('married', x)} />
         {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" step={1} required {...num('marriedYears', true)} />}

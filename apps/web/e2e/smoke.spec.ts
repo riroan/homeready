@@ -296,6 +296,13 @@ test('돈 내는 일정: 전세 만기가 잔금일보다 늦으면 보증금을
   await expect(page.getByText('잔금일이 보증금 받는 날보다 40일 빨라요.')).toBeVisible();
   // 계산기 본문의 보증금 칸 아래에도 잔금일에 쓸 수 없다고 알린다
   await expect(page.getByRole('button', { name: /보증금은 3\/31\(수\)에 돌려받아 잔금일에 쓸 수 없어요/ })).toBeVisible();
+  // 매수 절차 탭을 열었다 와도 만기일이 지워지지 않는다
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '매수 절차' }).click();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await expect(page.locator('#lease-end')).toHaveValue('2027-03-31');
+  await expect(page.getByRole('button', { name: /보증금은 3\/31\(수\)에 돌려받아/ })).toBeVisible();
   // 모자라는 돈은 보증금을 뺀 현금 기준이라 음수가 나오지 않는다
   await expect(page.getByText(/여기서 현금이 \d/).first()).toBeVisible();
   await expect(page.getByText(/여기서 현금이 -/)).toHaveCount(0);
