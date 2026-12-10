@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   annualPayment,
   compareLoanOffers,
+  COST_RULES,
   DEAL_RULES,
   getRuleSet,
   LEASE_RULES,
@@ -180,6 +181,9 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
         {living !== null && b.left >= 0 && takeHome > 0 && (
           <p className="mt-3 text-sm text-mute">
             남는 돈은 실수령액의 {Math.round((b.left / takeHome) * 100)}%예요. 갑자기 쓸 일을 대비해 매달 나가는 돈의 3~6개월치({won(b.spend * 3)}~{won(b.spend * 6)}, 대출 상환 포함) 비상금을 따로 두세요.
+            {result.cashGap > 0 && b.spend > 0
+              ? ` 집을 사고 남는 현금 ${won(result.cashGap)}은 ${Math.floor(result.cashGap / b.spend)}개월치예요${result.cashGap < b.spend * 3 ? '. 비상금으로는 모자라요.' : '.'}`
+              : ''}
           </p>
         )}
         {living !== null && (
@@ -505,6 +509,10 @@ export const GLOSSARY: Array<[string, string, string?]> = [
   ['묵시적 갱신', `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 집주인이나 세입자 누구도 아무 말을 하지 않으면 같은 조건으로 2년 연장돼요. 세입자는 그 뒤 언제든 해지를 알릴 수 있고, ${LEASE_RULES.implicitTerminationMonths}개월 뒤 끝나요.`, '자동 연장'],
   ['원리금균등·원금균등', '원리금균등은 매달 같은 돈을 갚고, 원금균등은 원금을 똑같이 나눠 갚아 처음에 많고 점점 줄어요. 전체 이자는 원금균등이 적어요.', '상환 방식'],
   ['중도상환수수료', `대출을 받고 보통 ${DEAL_RULES.prepayFeeYears}년 안에 미리 갚으면 남은 기간에 비례해 내는 수수료예요. ${DEAL_RULES.prepayFeeYears}년이 지나면 대부분 없어요.`],
+  ['자금조달계획서', `집값을 어디서 마련했는지(예금, 증여, 대출 등) 적어 거래 신고 때 내는 서류예요. 규제지역은 모든 주택, 그 밖의 지역은 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상이면 내야 하고, 투기과열지구는 예금 잔액증명서 같은 증빙도 함께 내요.`, '자금 출처'],
+  ['주담대 총액 한도', '수도권·규제지역에서 집값 구간마다 주택담보대출을 받을 수 있는 최대 금액이에요. LTV로 계산한 한도가 커도 이 금액을 넘을 수 없어요. 집값이 구간 경계 바로 위면 조금만 깎아도 한도가 크게 늘어요.', '시가별 한도'],
+  ['인지세', `계약서에 붙이는 세금이에요. 매매가 ${won(COST_RULES.stampDuty[0][0]!)} 이하 주택은 없고, ${won(COST_RULES.stampDuty[1][0]!)} 이하 ${won(COST_RULES.stampDuty[1][1])}, 넘으면 ${won(COST_RULES.stampDuty[2][1])}이에요(매수인 몫).`],
+  ['국민주택채권', '등기할 때 의무로 사야 하는 채권이에요. 대부분 바로 팔아(할인) 그 차액만 부담하고, 보통 법무사 비용과 함께 정산해요.', '채권 할인'],
   ['중개보수', '공인중개사에게 내는 수수료예요. 매매가 구간마다 상한 요율이 정해져 있고, 그 안에서 협의할 수 있어요.', '복비 수수료'],
 ];
 
