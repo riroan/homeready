@@ -211,6 +211,9 @@ test('얼마짜리까지 모드: 현금이 너무 적어 0원이면 대출 불�
   await expect(page.getByText('계약금·취득세 같은 현금 몫이 모자라요')).toBeVisible();
   await expect(page.getByText('대출 불가', { exact: true })).toHaveCount(0);
   await expect(page.getByText('현금 여유', { exact: true })).toHaveCount(0);
+  // 0원짜리 집을 두고 '준비 완료'·'살 수 있어요'라고 하지 않는다
+  await expect(page.getByText(/준비 점검 \d가지 중/)).toHaveCount(0);
+  await expect(page.getByText('지금 현금으로는 살 수 있는 집값이 나오지 않아 이 도구는 계산하지 않아요.', { exact: false })).toBeVisible();
 });
 
 test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 알리고, 이 집 모드로 바꾼다', async ({ page }) => {
@@ -282,6 +285,9 @@ test('돈 내는 일정: 전세 만기가 잔금일보다 늦으면 보증금을
   await page.locator('#lease-end').fill('2027-03-31');
   await expect(page.getByText(/1\/31\(일\)까지 집주인에게 나간다고 알리세요 \(52일 남음\)/)).toBeVisible();
   await expect(page.getByText('잔금일이 보증금 받는 날보다 40일 빨라요.')).toBeVisible();
+  // 모자라는 돈은 보증금을 뺀 현금 기준이라 음수가 나오지 않는다
+  await expect(page.getByText(/여기서 현금이 \d/).first()).toBeVisible();
+  await expect(page.getByText(/여기서 현금이 -/)).toHaveCount(0);
   await expect(page.getByText('이날 돌려받는 보증금 3억을 보태요.')).toHaveCount(0);
   await page.locator('#lease-end').fill('2027-02-19');
   await expect(page.getByText('잔금일과 보증금 받는 날이 같아요.')).toBeVisible();
@@ -378,6 +384,9 @@ test('정책대출: 미혼 단독세대주는 만 30세 전이면 디딤돌이 �
   await openWithExample(page);
   await page.getByRole('tab', { name: '정책대출' }).click();
   await page.getByLabel('미혼 1인 가구 (단독세대주)').check();
+  // 나이를 넣기 전에는 나이 조건으로 떨어뜨리지 않고 먼저 채우게 한다
+  await expect(page.getByText('를 넣으면 정책대출 자격을 판단해요', { exact: false })).toBeVisible();
+  await expect(page.getByText(/만 30세부터 신청할 수 있어요/)).toHaveCount(0);
   await page.locator('#single-age').fill('29');
   await expect(page.getByText('미혼 단독세대주는 만 30세부터 신청할 수 있어요')).toBeVisible();
   await expect(page.getByText(/집값 3억원? 이하 · 전용 60㎡ 이하/)).toBeVisible();

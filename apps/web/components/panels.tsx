@@ -178,9 +178,12 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   // 잔금일이 보증금 받는 날보다 빠르면 그날 보증금을 못 쓴다
   const leaseLate = lease?.balanceMinusRefund !== undefined && lease.balanceMinusRefund < 0;
   const usableLate = leaseLate ? 0 : lateCash;
+  // 잔금일에 쓸 수 있는 현금 (보증금을 잔금 뒤에 받으면 뺀다), 계약금·중도금 때 쓸 수 있는 현금
+  const cashAtBalance = cash - (leaseLate ? lateCash : 0);
+  const cashEarly = cash - lateCash;
   const s = useMemo(
-    () => purchaseSchedule(result, cash - (leaseLate ? lateCash : 0), { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, usableLate),
-    [result, cash, depositPct, middlePct, balanceDays, lateCash, usableLate, leaseLate],
+    () => purchaseSchedule(result, cashAtBalance, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, usableLate),
+    [result, cashAtBalance, depositPct, middlePct, balanceDays, usableLate],
   );
   const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
   return (
@@ -279,7 +282,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
                 {st.id === 'balance' && usableLate > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(usableLate)}을 보태요.</p>}
                 {short && (
                   <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
-                    여기서 현금이 {won(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cash - lateCash : cash))} 모자라요.
+                    여기서 현금이 {won(Math.max(0, st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cashEarly : cashAtBalance)))} 모자라요.
                     {usableLate > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
                     {buyFirst && ' 먼저 사면 판 돈이 아직 없으니 기존 집 잔금일을 새 집 잔금 전으로 맞추거나 따로 마련해야 해요.'}
                   </p>
@@ -288,7 +291,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
             );
           })}
         </ol>
-        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(cash - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
+        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(cashAtBalance - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
       </div>
     </div>
   );

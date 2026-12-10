@@ -113,6 +113,8 @@ const GROUPS: Array<[Group, string, Tab[]]> = [
   ['decide', '따져 보기', ['market', 'holding', 'rent', 'compare']],
   ['ready', '살 준비', ['subscription', 'checklist']],
 ];
+/** 집값(역산 결과)에 기대는 도구 */
+const PRICE_TABS: Tab[] = ['levers', 'policy', 'repay', 'schedule', 'holding', 'rent', 'savings'];
 const groupOf = (t: Tab): Group => GROUPS.find(([, , ts]) => ts.includes(t))![0];
 const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도', dsr: 'DSR', budget: '내 월 상환 상한' };
 /** 엘티브이가, 한도가, 디에스알이 */
@@ -791,7 +793,7 @@ export default function Calculator() {
         extraNote={saleCash + leaseDeposit > 0 ? `보유 현금에 ${[leaseDeposit > 0 && `돌려받을 보증금 ${won(leaseDeposit)}`, saleCash > 0 && `기존 집 판 돈 ${won(saleCash)}`].filter(Boolean).join(', ')}을 더한 금액이에요.` : undefined}
       />
 
-      <ReadinessStrip r={ready} policyRelevant={policyAny} maxPrice={mode === 'reverse' && result.price > 0 ? result.price : undefined} onForward={() => { setState((s) => ({ ...s, mode: 'forward' })); setTimeout(() => { const el = document.getElementById('price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 0); }} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      {!cashTooLow && <ReadinessStrip r={ready} policyRelevant={policyAny} maxPrice={mode === 'reverse' && result.price > 0 ? result.price : undefined} onForward={() => { setState((s) => ({ ...s, mode: 'forward' })); setTimeout(() => { const el = document.getElementById('price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 0); }} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
       </>
       )}
 
@@ -852,6 +854,11 @@ export default function Calculator() {
           {blocked ? (
             <p className="rounded-lg bg-stone px-4 py-6 text-[15px]" role="note">
               위 입력에서 <b>{missingFields.map((k) => REQ_NAME[k]).join(', ')}</b> 칸을 채우면 도구도 다시 계산해요.
+            </p>
+          ) : cashTooLow && PRICE_TABS.includes(activeTab) ? (
+            // 살 수 있는 집값이 0원이면 이 도구들은 0원짜리 집을 두고 '살 수 있다'고 계산하게 된다
+            <p className="rounded-lg bg-stone px-4 py-6 text-[15px]" role="note">
+              지금 현금으로는 살 수 있는 집값이 나오지 않아 이 도구는 계산하지 않아요. 위 &apos;보유 현금별로 살 수 있는 집값&apos; 표에서 현금이 얼마면 되는지 보거나, 저축 계획은 &apos;이 집 살 수 있나&apos;에 목표 집값을 넣고 보세요.
             </p>
           ) : (
           <PanelBoundary key={activeTab}>

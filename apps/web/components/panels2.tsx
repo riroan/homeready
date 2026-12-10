@@ -95,6 +95,8 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
     return out;
   }, [checks, input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85, singleAge]);
   const best = checks.filter((c) => c.eligible).sort((a, b) => b.amount - a.amount)[0];
+  // 미혼 1인 가구인데 나이가 비어 있으면 나이 조건으로 '해당 안 됨'을 띄우지 않고 먼저 채우게 한다
+  const ageMissing = !newlywed && Boolean(household.single) && household.age === undefined;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -120,6 +122,11 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           />
         </div>
       </div>
+      {ageMissing ? (
+        <p className="self-start rounded-lg bg-stone px-4 py-6 text-[15px]" role="note">
+          미혼 1인 가구는 나이에 따라 자격과 한도가 달라요. <b>만 나이</b>를 넣으면 정책대출 자격을 판단해요.
+        </p>
+      ) : (
       <div>
         <p className="mb-3 text-[15px]">
           {best ? (
@@ -191,6 +198,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           ))}
         </ul>
       </div>
+      )}
     </div>
   );
 }
