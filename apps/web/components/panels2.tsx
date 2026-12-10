@@ -139,7 +139,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           ) : (
             <>
               지금 조건으로는 받을 수 있는 정책대출이 없어요.
-              {household.single ? ' 아래에서 미혼 단독세대주 기준(나이·집값·면적)을 확인해 보세요.' : !newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 정책대출 대신 위 일반 주담대 결과를 기준으로 보세요.'}
+              {household.single && !newlywed ? ' 아래에서 미혼 단독세대주 기준(나이·집값·면적)을 확인해 보세요.' : !newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 정책대출 대신 위 일반 주담대 결과를 기준으로 보세요.'}
             </>
           )}
         </p>
@@ -219,6 +219,8 @@ export const eulReul = (w: string) => {
   const t = w.replace(/[)\s]+$/, '');
   const last = t.at(-1) ?? '';
   if (/\d/.test(last)) return '2459'.includes(last) ? '를' : '을';
+  // 한글이 아니면(%, ㎡, 영문) 읽는 소리를 알 수 없어 둘 다 적는다
+  if (!/[가-힣]/.test(last)) return '을(를)';
   return (last.charCodeAt(0) - 0xac00) % 28 === 0 ? '를' : '을';
 };
 

@@ -148,7 +148,9 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   rulesEnd?: string;
   rulesLabel?: string;
 }) {
-  const [buyFirst, setBuyFirst] = useState(false);
+  // 기존 집을 언제 파나: 먼저 팔기(판 돈은 그 집 잔금 때) / 이미 팔아 돈을 받음 / 먼저 사기
+  const [saleTiming, setSaleTiming] = useState<'sellFirst' | 'sold' | 'buyFirst'>('sellFirst');
+  const buyFirst = saleTiming === 'buyFirst';
   const cash = input.cash - (buyFirst ? saleCash : 0);
   const [depositPct, setDeposit] = useState(10);
   const [middlePct, setMiddle] = useState(0);
@@ -181,7 +183,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   // 잔금일에 쓸 수 있는 현금 (보증금을 잔금 뒤에 받으면 뺀다), 계약금·중도금 때 쓸 수 있는 현금
   const cashAtBalance = cash - (leaseLate ? lateCash : 0);
   // 기존 집 판 돈도 그 집 잔금 때 들어오니 새 집 계약금·중도금에는 못 쓴다고 본다 (먼저 사면 이미 뺐다)
-  const saleLate = buyFirst ? 0 : saleCash;
+  const saleLate = saleTiming === 'sellFirst' ? saleCash : 0;
   const cashEarly = cash - lateCash - saleLate;
   const s = useMemo(
     () => purchaseSchedule(result, cashAtBalance, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, usableLate),
@@ -197,10 +199,21 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
       <div className="grid content-start gap-3">
         <NumberInput id="dep" label="계약금 비율" unit="%" value={depositPct} step={1} onChange={(v) => setDeposit(Math.min(100, v))} />
         {saleCash > 0 && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
-            <input type="checkbox" checked={buyFirst} onChange={(e) => setBuyFirst(e.target.checked)} className="h-5 w-5 shrink-0 accent-ink" />
-            <span className="min-w-0">먼저 사고 나중에 팔기 (판 돈 {won(saleCash)} 빼고 보기)</span>
-          </label>
+          <fieldset className="grid gap-0.5">
+            <legend className="mb-1 text-sm text-mute">기존 집 판 돈 {won(saleCash)}은 언제 들어오나요</legend>
+            {(
+              [
+                ['sellFirst', '먼저 팔고 사기 (그 집 잔금 때 받음)'],
+                ['sold', '이미 팔아서 돈을 받았어요'],
+                ['buyFirst', '먼저 사고 나중에 팔기 (판 돈 빼고 보기)'],
+              ] as const
+            ).map(([v, t]) => (
+              <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+                <input type="radio" name="sale-timing" checked={saleTiming === v} onChange={() => setSaleTiming(v)} className="h-5 w-5 shrink-0 accent-ink" />
+                <span className="min-w-0">{t}</span>
+              </label>
+            ))}
+          </fieldset>
         )}
         <NumberInput id="mid" label="중도금 비율" unit="%" value={middlePct} step={5} onChange={(v) => setMiddle(Math.min(90, v))} />
         <NumberInput
@@ -436,17 +449,24 @@ export function SavingsPanel({ input: base, rules, reverse = false }: { input: P
   // 기본 목표: 지금 최대 매매가보다 30% 비싼 집 (1,000만 단위 올림)
   const defaultTarget = Math.max(1000, Math.ceil((base.price * 1.3) / 1000) * 1000);
   // 직접 바꾸기 전까지는 최대 매매가를 따라간다 (현금·소득을 바꿔도 목표가 뒤처지지 않게)
-  // 직접 넣은 목표는 저장해 탭을 옮기거나 새로고침해도 남긴다
-  const [edited, setEdited] = useState<number | null>(null);
+  // 직접 넣은 목표는 그때의 최대 매매가와 함께 저장한다: 같은 조건이면 탭을 옮기거나 새로고침해도 남고,
+  // 현금·소득이 바뀌어 최대 매매가가 달라지면 다시 기본값(×1.3)을 따른다
+  const [saved, setSaved] = useState<{ target: number; base: number } | null>(null);
   useEffect(() => {
-    const v = Number(localStorage.getItem(SAVINGS_TARGET_KEY));
-    if (Number.isFinite(v) && v > 0) setEdited(v);
-  }, []);
-  const target = edited ?? defaultTarget;
-  const setTarget = (v: number) => {
-    setEdited(v);
     try {
-      localStorage.setItem(SAVINGS_TARGET_KEY, String(v));
+      const v = JSON.parse(localStorage.getItem(SAVINGS_TARGET_KEY) ?? 'null') as { target?: unknown; base?: unknown } | null;
+      if (v && typeof v.target === 'number' && v.target > 0 && typeof v.base === 'number') setSaved({ target: v.target, base: v.base });
+    } catch {
+      /* 무시 */
+    }
+  }, []);
+  const baseKey = Math.round(base.price);
+  const target = saved && saved.base === baseKey ? saved.target : defaultTarget;
+  const setTarget = (v: number) => {
+    const next = { target: v, base: baseKey };
+    setSaved(next);
+    try {
+      localStorage.setItem(SAVINGS_TARGET_KEY, JSON.stringify(next));
     } catch {
       /* 무시 */
     }

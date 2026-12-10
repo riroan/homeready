@@ -204,6 +204,9 @@ export default function Calculator() {
   const [firstVisit, setFirstVisit] = useState(true);
   const [tab, setTab] = useState<Tab>('levers');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  // 알림의 되돌리기처럼 나중에 실행되는 함수가 최신 목록을 보게
+  const scenariosRef = useRef(scenarios);
+  scenariosRef.current = scenarios;
   const [toast, setToastRaw] = useState('');
   // 계산 조건을 바꾸는 알림에는 '되돌리기'를 붙인다 (바꾸기 전 상태)
   const [undoState, setUndoState] = useState<State | null>(null);
@@ -294,7 +297,13 @@ export default function Calculator() {
           list
             .filter((sc): sc is Scenario => typeof sc === 'object' && sc !== null && typeof (sc as Scenario).input === 'object' && (sc as Scenario).input !== null)
             .slice(0, 6)
-            .map((sc) => ({ ...sc, name: String(sc.name ?? ''), input: { ...cleanNumbers({ ...DEFAULT_STATE.input, ...sc.input }, DEFAULT_STATE.input), owner: toSupportedOwner(sc.input.owner) } })),
+            .map((sc) => {
+              const inp = { ...cleanNumbers({ ...DEFAULT_STATE.input, ...sc.input }, DEFAULT_STATE.input), owner: toSupportedOwner(sc.input.owner) };
+              // 금리 유형·대출 기관도 지금 상태와 같은 기준으로 검증한다
+              if (!RATE_TYPES.some(([t]) => t === inp.rateType)) inp.rateType = DEFAULT_STATE.input.rateType;
+              if (inp.lender !== 'bank' && inp.lender !== 'nonBank') inp.lender = DEFAULT_STATE.input.lender;
+              return { ...sc, name: String(sc.name ?? ''), input: inp };
+            }),
         );
     } catch {
       /* 무시 */
@@ -1095,6 +1104,11 @@ export default function Calculator() {
                 setScenarios((l) => l.filter((x) => x.id !== id));
                 // 그사이 새로 저장한 조건은 두고 지운 것만 제자리에 되돌린다
                 const restore = () => {
+                  // 그사이 6개가 찼으면 되살릴 자리가 없다
+                  if (scenariosRef.current.length >= 6) {
+                    setToast('비교 목록이 꽉 차서(6개) 되돌릴 수 없어요. 하나를 지운 뒤 다시 저장하세요.');
+                    return;
+                  }
                   setScenarios((l) => (l.some((x) => x.id === gone.id) || l.length >= 6 ? l : [...l.slice(0, i), gone, ...l.slice(i)]));
                   setToast('되돌렸어요.');
                   // 알림 버튼이 사라지니 되살린 조건의 삭제 버튼으로 포커스를 옮긴다
