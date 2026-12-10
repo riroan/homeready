@@ -51,8 +51,6 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   // 키가 작은 휴대폰(iPhone SE): 지도 아래쪽이 첫 화면 밖으로 나간다
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/map');
-  // 언제 모은 자료인지 (한국 시간 12월 10일 새벽)
-  await expect(page.getByText(/12월 10일 기준\./)).toBeVisible();
   // 핀이 세로로 눌리지 않고 글자 폭만큼 넓다 (iOS에서 '강남구'가 핀 밖으로 삐져나왔다)
   const pin = page.getByRole('button', { name: /^강남구/ });
   await expect(pin).toHaveText('강남8,000만');
@@ -66,13 +64,6 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   await expect(card.getByRole('button', { name: '이 값으로 살 수 있나 보기' })).toBeInViewport({ ratio: 1 });
   await card.getByRole('button', { name: '닫기' }).click();
   await expect(card).toBeHidden();
-  // 버튼 하나로 처음(구 전체)으로 돌아간다
-  await page.getByRole('button', { name: '← 구 전체 보기' }).click();
-  await expect(page.getByRole('button', { name: /^강남구/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: '← 구 전체 보기' })).toBeHidden();
-  // 지도를 끌지 않고 구를 골라 바로 들어간다
-  await page.getByRole('combobox', { name: '구로 가기' }).selectOption({ label: '강남구' });
-  await expect(page.getByRole('button', { name: /^역삼동/ })).toBeVisible();
 
   await page.getByRole('button', { name: '빌라' }).click();
   await expect(page.getByRole('status').filter({ hasText: '아직 모은 빌라 실거래가 없어요.' })).toBeInViewport();
@@ -96,23 +87,21 @@ test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 �
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.getByText('살 수 있는 최대 매매가', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: '화면' }).getByRole('link', { name: '시세 지도' }).click();
-  await expect(page.getByText(/초록색은 중위 거래가가 내 최대 매매가\(\d[\d억,만 ]*\) 안이에요/)).toBeVisible();
-  await expect(page.getByText(/계산기에 현금·연소득을 넣으면/)).toBeHidden();
   // 단지 카드는 최근 거래가를 내 최대 매매가와 바로 비교해 준다 (가단지 9.5억)
   await page.getByRole('button', { name: /^강남구/ }).click();
   await page.getByRole('button', { name: /^역삼동/ }).click();
   await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
   await expect(page.getByRole('dialog', { name: '가단지 최근 거래' }).getByText(/내 최대 매매가(보다 .+ 비싸요| 안이에요)/)).toBeVisible();
-  // 살 수 있는 곳만: 강남구(중위 25억)는 최대 매매가를 넘어 숨는다
-  await page.getByRole('button', { name: '← 구 전체 보기' }).click();
+  // 살 수 있는 곳만: 가단지(9.5억)는 최대 매매가를 넘어 숨는다
+  await page.getByRole('dialog', { name: '가단지 최근 거래' }).getByRole('button', { name: '닫기' }).click();
   await page.getByRole('checkbox', { name: '살 수 있는 곳만' }).check();
-  await expect(page.getByRole('button', { name: /^강남구/ })).toBeHidden();
-  await expect(page.getByText('최대 매매가 안인 곳이 이 화면에 없어요.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^가단지 최근 거래/ })).toBeHidden();
+  await expect(page.getByText(/최대 매매가 안의 단지가 없어요/)).toBeVisible();
   // 다시 들어와도 켜진 채로
   await page.reload();
   await expect(page.getByRole('checkbox', { name: '살 수 있는 곳만' })).toBeChecked();
   await page.getByRole('checkbox', { name: '살 수 있는 곳만' }).uncheck();
-  await expect(page.getByRole('button', { name: /^강남구/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^가단지 최근 거래/ })).toBeVisible();
 });
 
 test('시세 지도: 계산기에 다녀와도 보던 확대 단계로 돌아온다', async ({ page }) => {

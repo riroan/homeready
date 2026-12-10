@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { getRuleSet, maxAffordablePrice, type PurchaseInput } from '@homeready/engine';
 import { KakaoMarketMap } from './KakaoMarketMap';
 
@@ -32,7 +31,7 @@ export function MapView() {
   }, []);
   const jsKey = typeof status === 'object' ? status.kakaoJsKey : null;
   return (
-    <section aria-label="시세 지도" className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
+    <section aria-label="시세 지도">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="주택 종류">
           {([['apt', '아파트'], ['villa', '빌라']] as const).map(([k, label]) => (
@@ -47,12 +46,6 @@ export function MapView() {
             </button>
           ))}
         </div>
-        {/* 초록색 기준 금액은 지도 아래 설명에 있다. 계산기 조건이 없을 때만 넣으라고 알린다 */}
-        {maxPrice === 0 && (
-          <p className="text-[13px] text-mute">
-            <Link href="/" className="underline">계산기</Link>에 현금·연소득을 넣으면 살 수 있는 단지를 초록색으로 보여 줘요.
-          </p>
-        )}
       </div>
       {status === 'loading' && <p className="py-20 text-center text-sm text-mute">불러오는 중…</p>}
       {status === 'error' && <p className="py-20 text-center text-sm text-mute">시세 지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}

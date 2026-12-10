@@ -113,9 +113,6 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const [level, setLevel] = useState<Level>('gu');
   const [picked, setPicked] = useState<Item | null>(null);
   const [note, setNote] = useState('');
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  /** '구로 가기' 목록 (구 단계 응답 그대로) */
-  const [gus, setGus] = useState<Item[]>([]);
   /** 살 수 있는 곳만 (계산기 조건이 있을 때) */
   const [onlyFits, setOnlyFits] = useState(false);
   // 탭을 오가도 기억한다
@@ -198,10 +195,6 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
               // 단지 단계를 벗어나면 열어 둔 단지 카드는 닫는다 (지도를 가리지 않게)
               if (lv !== 'complex') setPicked(null);
               setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : '');
-              if (lv === 'gu') {
-                setUpdatedAt(d.updatedAt ?? null);
-                setGus([...d.items].sort((a, b) => a.name.localeCompare(b.name, 'ko')));
-              }
               if (d.items.length === 0) {
                 // 구 단계는 화면과 상관없이 전체라, 그것도 비면 이 종류 자료가 아직 하나도 없다 (구 단계 응답은 캐시에서)
                 const t = latest.current.type;
@@ -315,25 +308,11 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         </label>
       )}
       </div>
-      <div className="relative">
-        <div ref={box} className={`w-full overflow-hidden rounded-xl border border-line ${tall ? 'h-[max(420px,calc(100dvh-300px))]' : 'h-[420px] sm:h-[520px]'}`} aria-label="실거래 가격 지도" role="region" />
+      <div className={tall ? 'relative -mx-4 sm:mx-0' : 'relative'}>
+        <div ref={box} className={`w-full overflow-hidden border-line ${tall ? 'h-[max(480px,calc(100dvh-190px))] border-y sm:rounded-xl sm:border' : 'h-[460px] rounded-xl border sm:h-[560px]'}`} aria-label="실거래 가격 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
         {state === 'error' && (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-mute">지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>
-        )}
-        {state === 'ok' && level !== 'gu' && (
-          <button
-            type="button"
-            onClick={() => {
-              const k = window.kakao;
-              if (!k || !mapRef.current) return;
-              mapRef.current.setLevel(HOME.level);
-              mapRef.current.setCenter(new k.maps.LatLng(HOME.lat, HOME.lng));
-            }}
-            className="absolute left-2 top-2 z-10 min-h-10 rounded-lg border border-line bg-panel px-3 text-sm font-bold shadow-md"
-          >
-            ← 구 전체 보기
-          </button>
         )}
         {state === 'ok' && !picked && (
           <button
@@ -355,27 +334,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
             내 위치
           </button>
         )}
-        {state === 'ok' && gus.length > 0 && (
-          <select
-            aria-label="구로 가기"
-            value=""
-            onChange={(e) => {
-              const g = gus.find((x) => x.id === e.target.value);
-              const k = window.kakao;
-              if (!g || !k || !mapRef.current) return;
-              mapRef.current.setLevel(7);
-              mapRef.current.setCenter(new k.maps.LatLng(g.lat, g.lng));
-            }}
-            className="absolute right-2 top-2 z-10 min-h-10 max-w-[45%] rounded-lg border border-line bg-panel px-2 text-sm font-bold shadow-md"
-          >
-            <option value="">구로 가기</option>
-            {gus.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-          </select>
-        )}
         {state === 'ok' && note && (
-          <p className={`pointer-events-none absolute inset-x-3 ${level === 'gu' ? 'top-3' : 'top-14'} z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md`} role="status">
+          <p className={`pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md`} role="status">
             {note}
           </p>
         )}
@@ -431,11 +391,6 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           </div>
         )}
       </div>
-      <p className="mt-2 text-[13px] text-mute">
-        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : '단지별 최근 거래가예요.'}
-        {maxPrice > 0 && ` 초록색은 ${level === 'complex' ? '' : '중위 거래가가 '}내 최대 매매가(${won(maxPrice)}) 안이에요.`}{' '}
-        {updatedAt ? `${new Date(updatedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })} 기준.` : '자료는 매일 새벽에 새로 모아요.'}
-      </p>
     </div>
   );
 }

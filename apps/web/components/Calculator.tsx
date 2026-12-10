@@ -771,7 +771,7 @@ export default function Calculator() {
           {/* 대부분 비워 두는 칸은 접어 둔다 (값이 있으면 펼친 채로) */}
           <details ref={extraBox} className="sm:col-span-2">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
-              다른 대출·추가 조건 <span className="text-[13px] font-normal text-mute">{extraCount > 0 ? `${extraCount}개 넣음` : '신용대출·할부가 있으면 넣으세요'}</span>
+              다른 대출·추가 조건{extraCount > 0 && <span className="text-[13px] font-normal text-mute">{extraCount}개 넣음</span>}
             </summary>
             <div className="grid grid-cols-1 gap-x-3.5 gap-y-3 pt-1 sm:grid-cols-2">
             <MoneyInput id="credit" label="기존 신용대출 잔액" value={input.creditBalance} onChange={(v) => set('creditBalance', v)} steps={[500, 1_000]} />
