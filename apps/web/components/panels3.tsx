@@ -534,7 +534,7 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
         <Help term="보유 현금별 집값">소득·금리·만기·지역은 지금 조건 그대로 두고 보유 현금만 바꿔, 대출 한도(LTV·총액 한도·DSR)와 세금·중개보수를 모두 따진 최대 매매가예요.</Help>
       </h2>
       {extraNote && <p className="mt-0.5 text-[13px] text-mute">{extraNote}</p>}
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-2 max-w-3xl overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">{extraNote ? '현금 합계' : '보유 현금'}별 최대 매매가, 대출, 월 상환과 대출 한도를 정한 규칙</caption>
           <thead>
