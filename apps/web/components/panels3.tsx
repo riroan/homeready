@@ -19,7 +19,7 @@ import { Help, LineChart, MoneyInput, NumberInput } from './ui';
 const RATE_TYPE_NAME = { variable: '변동형', mixed: '혼합형', periodic: '주기형', fixed: '고정형' } as const;
 
 /* ───────── 자산 준비 단계 ───────── */
-export function ReadinessStrip({ r, onGo, policyRelevant = true }: { r: Readiness; onGo: (tab: 'savings' | 'levers' | 'checklist' | 'policy') => void; /** 정책대출이 의미 있는 조건(무주택, 9억 이하)인지 */ policyRelevant?: boolean }) {
+export function ReadinessStrip({ r, onGo, policyRelevant = true, maxPrice, onForward }: { r: Readiness; onGo: (tab: 'savings' | 'levers' | 'checklist' | 'policy') => void; /** 정책대출이 의미 있는 조건(무주택, 9억 이하)인지 */ policyRelevant?: boolean; /** '얼마짜리까지' 모드면 그 최대 매매가 (이 단계는 그 집값 기준이라 늘 살 수 있음으로 나온다) */ maxPrice?: number; onForward?: () => void }) {
   const stages = [1, 2, 3, 4, 5] as ReadinessStage[];
   const action: Record<ReadinessStage, ['savings' | 'levers' | 'checklist' | 'policy', string] | null> = {
     1: ['levers', '한도 늘리기 보기'],
@@ -55,6 +55,19 @@ export function ReadinessStrip({ r, onGo, policyRelevant = true }: { r: Readines
           </button>
         )}
       </div>
+      {maxPrice !== undefined && (
+        <p className="mt-2 text-[13px] text-mute">
+          지금은 최대 매매가 {won(maxPrice)}원 기준이라 현금은 늘 맞아요. 생각하는 집값이 있으면{' '}
+          {onForward ? (
+            <button type="button" onClick={onForward} className="inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-2">
+              &apos;이 집 살 수 있나&apos;로 바꿔 보세요
+            </button>
+          ) : (
+            "'이 집 살 수 있나'로 바꿔 보세요"
+          )}
+          .
+        </p>
+      )}
       <details className="mt-1 text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center font-bold">준비 점검 {r.checks.length}가지 중 {r.checks.filter((c) => c.ok).length}가지 통과</summary>
         <ul className="grid gap-1.5 sm:grid-cols-2">

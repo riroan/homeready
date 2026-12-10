@@ -187,6 +187,17 @@ test('빠른 시작은 서울 구를 몰래 고르지 않는다', async ({ page 
   await expect(page.getByText('규제지역', { exact: true }).first()).toBeVisible();
 });
 
+test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 알리고, 이 집 모드로 바꾼다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
+  const note = page.getByText(/지금은 최대 매매가 .+원 기준이라/);
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: "'이 집 살 수 있나'로 바꿔 보세요" }).click();
+  await expect(page.getByRole('button', { name: '이 집 살 수 있나' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(note).toHaveCount(0);
+  await expect(page.locator('#price')).toBeFocused();
+});
+
 test('청약 가점: 예시 값임을 알리고, 바꾼 값은 다시 열어도 남는다', async ({ page }) => {
   await openWithExample(page);
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
