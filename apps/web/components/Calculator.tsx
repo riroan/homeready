@@ -646,7 +646,7 @@ export default function Calculator() {
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />{result.costs.moving > 0 ? '세금·중개·법무·이사' : '세금·중개·법무'} {won(result.costs.total)}</span>
           </div>
 
-          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
               ['필요한 총 현금', won(result.cashNeeded)],
               [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
