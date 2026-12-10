@@ -37,6 +37,11 @@ async function mockMap(page: Page, { villa = false } = {}) {
       : [{ id: 'c1', name: '가단지', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700, dong: '역삼동' }];
     return r.fulfill({ json: { level, items, ...(level === 'gu' ? { updatedAt: '2026-12-09T19:30:00Z' } : {}) } });
   });
+  await page.route('**/api/market/complexes?**', (r) => {
+    const q = new URL(r.request().url()).searchParams.get('q') ?? '';
+    const all = [{ id: 'c1', name: '가단지', gu: '강남구', dong: '역삼동', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700 }];
+    return r.fulfill({ json: { items: all.filter((x) => x.name.includes(q)) } });
+  });
 }
 
 test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자료가 없는 종류는 지도 위에 알린다', async ({ page }) => {
@@ -108,4 +113,19 @@ test('시세 지도: 계산기에 다녀와도 보던 확대 단계로 돌아온
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.goBack();
   await expect(page.getByRole('button', { name: /^가단지 최근 거래/ })).toBeVisible();
+});
+
+test('시세 지도: 단지 이름으로 찾으면 그 단지로 가서 카드를 연다', async ({ page }) => {
+  await mockMap(page);
+  await page.goto('/map');
+  const box = page.getByRole('searchbox', { name: '단지 이름으로 찾기' });
+  await box.fill('없는단지');
+  await expect(page.getByText(/찾는 단지가 없어요/)).toBeVisible();
+  await box.fill('가단');
+  await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /가단지 강남구 역삼동/ }).click();
+  await expect(page.getByRole('dialog', { name: '가단지 최근 거래' })).toBeVisible();
+  await expect(box).toHaveValue('');
+  // 빌라에서는 단지 검색을 숨긴다 (빌라는 단지 좌표가 없다)
+  await page.getByRole('button', { name: '빌라' }).click();
+  await expect(box).toBeHidden();
 });

@@ -66,6 +66,8 @@ interface Item {
   lastArea?: number | null;
   lastDate?: string | null;
   dong?: string;
+  /** 단지 검색 결과에만: 구 이름 */
+  gu?: string;
 }
 /** 카카오 지도 레벨(1 가까움 ~ 14 멂)에 따라 보여 줄 단위 */
 export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ? 'dong' : 'complex');
@@ -101,7 +103,7 @@ function getItems(url: string) {
   return p;
 }
 
-export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean }) {
+export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KMap | null>(null);
   const overlays = useRef<KOverlay[]>([]);
@@ -116,6 +118,31 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   latest.current = { type, maxPrice };
   const refresh = useRef<() => void>(() => {});
   const card = useRef<HTMLDivElement>(null);
+  // 단지 이름 검색 (아파트만: 빌라는 단지 좌표가 없다)
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<Item[] | null>(null);
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 2) return setFound(null);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/market/complexes?q=${encodeURIComponent(t)}`, { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d: { items: Item[] }) => setFound(d.items), () => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [q]);
+  const goTo = (it: Item) => {
+    const k = window.kakao;
+    if (!k || !mapRef.current) return;
+    mapRef.current.setCenter(new k.maps.LatLng(it.lat, it.lng));
+    mapRef.current.setLevel(4);
+    setPicked(it);
+    setQ('');
+  };
   // 키가 작은 휴대폰에서는 지도 아래쪽이 화면 밖일 수 있어, 카드를 열면 화면 안으로 당긴다
   useEffect(() => {
     if (picked) card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -222,6 +249,36 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
 
   return (
     <div>
+      {search && type === 'apt' && state === 'ok' && (
+        <form role="search" className="mb-2" onSubmit={(e) => { e.preventDefault(); if (found?.[0]) goTo(found[0]); }}>
+          <input
+            type="search"
+            aria-label="단지 이름으로 찾기"
+            placeholder="단지 이름으로 찾기 (예: 래미안)"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="min-h-11 w-full rounded-lg border border-line bg-panel px-3 text-[15px]"
+          />
+          {q.trim().length >= 2 && found && (
+            found.length > 0 ? (
+              <ul className="mt-1 grid gap-0.5 rounded-lg border border-line bg-panel p-1" aria-label="찾은 단지">
+                {found.map((it) => (
+                  <li key={it.id}>
+                    <button type="button" onClick={() => goTo(it)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2 text-left hover:bg-stone">
+                      <span>
+                        <b>{it.name}</b> <span className="text-[13px] text-mute">{it.gu} {it.dong}</span>
+                      </span>
+                      {it.lastPrice != null && <span className="num flex-none text-sm font-bold">{won(it.lastPrice)}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-[13px] text-mute">찾는 단지가 없어요. 최근 12개월 거래가 있는 서울·경기 규제지역 아파트만 찾아요.</p>
+            )
+          )}
+        </form>
+      )}
       <div className="relative">
         <div ref={box} className={`w-full overflow-hidden rounded-xl border border-line ${tall ? 'h-[max(420px,calc(100dvh-300px))]' : 'h-[420px] sm:h-[520px]'}`} aria-label="실거래 가격 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}

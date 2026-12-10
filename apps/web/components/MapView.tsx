@@ -65,6 +65,7 @@ export function MapView() {
           type={type}
           maxPrice={maxPrice}
           tall
+          search
           onUsePrice={(t) => {
             // 계산기로 넘어가 그 값으로 살 수 있는지 본다
             window.location.href = `/#price=${Math.round(t.price)}&area=${t.areaM2}&name=${encodeURIComponent(t.aptName)}`;
