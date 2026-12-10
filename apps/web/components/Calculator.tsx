@@ -151,8 +151,14 @@ function placeName(p: Province, d: string) {
 
 export default function Calculator() {
   const [state, setState] = useState<State>(DEFAULT_STATE);
-  // 비운 필수 칸: 비울 때의 값을 적어 둔다. 값이 그대로면 아직 빈칸 (예시값 되돌리기·불러오기로 값이 바뀌면 풀린다)
-  const [blank, setBlank] = useState<Partial<Record<ReqField, number>>>({});
+  // 비운 필수 칸. 칸을 비워도 계산 값은 그대로라, 그 값이 어떤 경로로든(입력·되돌리기·불러오기·적용) 바뀌면 빈칸 표시를 푼다
+  const [blank, setBlank] = useState<Partial<Record<ReqField, true>>>({});
+  const [prevInput, setPrevInput] = useState(state.input);
+  if (prevInput !== state.input) {
+    setPrevInput(state.input);
+    const changed = (Object.keys(blank) as ReqField[]).filter((k) => prevInput[k] !== state.input[k]);
+    if (changed.length) setBlank((b) => Object.fromEntries(Object.entries(b).filter(([k]) => !changed.includes(k as ReqField))));
+  }
   // 예시값으로 되돌리면 입력 칸을 새로 그려 빈칸 표시를 지운다
   const [formKey, setFormKey] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -304,9 +310,11 @@ export default function Calculator() {
     return maxAffordablePrice(rest, rules).price;
   }, [input, mode, rules, result.price]);
   const ready = readiness(effectiveInput, result);
-  const missingFields = (Object.keys(blank) as ReqField[]).filter((k) => blank[k] === state.input[k] && (k !== 'price' || mode === 'forward'));
+  const missingFields = (Object.keys(blank) as ReqField[]).filter((k) => k !== 'price' || mode === 'forward');
+  /** 빈칸이면 null (입력 칸이 다시 그려져도 빈칸으로, 증감 버튼은 0부터) */
+  const shownValue = (k: ReqField) => (blank[k] ? null : state.input[k]);
   const blocked = missingFields.length > 0;
-  const req = (k: ReqField) => ({ required: true, onClear: () => setBlank((b) => ({ ...b, [k]: state.input[k] })) });
+  const req = (k: ReqField) => ({ required: true, onClear: () => setBlank((b) => ({ ...b, [k]: true })) });
   // 지금 조건으로 받을 수 있는 정책대출이 하나라도 있으면 준비 단계에서 정책대출로 안내한다
   const policyAny = checkPolicyLoans({
     owner: input.owner,
@@ -322,6 +330,7 @@ export default function Calculator() {
   }).some((c) => c.eligible);
 
   const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) => {
+    // 같은 값을 다시 넣어도 빈칸 표시를 푼다 (값이 바뀌면 위에서 푼다)
     if (key in blank) setBlank(({ [key as ReqField]: _drop, ...rest }) => rest);
     setState((s) => ({ ...s, input: { ...s.input, [key]: value } }));
   };
@@ -485,7 +494,7 @@ export default function Calculator() {
           />
           {mode === 'forward' && (
             <div>
-              <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} {...req('price')} />
+              <MoneyInput id="price" label="매매가" value={shownValue('price')} onChange={(v) => set('price', v)} {...req('price')} />
               <PriceHint
                 district={district}
                 onPick={(price, over85) => {
@@ -496,7 +505,7 @@ export default function Calculator() {
             </div>
           )}
           <div>
-            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} {...req('cash')} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 지금 사는 집의 전세 보증금은 아래 칸에 따로 넣으세요.</Help>} />
+            <MoneyInput id="cash" label="보유 현금" value={shownValue('cash')} onChange={(v) => set('cash', v)} {...req('cash')} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 지금 사는 집의 전세 보증금은 아래 칸에 따로 넣으세요.</Help>} />
             {saleCash > 0 && (
               <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
                 + 기존 집 팔고 남는 돈 {won(saleCash)}원{leaseDeposit > 0 ? '' : `, 합계 ${won(input.cash)}원으로 계산 중`}
@@ -520,13 +529,13 @@ export default function Calculator() {
           <MoneyInput
             id="income"
             label="연소득 (세전)"
-            value={input.annualIncome}
+            value={shownValue('annualIncome')}
             onChange={(v) => set('annualIncome', v)}
             {...req('annualIncome')}
             steps={[100, 1_000]}
             help={<Help term="DSR">모든 대출의 1년 원리금 ÷ 연소득. 은행은 40%까지 허용해요. 부부가 공동 차주면 합산 소득을 쓸 수 있어요.</Help>}
           />
-          <NumberInput id="rate" label="주담대 금리" unit="%" value={input.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
+          <NumberInput id="rate" label="주담대 금리" unit="%" value={shownValue('ratePct')} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
           <Select
             id="term"
             label="만기"
@@ -833,6 +842,11 @@ export default function Calculator() {
           ))}
         </div>
         <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+          {blocked ? (
+            <p className="rounded-lg bg-stone px-4 py-6 text-[15px]" role="note">
+              위 입력에서 <b>{missingFields.map((k) => REQ_NAME[k]).join(', ')}</b> 칸을 채우면 도구도 다시 계산해요.
+            </p>
+          ) : (
           <PanelBoundary key={activeTab}>
           {activeTab === 'levers' && <LeversPanel input={effectiveInput} ownCash={rawInput.cash} rules={rules} result={result} onApply={(p) => { patch(p.cash !== undefined ? { ...p, cash: Math.max(0, rawInput.cash + (p.cash - effectiveInput.cash)) } : p); setToast('적용했어요. 위 결과가 바뀌었어요.', state); // 누른 줄이 사라지므로 포커스를 도구 영역에 둔다
             requestAnimationFrame(() => { if (document.activeElement === document.body) toolsRef.current?.focus({ preventScroll: true }); }); }} />}
@@ -886,7 +900,7 @@ export default function Calculator() {
               input={input}
               result={result}
               onApply={(add) => {
-                set('cash', rawInput.cash + Math.round(add));
+                set('cash', (blank.cash ? 0 : rawInput.cash) + Math.round(add));
                 setToast(`보유 현금에 ${won(add)}원을 더했어요.`, state);
               }}
             />
@@ -915,6 +929,7 @@ export default function Calculator() {
             />
           )}
           </PanelBoundary>
+          )}
         </div>
       </section>
 

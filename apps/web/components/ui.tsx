@@ -115,8 +115,8 @@ function useNumberField(value: number | null, onChange: (v: number) => void, onC
     onBlur: () => {
       focused.current = false;
       setTouched(true);
-      // 빈칸은 빈칸으로 두고, 숫자면 부모가 정한 값(고친 값)을 보여 준다
-      setText((t) => (t !== null && t.trim() === '' ? '' : null));
+      // 필수 칸·비울 수 있는 칸은 빈칸 그대로, 그 밖에는 부모가 정한 값(0이나 최솟값으로 고친 값)을 보여 준다
+      setText((t) => (t !== null && t.trim() === '' && (required || onClear) ? '' : null));
     },
     /** 버튼으로 바꿀 때 */
     reset: () => setText(null),
@@ -155,9 +155,10 @@ export function MoneyInput(props: {
           {props.required && <span className="ml-0.5 text-brick" aria-hidden>*</span>}
         </label>
         {props.help}
-        {props.value !== null && !f.missing && (
-          <span className="num ml-auto text-[13px] font-bold text-ink" aria-live="polite">{formatManwon(props.value)}원</span>
-        )}
+        {/* 읽어 주는 영역은 늘 두고 글자만 바꾼다 (빈칸이면 비움) */}
+        <span className="num ml-auto text-[13px] font-bold text-ink" aria-live="polite">
+          {props.value !== null && f.shown.trim() !== '' ? `${formatManwon(props.value)}원` : ''}
+        </span>
       </div>
       <div className="relative">
         <input

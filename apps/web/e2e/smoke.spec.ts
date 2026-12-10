@@ -255,6 +255,24 @@ test('청약 가점: 집을 판 적이 있으면 판 뒤 무주택 기간만 센
   await expect(page.getByText('지금 1년 인정, 집을 판 날부터 세어요')).toBeVisible();
 });
 
+test('돈 내는 일정: 전세 만기가 잔금일보다 늦으면 보증금을 빼고 보고, 통지 기한을 알린다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00+09:00'));
+  await openWithExample(page);
+  await page.locator('#leaseDeposit').fill('30000');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '매수 절차' }).click();
+  await page.locator('#ck-contract').fill('2026-12-21');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await expect(page.getByText('이날 돌려받는 보증금 3억을 보태요.')).toBeVisible();
+  await page.locator('#lease-end').fill('2027-03-31');
+  await expect(page.getByText(/1\/31\(일\)까지 집주인에게 나간다고 알리세요 \(52일 남음\)/)).toBeVisible();
+  await expect(page.getByText('잔금일이 보증금 받는 날보다 40일 빨라요.')).toBeVisible();
+  await expect(page.getByText('이날 돌려받는 보증금 3억을 보태요.')).toHaveCount(0);
+  await page.locator('#lease-end').fill('2027-02-19');
+  await expect(page.getByText('잔금일과 보증금 받는 날이 같아요.')).toBeVisible();
+});
+
 test('매수 절차의 계약일을 돈 내는 일정도 쓰고, 주말이면 알린다', async ({ page }) => {
   await openWithExample(page);
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
@@ -437,11 +455,32 @@ test('계산기: 필수 칸을 비우면 0으로 계산하지 않고 채우라�
   await expect(page.getByText('필수 항목을 채우면 계산해요.')).toBeVisible();
   await expect(page.getByRole('button', { name: '연소득 넣기' })).toBeVisible();
   await expect(page.getByRole('region', { name: '보유 현금별로 살 수 있는 집값' })).toHaveCount(0);
+  await expect(page.getByText('칸을 채우면 도구도 다시 계산해요')).toBeVisible();
   await page.getByRole('button', { name: '연소득 넣기' }).click();
   await expect(page.locator('#income')).toBeFocused();
   await page.keyboard.type('7000');
   await expect(page.getByText('필수 항목을 채우면 계산해요.')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '보유 현금별로 살 수 있는 집값' })).toBeVisible();
+});
+
+test('계산기: 비운 칸은 모드를 바꿔도 빈칸이고, 증감 버튼은 0부터, 되돌리기로 값이 돌아오면 풀린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#price').fill('');
+  await page.locator('#cash').focus();
+  await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toHaveCount(0);
+  await page.getByRole('button', { name: '이 집 살 수 있나', exact: true }).click();
+  await expect(page.locator('#price')).toHaveValue('');
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toBeVisible();
+  await page.getByRole('button', { name: '매매가 +1억' }).click();
+  await expect(page.locator('#price')).toHaveValue('10000');
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toHaveCount(0);
+  // 다시 비우고, 예시값으로 되돌렸다가 되돌리기(Ctrl+Z)
+  await page.locator('#price').fill('');
+  await page.locator('#cash').focus();
+  await page.getByRole('button', { name: '예시값으로 되돌리기' }).click();
+  await expect(page.locator('#price')).toHaveValue('90000');
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toHaveCount(0);
 });
 
 test('보유 현금별 집값: 지금 현금 줄을 표시하고 현금이 늘면 집값도 는다', async ({ page }) => {

@@ -280,7 +280,8 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
     try {
       const saved = JSON.parse(localStorage.getItem(HOLDING_KEY) ?? 'null') as { age?: number; hold?: number } | null;
       const sub = JSON.parse(localStorage.getItem('homeready.subscription.v1') ?? 'null') as { age?: number } | null;
-      const a = saved?.age ?? sub?.age;
+      // 일부러 비운 나이(null)는 청약 나이로 채우지 않는다
+      const a = saved && 'age' in saved ? saved.age : sub?.age;
       if (typeof a === 'number') setAgeRaw(a);
       if (typeof saved?.hold === 'number') setHoldRaw(saved.hold);
     } catch {

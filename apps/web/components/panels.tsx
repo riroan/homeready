@@ -8,6 +8,7 @@ import {
   findLevers,
   formatManwon as won,
   getRuleSet,
+  leaseTiming,
   getRuleSetById,
   maxAffordablePrice,
   purchaseSchedule,
@@ -146,11 +147,14 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   const [middlePct, setMiddle] = useState(0);
   const [balanceDays, setBalanceDaysRaw] = useState(60);
   const [contract, setContract] = useState<string | null>(null);
+  // 지금 사는 집 전·월세 만기 (보증금을 잔금에 보탤 때만 묻는다)
+  const [leaseEnd, setLeaseEndRaw] = useState('');
   // 매수 절차 탭과 같은 계약일·잔금일을 쓴다
   useEffect(() => {
     const d = loadDealDates();
     setContract(d.contract);
     setBalanceDaysRaw(d.balanceDays);
+    setLeaseEndRaw(d.leaseEnd);
     // 기본 계약일(2주 뒤)을 저장해 두어야 날이 바뀌어도 두 탭 날짜가 같다
     saveDealDates({ contract: d.contract });
   }, []);
@@ -158,9 +162,18 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
     setBalanceDaysRaw(v);
     saveDealDates({ balanceDays: v });
   };
+  const setLeaseEnd = (v: string) => {
+    setLeaseEndRaw(v);
+    saveDealDates({ leaseEnd: v });
+  };
+  const balanceIso = contract ? isoDate(addDealDays(contract, balanceDays)) : undefined;
+  const lease = lateCash > 0 && leaseEnd && /^\d{4}-\d{2}-\d{2}$/.test(leaseEnd) ? leaseTiming(leaseEnd, balanceIso, isoDate(new Date())) : null;
+  // 잔금일이 보증금 받는 날보다 빠르면 그날 보증금을 못 쓴다
+  const leaseLate = lease?.balanceMinusRefund !== undefined && lease.balanceMinusRefund < 0;
+  const usableLate = leaseLate ? 0 : lateCash;
   const s = useMemo(
-    () => purchaseSchedule(result, cash, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, lateCash),
-    [result, cash, depositPct, middlePct, balanceDays, lateCash],
+    () => purchaseSchedule(result, cash - (leaseLate ? lateCash : 0), { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, usableLate),
+    [result, cash, depositPct, middlePct, balanceDays, lateCash, usableLate, leaseLate],
   );
   const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
   return (
@@ -183,8 +196,41 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
           onChange={(v) => setBalanceDays(Math.max(30, Math.min(180, Math.round(v))))}
           help={<Help term="일정">계약일은 '매수 절차' 탭에서 바꿀 수 있어요(처음엔 2주 뒤). 대출은 잔금일에 나오므로 계약금과 중도금은 모두 내 현금이어야 해요.</Help>}
         />
+        {lateCash > 0 && (
+          <div>
+            <label htmlFor="lease-end" className="mb-1 flex items-center gap-0.5 text-sm text-mute">
+              지금 사는 집 계약 만기일
+              <Help term="만기와 잔금일">보증금은 보통 만기일에 돌려받아요. 잔금일이 만기보다 빠르면 그날 보증금을 잔금에 쓸 수 없어요. 나간다는 통지는 만기 2개월 전까지 해야 하고, 늦으면 계약이 같은 조건으로 연장돼요(묵시적 갱신).</Help>
+            </label>
+            <input id="lease-end" type="date" value={leaseEnd} onChange={(e) => setLeaseEnd(e.target.value)} className={`${field} w-full`} />
+          </div>
+        )}
       </div>
       <div>
+        {lease && (
+          <div className={`mb-4 grid gap-1 border-l-[3px] px-3 py-2 text-sm ${leaseLate || lease.daysToNotice < 0 ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`} role="note">
+            {lease.implicitEnd ? (
+              <p>
+                <b>통지 기한({fmtDealDate(addDealDays(lease.noticeBy, 0))})이 지났어요.</b> 아직 알리지 않았다면 계약이 자동 연장됐을 수 있어요. 지금 알리면 3개월 뒤인{' '}
+                <b>{fmtDealDate(addDealDays(lease.implicitEnd, 0))}</b>에 끝나고 그때 보증금을 받는다고 봤어요.
+              </p>
+            ) : (
+              <p>
+                만기 2개월 전인 <b>{fmtDealDate(addDealDays(lease.noticeBy, 0))}</b>까지 집주인에게 나간다고 알리세요{lease.daysToNotice >= 0 ? ` (${lease.daysToNotice}일 남음)` : ''}.
+              </p>
+            )}
+            {lease.balanceMinusRefund !== undefined &&
+              (leaseLate ? (
+                <p className="font-bold text-brick">
+                  잔금일이 보증금 받는 날보다 {-lease.balanceMinusRefund}일 빨라요. 보증금 {won(lateCash)} 없이 잔금을 내야 해서 아래 일정은 보증금을 빼고 계산했어요. 잔금일을 늦추거나 집주인과 반환일을 맞추세요.
+                </p>
+              ) : lease.balanceMinusRefund > 0 ? (
+                <p>보증금을 받고 {lease.balanceMinusRefund}일 뒤가 잔금일이에요. 그사이 지낼 곳과 짐 보관을 챙기세요.</p>
+              ) : (
+                <p>잔금일과 보증금 받는 날이 같아요. 같은 날 이사하는 흐름이에요.</p>
+              ))}
+          </div>
+        )}
         <ol className="relative grid gap-0 border-l-2 border-ink pl-5">
           {s.steps.map((st) => {
             const short = s.firstShortfall === st.id;
@@ -218,11 +264,11 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
                     })()}
                   </p>
                 )}
-                {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(lateCash)}을 보태요.</p>}
+                {st.id === 'balance' && usableLate > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(usableLate)}을 보태요.</p>}
                 {short && (
                   <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
                     여기서 현금이 {won(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cash - lateCash : cash))} 모자라요.
-                    {lateCash > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
+                    {usableLate > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
                     {buyFirst && ' 먼저 사면 판 돈이 아직 없으니 기존 집 잔금일을 새 집 잔금 전으로 맞추거나 따로 마련해야 해요.'}
                   </p>
                 )}

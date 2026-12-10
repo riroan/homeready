@@ -229,8 +229,8 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 const BANK_DAY_ITEMS = new Set(['deposit', 'balance']);
 
 /** 계약일·잔금까지 일수: 매수 절차와 돈 내는 일정이 같은 값을 쓴다 */
-export function loadDealDates(): { contract: string; balanceDays: number } {
-  let saved: { contract?: string; balanceDays?: number } = {};
+export function loadDealDates(): { contract: string; balanceDays: number; leaseEnd: string } {
+  let saved: { contract?: string; balanceDays?: number; leaseEnd?: string } = {};
   try {
     saved = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as typeof saved;
   } catch {
@@ -239,9 +239,9 @@ export function loadDealDates(): { contract: string; balanceDays: number } {
   const d = new Date();
   d.setDate(d.getDate() + 14);
   const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return { contract: saved.contract || local, balanceDays: saved.balanceDays || DEFAULT_SCHEDULE.balanceDays };
+  return { contract: saved.contract || local, balanceDays: saved.balanceDays || DEFAULT_SCHEDULE.balanceDays, leaseEnd: saved.leaseEnd ?? '' };
 }
-export function saveDealDates(patch: { contract?: string; balanceDays?: number }) {
+export function saveDealDates(patch: { contract?: string; balanceDays?: number; leaseEnd?: string }) {
   try {
     const cur = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as Record<string, unknown>;
     localStorage.setItem(CHECK_KEY, JSON.stringify({ ...cur, ...patch }));
