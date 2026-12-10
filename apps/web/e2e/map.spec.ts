@@ -142,3 +142,37 @@ test('시세 지도: 내 위치를 누르면 그 주변 단지로 간다', async
   await page.getByRole('button', { name: '내 위치' }).click();
   await expect(page.getByRole('button', { name: /^가단지 최근 거래/ })).toBeVisible();
 });
+
+test('분양 지도: 진행 중인 공고만 핀으로, 누르면 일정과 주택형별 분양가, 분양가를 계산기로', async ({ page }) => {
+  await mockMap(page);
+  const kst = (d: number) => new Date(Date.now() + 9 * 3600_000 + d * 86_400_000).toISOString().slice(0, 10);
+  const base = { kind: 'apt', region: '서울', units: 500, url: 'https://www.applyhome.co.kr/x', moveIn: '202906', lat: 37.5, lng: 127.04 };
+  await page.route('**/api/market/presales', (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          { ...base, id: 'p1', name: '새단지', address: '서울특별시 강남구 역삼동 1', noticeDate: kst(-3), receiptBegin: kst(5), receiptEnd: kst(7), winnerDate: kst(14), contractBegin: kst(30), contractEnd: kst(32),
+            models: [{ type: '084.9800A', areaM2: 84.98, units: 120, price: 98000 }, { type: '059.9900A', areaM2: 59.99, units: 80, price: 72000 }], minPrice: 72000, maxPrice: 98000 },
+          { ...base, id: 'p2', name: '끝난단지', address: '서울특별시 강남구 역삼동 2', noticeDate: kst(-80), receiptBegin: kst(-70), receiptEnd: kst(-68), winnerDate: kst(-60), contractBegin: kst(-50), contractEnd: kst(-48), models: [], minPrice: null, maxPrice: null },
+        ],
+      },
+    }));
+  await page.goto('/map');
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '분양' }).click();
+  await expect(page.getByRole('region', { name: '분양 공고 지도' })).toBeVisible();
+  const pin = page.getByRole('button', { name: /^새단지 분양 접수 D-5/ });
+  await expect(pin).toBeVisible();
+  await expect(page.getByRole('button', { name: /^끝난단지/ })).toHaveCount(0);
+  await page.getByLabel('마감한 공고도').check();
+  await expect(page.getByRole('button', { name: /^끝난단지 분양 마감/ })).toBeVisible();
+  // 가짜 지도는 핀을 한 자리에 겹쳐 놓는다
+  await page.getByLabel('마감한 공고도').uncheck();
+  await pin.click();
+  const card = page.getByRole('dialog', { name: '새단지 분양 공고' });
+  await expect(card).toContainText('청약 접수');
+  await expect(card).toContainText('2029년 6월');
+  await expect(card.getByRole('link', { name: '청약홈 공고 보기' })).toHaveAttribute('href', 'https://www.applyhome.co.kr/x');
+  await card.getByRole('button', { name: /059\.9900A .*살 수 있나 보기/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#price')).toHaveValue('72000');
+});

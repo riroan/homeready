@@ -4,6 +4,7 @@ import { exec, query, withLock } from './db';
 import { apiCalls, fetchMonthUncached, forgetMonth, isAuthError, KINDS, readMonthFromDb, saveMonthToDb, type Kind } from './molit';
 import { SEOUL_DISTRICTS } from './seoulMap';
 import { GYEONGGI_DISTRICTS } from './capitalMap';
+import { ingestPresales, type PresaleIngestResult } from './presaleIngest';
 
 /**
  * 새벽 배치: 지도에 쓰는 구(서울 25 + 경기 규제지역 14)의 실거래를 DB에 쌓고,
@@ -53,6 +54,7 @@ export interface IngestResult {
   skipped: number;
   failed: number;
   stoppedByBudget: boolean;
+  presale?: PresaleIngestResult;
 }
 
 export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: Date } = {}): Promise<IngestResult | null> {
@@ -123,10 +125,21 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
 
     await buildAreaStats(o.now);
     res.geocodeCalls = await geocodeComplexes(o.maxGeocode, o.now);
+    // 청약홈 분양 공고 (실패해도 실거래 배치는 끝까지)
+    try {
+      res.presale = await ingestPresales({ now: o.now, kakaoKey: kakaoRestKey() });
+    } catch (e) {
+      console.warn('[ingest] 분양 단계 실패', e instanceof Error ? e.message : e);
+    }
+    const ps = res.presale;
 
-    const note = [refusedKinds.size ? `거절된 API: ${[...refusedKinds].join(',')}` : '', res.stoppedByBudget ? '호출 예산 소진' : ''].filter(Boolean).join(' / ') || null;
+    const note = [
+      refusedKinds.size ? `거절된 API: ${[...refusedKinds].join(',')}` : '',
+      res.stoppedByBudget ? '호출 예산 소진' : '',
+      ps?.refused.length ? `청약홈 거절(활용신청 확인): ${ps.refused.join(',')}` : '',
+    ].filter(Boolean).join(' / ') || null;
     await exec('UPDATE ingest_runs SET finished_at = UTC_TIMESTAMP(), api_calls = ?, geocode_calls = ?, failed = ?, note = ? WHERE id = ?', [res.apiCalls, res.geocodeCalls, res.failed, note, id]);
-    console.log(`[ingest] 국토부 ${res.apiCalls}번 (받음 ${res.fetched}, 건너뜀 ${res.skipped}, 실패 ${res.failed}), 카카오 ${res.geocodeCalls}번${note ? ` / ${note}` : ''}`);
+    console.log(`[ingest] 국토부 ${res.apiCalls}번 (받음 ${res.fetched}, 건너뜀 ${res.skipped}, 실패 ${res.failed}), 카카오 ${res.geocodeCalls}번${ps ? `, 청약홈 ${ps.calls}번 (공고 ${ps.notices}, 분양가 ${ps.models}, 좌표 ${ps.geocoded})` : ''}${note ? ` / ${note}` : ''}`);
     return res;
   });
 }

@@ -95,3 +95,5 @@ summary:focus-visible {
 .hr-pin.over { border-color: var(--color-line); color: var(--color-mute); box-shadow: none; }
 .hr-pin.fits .p { color: var(--color-ok); }
 .hr-pin:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+/* 분양 핀: 진행 단계 한 줄 더 */
+.hr-pin.presale .s { font-size: 10px; color: var(--color-mute); }

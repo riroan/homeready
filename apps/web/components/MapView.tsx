@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getRuleSet, maxAffordablePrice, type PurchaseInput } from '@homeready/engine';
 import { KakaoMarketMap } from './KakaoMarketMap';
+import { KakaoPresaleMap } from './KakaoPresaleMap';
 
 /** 계산기에 저장된 조건이 있으면 그 조건으로 살 수 있는 최대 매매가 (없으면 0: 색칠 안 함) */
 function savedMaxPrice(): number {
@@ -21,7 +22,7 @@ function savedMaxPrice(): number {
 
 export function MapView() {
   const [status, setStatus] = useState<{ kakaoJsKey?: string | null } | 'loading' | 'error'>('loading');
-  const [type, setType] = useState<'apt' | 'villa'>('apt');
+  const [type, setType] = useState<'apt' | 'villa' | 'presale'>('apt');
   const [maxPrice, setMaxPrice] = useState(0);
   useEffect(() => {
     setMaxPrice(savedMaxPrice());
@@ -29,10 +30,14 @@ export function MapView() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { kakaoJsKey?: string | null }) => setStatus(d), () => setStatus('error'));
   }, []);
+  // 계산기로 넘어가 그 값으로 살 수 있는지 본다
+  const usePrice = (t: { price: number; areaM2: number; aptName: string }) => {
+    window.location.href = `/#price=${Math.round(t.price)}&area=${t.areaM2}&name=${encodeURIComponent(t.aptName)}`;
+  };
   const jsKey = typeof status === 'object' ? status.kakaoJsKey : null;
   const toggle = (
         <div className="mb-2 flex flex-none gap-1 rounded-lg bg-stone p-1" role="group" aria-label="주택 종류">
-          {([['apt', '아파트'], ['villa', '빌라']] as const).map(([k, label]) => (
+          {([['apt', '아파트'], ['villa', '빌라'], ['presale', '분양']] as const).map(([k, label]) => (
             <button
               key={k}
               type="button"
@@ -53,7 +58,8 @@ export function MapView() {
       {typeof status === 'object' && !jsKey && (
         <p className="py-20 text-center text-sm text-mute">시세 지도는 아직 준비 중이에요. 계산기의 &lsquo;실거래가&rsquo; 탭에서 구별 시세를 볼 수 있어요.</p>
       )}
-      {jsKey && (
+      {jsKey && type === 'presale' && <KakaoPresaleMap jsKey={jsKey} maxPrice={maxPrice} leading={toggle} onUsePrice={usePrice} />}
+      {jsKey && type !== 'presale' && (
         <KakaoMarketMap
           jsKey={jsKey}
           type={type}
@@ -61,10 +67,7 @@ export function MapView() {
           tall
           search
           leading={toggle}
-          onUsePrice={(t) => {
-            // 계산기로 넘어가 그 값으로 살 수 있는지 본다
-            window.location.href = `/#price=${Math.round(t.price)}&area=${t.areaM2}&name=${encodeURIComponent(t.aptName)}`;
-          }}
+          onUsePrice={usePrice}
         />
       )}
     </section>

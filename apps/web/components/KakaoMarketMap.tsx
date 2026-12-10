@@ -12,7 +12,7 @@ import { formatManwon as won, type Trade } from '@homeready/engine';
 
 /* 카카오 SDK 중 쓰는 부분만 */
 interface KLatLng { getLat(): number; getLng(): number }
-interface KMap {
+export interface KMap {
   getLevel(): number;
   getBounds(): { getSouthWest(): KLatLng; getNorthEast(): KLatLng };
   setLevel(l: number, o?: { anchor?: KLatLng }): void;
@@ -21,7 +21,7 @@ interface KMap {
   relayout(): void;
   addControl(c: object, pos: number): void;
 }
-interface KOverlay { setMap(m: KMap | null): void }
+export interface KOverlay { setMap(m: KMap | null): void }
 interface Kakao {
   maps: {
     load(cb: () => void): void;
@@ -38,7 +38,7 @@ declare global {
 }
 
 let sdk: Promise<Kakao> | null = null;
-function loadSdk(key: string): Promise<Kakao> {
+export function loadSdk(key: string): Promise<Kakao> {
   sdk ??= new Promise<Kakao>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`;
@@ -79,10 +79,10 @@ export const shortName = (n: string) => {
   return last.length > 2 ? last.replace(/[구시]$/, '') : n.includes(' ') || /시$/.test(last) ? last.replace(/[구시]$/, '') : last;
 };
 /** 처음 보여 주는 곳: 서울 전체 (구 단계) */
-const HOME = { lat: 37.54, lng: 127.0, level: 9 };
+export const HOME = { lat: 37.54, lng: 127.0, level: 9 };
 /** 계산기에 다녀와도 보던 곳으로 돌아오게 (탭을 닫으면 잊는다) */
-const VIEW_KEY = 'homeready.map.view';
-function savedView(): typeof HOME {
+export const VIEW_KEY = 'homeready.map.view';
+export function savedView(): typeof HOME {
   try {
     const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null') as typeof HOME | null;
     return v && [v.lat, v.lng, v.level].every(Number.isFinite) ? v : HOME;
@@ -91,7 +91,7 @@ function savedView(): typeof HOME {
   }
 }
 /** 핀에 들어갈 짧은 금액: 9.5억, 12억, 2,700만 */
-const short = (v: number) => (v >= 10_000 ? `${+(v / 10_000).toFixed(1)}억` : `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}만`);
+export const short = (v: number) => (v >= 10_000 ? `${+(v / 10_000).toFixed(1)}억` : `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}만`);
 
 const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean; updatedAt?: string | null }>>();
 function getItems(url: string) {

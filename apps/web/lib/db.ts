@@ -77,6 +77,32 @@ const SCHEMA = [
     updated_at DATETIME NOT NULL,
     PRIMARY KEY (kind, lawd, dong, months)
   ) DEFAULT CHARSET=utf8mb4`,
+  // 청약홈 분양 공고 (배치가 쌓는다). models_json: 주택형별 [{type, areaM2, units, price}]
+  `CREATE TABLE IF NOT EXISTS presales (
+    id VARCHAR(20) NOT NULL PRIMARY KEY,
+    pblanc_no VARCHAR(20) NOT NULL,
+    kind VARCHAR(8) NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    address VARCHAR(300) NOT NULL,
+    region VARCHAR(40) NOT NULL,
+    units INT NOT NULL,
+    notice_date CHAR(10) NULL,
+    receipt_begin CHAR(10) NULL,
+    receipt_end CHAR(10) NULL,
+    winner_date CHAR(10) NULL,
+    contract_begin CHAR(10) NULL,
+    contract_end CHAR(10) NULL,
+    move_in CHAR(6) NULL,
+    url VARCHAR(500) NULL,
+    models_json TEXT NULL,
+    min_price INT NULL,
+    max_price INT NULL,
+    lat DOUBLE NULL,
+    lng DOUBLE NULL,
+    geocoded_at DATETIME NULL,
+    updated_at DATETIME NOT NULL,
+    KEY idx_notice (notice_date)
+  ) DEFAULT CHARSET=utf8mb4`,
 ];
 
 export function ensureSchema(): Promise<void> {
