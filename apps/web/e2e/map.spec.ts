@@ -35,14 +35,16 @@ async function mockMap(page: Page) {
 
 test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자료가 없는 종류는 지도 위에 알린다', async ({ page }) => {
   await mockMap(page);
+  // 키가 작은 휴대폰(iPhone SE): 지도 아래쪽이 첫 화면 밖으로 나간다
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/map');
   await page.getByRole('button', { name: /^강남구/ }).click();
   await page.getByRole('button', { name: /^역삼동/ }).click();
   await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
-  // 지도가 화면만큼 커도 카드는 지도 위에 떠서 스크롤 없이 보인다
+  // 카드는 지도 위에 뜨고, 지도 아래쪽이 화면 밖이면 화면 안으로 당겨진다
   const card = page.getByRole('dialog', { name: '가단지 최근 거래' });
   await expect(card).toBeInViewport();
-  await expect(card.getByRole('button', { name: '이 값으로 살 수 있나 보기' })).toBeInViewport();
+  await expect(card.getByRole('button', { name: '이 값으로 살 수 있나 보기' })).toBeInViewport({ ratio: 1 });
   await card.getByRole('button', { name: '닫기' }).click();
   await expect(card).toBeHidden();
 

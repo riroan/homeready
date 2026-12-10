@@ -90,6 +90,11 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const latest = useRef({ type, maxPrice });
   latest.current = { type, maxPrice };
   const refresh = useRef<() => void>(() => {});
+  const card = useRef<HTMLDivElement>(null);
+  // 키가 작은 휴대폰에서는 지도 아래쪽이 화면 밖일 수 있어, 카드를 열면 화면 안으로 당긴다
+  useEffect(() => {
+    if (picked) card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [picked]);
 
   useEffect(() => {
     let alive = true;
@@ -187,7 +192,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           </p>
         )}
         {picked && (
-          <div className="absolute inset-x-2 bottom-2 z-10 rounded-xl border border-line bg-panel p-3 shadow-lg" role="dialog" aria-label={`${picked.name} 최근 거래`}>
+          <div ref={card} className="absolute inset-x-2 bottom-2 z-10 rounded-xl border border-line bg-panel p-3 shadow-lg" role="dialog" aria-label={`${picked.name} 최근 거래`}>
             <p className="flex items-baseline justify-between gap-3">
               <b>{picked.name}</b>
               <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
