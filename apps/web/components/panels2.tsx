@@ -532,7 +532,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        <p className="text-[13px] text-mute">위에서 본 집을 사는 것과, 같은 집을 전세·월세로 사는 것을 비교해요. 지금 사는 집 조건이 아니에요.</p>
+        <p className="text-[13px] text-mute sm:col-span-2">위에서 본 집을 사는 것과, 같은 집을 전세·월세로 사는 것을 비교해요. 지금 사는 집 조건이 아니에요.</p>
         {prefill && <p className="text-sm text-mute">실거래로 채웠어요: {prefill.label}</p>}
         <div>
           <MoneyInput id="rvb-deposit" label={wolse ? '같은 집 월세 보증금' : '같은 집 전세 보증금'} value={deposit} onChange={setDeposit} steps={[1000, 5000]} />
@@ -564,7 +564,7 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           )}
         </div>
         {/* 기간·비율 칸은 두 칸씩 */}
-        <div className="grid grid-cols-2 items-end gap-x-2 gap-y-3">
+        <div className="grid grid-cols-2 items-end gap-x-2 gap-y-3 sm:col-span-2">
           <NumberInput id="rvb-years" label="살 기간" unit="년" value={years} step={1} onChange={(v) => setYears(Math.max(1, Math.min(30, Math.round(v))))} />
           <NumberInput
             id="rvb-growth"
