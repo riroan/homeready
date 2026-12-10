@@ -871,7 +871,7 @@ export default function Calculator() {
               {mode === 'reverse' && result.price > 0 && !cashTooLow && (province === 'seoul' || province === 'gyeonggi') && (
                 <button
                   type="button"
-                  onClick={() => { setTab('market'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                  onClick={() => { sessionStorage.setItem('homeready.map.onlyFits', '1'); setTab('market'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
                   className="mt-1 min-h-9 text-sm font-bold text-brick underline underline-offset-4 print:hidden"
                 >
                   이 가격으로 살 수 있는 동네 보기
