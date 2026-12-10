@@ -71,7 +71,17 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
     const refusedKinds = new Set<Kind>();
     const todo: Array<[Kind, string, string]> = [];
     // 최근 달부터 (예산이 모자라면 오래된 달을 다음 날로 미룬다)
-    for (const ymd of [...months].reverse()) for (const kind of KINDS) for (const a of MAP_AREAS) todo.push([kind, a.code, ymd]);
+    // 지도 지역 + 사용자가 검색해 DB에 한 번 들어온 지역 (그 지역도 최근 달은 배치가 새로 받는다)
+    const searched = await query<RowDataPacket>('SELECT DISTINCT lawd FROM molit_months');
+    const codes = [...new Set([...MAP_AREAS.map((a) => a.code), ...searched.map((r) => r.lawd as string)])];
+    const mapCodes = new Set(MAP_AREAS.map((a) => a.code));
+    for (const ymd of [...months].reverse())
+      for (const kind of KINDS)
+        for (const code of codes) {
+          // 검색으로 들어온 지역은 이미 받은 달만 새로 고친다 (안 본 달까지 채우지 않는다)
+          if (!mapCodes.has(code) && !fresh.has(ymd)) continue;
+          todo.push([kind, code, ymd]);
+        }
 
     let i = 0;
     let inFlight = 0;
@@ -84,6 +94,8 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
             res.stoppedByBudget = true;
             return;
           }
+          // 확인하는 동안 다른 쪽이 예산을 넘지 않게 먼저 자리를 잡아 둔다
+          inFlight++;
           try {
             const have = await monthFetchedAt(kind, lawd, ymd);
             // 지난 달 자료는 이미 있으면 다시 받지 않는다. 최근 달도 20시간 안에 받았으면 건너뛴다
@@ -91,8 +103,8 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
               res.skipped++;
               continue;
             }
-            inFlight++;
-            const rows = await fetchMonthUncached(kind, lawd, ymd).finally(() => inFlight--);
+            // 받는 동안은 자리와 실제 호출이 겹쳐 세져 예산보다 조금 일찍 멈출 수 있다 (넘지는 않는다)
+            const rows = await fetchMonthUncached(kind, lawd, ymd);
             await saveMonthToDb(kind, lawd, ymd, rows);
             forgetMonth(kind, lawd, ymd);
             res.fetched++;
@@ -100,6 +112,8 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
             res.failed++;
             const msg = e instanceof Error ? e.message : String(e);
             if (isAuthError(msg)) refusedKinds.add(kind);
+          } finally {
+            inFlight--;
           }
           await sleep(o.pauseMs);
         }

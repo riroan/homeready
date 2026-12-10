@@ -66,6 +66,16 @@ export async function saveMonthToDb(kind: Kind, lawd: string, ymd: string, rows:
   );
 }
 
+/** 사용자 요청이 부를 수 있는 국토부 호출 수 (시간당). 배치는 따로 센다 */
+const USER_FETCH_PER_HOUR = Number(process.env.USER_FETCH_PER_HOUR) || 300;
+const userFetches: number[] = [];
+function takeUserFetch(now = Date.now()): boolean {
+  while (userFetches.length && now - userFetches[0]! > 3600_000) userFetches.shift();
+  if (userFetches.length >= USER_FETCH_PER_HOUR) return false;
+  userFetches.push(now);
+  return true;
+}
+
 /**
  * 사용자 요청이 쓰는 경로: DB가 있으면 DB에서 읽고, 없을 때만 국토부를 한 번 불러 저장한다.
  * 저장된 자료를 새로 받는 일은 새벽 배치만 한다 (사용자 요청은 오래된 자료라도 그대로 쓴다).
@@ -79,6 +89,8 @@ async function loadMonth<K extends Kind>(kind: K, lawd: string, ymd: string): Pr
       console.warn('[market] DB 읽기 실패, 국토부에서 받음:', e instanceof Error ? e.message : e);
     }
   }
+  // 사용자 요청으로 국토부를 부르는 건 시간당 상한 안에서만 (배치가 아닌 경로의 폭주 방지)
+  if (dbEnabled() && !takeUserFetch()) throw new MarketError('upstream', '요청이 많아 잠시 뒤에 다시 받아요 (시간당 호출 상한)');
   const rows = await fetchMonthUncached(kind, lawd, ymd);
   if (dbEnabled()) await saveMonthToDb(kind, lawd, ymd, rows).catch((e) => console.warn('[market] DB 저장 실패:', e instanceof Error ? e.message : e));
   return { rows, fetchedAt: Date.now() };
