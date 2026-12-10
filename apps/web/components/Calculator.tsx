@@ -28,7 +28,7 @@ import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel,
 import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
-import { BudgetPanel, VisitNotesPanel } from './panels5';
+import { BudgetPanel, GLOSSARY, GlossaryList, VisitNotesPanel } from './panels5';
 import { CashLadder, ChecklistPanel, DEAL_DATES_EVENT, addDealDays, fmtDealDate, loadDealDates, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf, eulReul } from './panels2';
 
@@ -1140,6 +1140,14 @@ export default function Calculator() {
       </section>
 
       <GuideSection />
+      <section aria-labelledby="glossary-h" className="rounded-2xl border border-line bg-panel p-5 print:hidden">
+        <details>
+          <summary id="glossary-h" className="flex min-h-11 cursor-pointer items-center text-lg font-bold">용어 사전 ({GLOSSARY.length}개)</summary>
+          <div className="mt-3">
+            <GlossaryList />
+          </div>
+        </details>
+      </section>
 
       {!resultVisible && !firstVisit && !blocked && (
         <button

@@ -753,3 +753,14 @@ test('임장 노트: 본 집을 추가해 항목을 표시하고, 부르는 값�
   await expect(table.getByRole('row', { name: /채광·방향/ })).toContainText('좋음');
   await expect(table.getByRole('row', { name: /누수·곰팡이/ })).toContainText('아쉬움');
 });
+
+test('용어 사전: 펼쳐서 검색하면 맞는 용어만 보인다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByText(/^용어 사전 \(\d+개\)$/).click();
+  await expect(page.getByText('DSR (총부채원리금상환비율)')).toBeVisible();
+  await page.locator('#glossary-q').fill('확정일자');
+  await expect(page.getByText('전입신고·확정일자')).toBeVisible();
+  await expect(page.getByText('DSR (총부채원리금상환비율)')).toHaveCount(0);
+  await page.locator('#glossary-q').fill('없는말');
+  await expect(page.getByText('찾는 용어가 없어요.')).toBeVisible();
+});
