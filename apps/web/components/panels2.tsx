@@ -170,8 +170,9 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
                 const years = Math.min(input.termYears, 30);
                 const monthly = annualPayment(c.amount, c.product.typicalRatePct, years) / 12;
                 const cash = Math.max(0, input.price - c.amount) + result.costs.total;
-                const dCash = cash - result.cashNeeded;
-                const dMonthly = monthly - result.monthlyPayment;
+                // 화면에 보이는 반올림 값끼리 뺀다 (53만 → 48만이 −4만으로 보이지 않게)
+                const dCash = Math.round(cash) - Math.round(result.cashNeeded);
+                const dMonthly = Math.round(monthly) - Math.round(result.monthlyPayment);
                 return (
                   <p className="mt-2 rounded-lg bg-stone px-3 py-2 text-sm tabular-nums">
                     이 대출로 사면 필요한 현금 <b>{won(cash)}</b>

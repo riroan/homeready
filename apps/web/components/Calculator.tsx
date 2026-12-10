@@ -946,7 +946,7 @@ export default function Calculator() {
                   const first = ts.find((t) => !hidden(t));
                   if (first) setTab(lastInGroup.current[g] && !hidden(lastInGroup.current[g]!) ? lastInGroup.current[g]! : first);
                 }}
-                className={`min-h-11 rounded-lg px-1 text-[15px] ${on ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                className={`min-h-11 whitespace-nowrap rounded-lg px-0.5 text-[14px] tracking-tight min-[360px]:px-1 min-[360px]:text-[15px] min-[360px]:tracking-normal ${on ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
               >
                 {label}
               </button>
@@ -956,7 +956,7 @@ export default function Calculator() {
         <div
           role="tablist"
           aria-label="계획 도구"
-          className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-3 print:hidden"
+          className="-mx-1 mb-5 flex flex-wrap gap-1 border-b border-line pb-3 print:hidden"
           onKeyDown={(e) => {
             // 화살표·Home·End로 같은 묶음 안의 탭을 옮긴다 (WAI-ARIA 탭 패턴)
             const ts = visibleTabs.filter(([t]) => groupOf(t) === groupOf(activeTab)).map(([t]) => t);
