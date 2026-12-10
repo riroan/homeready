@@ -106,7 +106,7 @@ export function RateShockPanel({ input, result }: { input: PurchaseInput; result
             ? '변동형은 금리가 바뀌는 대로 월 상환액이 바로 바뀌어요.'
             : `${RATE_TYPE_NAME[input.rateType]}은 ${s.resetYear}년 뒤 남은 ${won(s.balanceAtReset)}에 새 금리가 붙어요.`}</Help></h3>
       {s.resetYear !== null && s.resetYear > 0 && (
-        // 계산기 본문의 '지금 금리가 2%p 높다면'은 지금 바로 오르는 경우라 숫자가 다르다
+        // 계산기 본문의 '금리 +2%p면 월 상환'은 지금 바로 오르는 경우라 숫자가 다르다
         <p className="mt-1 text-[13px] text-mute">{s.resetYear}년 고정이 끝난 뒤 남은 대출 {won(s.balanceAtReset)}에 새 금리가 붙을 때의 월 상환액이에요.</p>
       )}
       <div className="mt-3 grid max-w-3xl gap-2">
@@ -557,6 +557,7 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
     const { price: _p, ...rest } = input;
     return affordableByCash(rest, rules);
   }, [input, rules]);
+  const topPrice = Math.max(0, ...rows.map((r) => r.price));
   return (
     <section aria-label="보유 현금별로 살 수 있는 집값" className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
       <h2 className="flex items-center gap-0.5 text-base font-bold">
@@ -564,13 +565,13 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
         <Help term="보유 현금별 집값">소득·금리·만기·지역은 지금 조건 그대로 두고 보유 현금만 바꿔, 대출 한도(LTV·총액 한도·DSR)와 세금·중개보수를 모두 따진 최대 매매가예요.</Help>
       </h2>
       {extraNote && <p className="mt-0.5 text-[13px] text-mute">{extraNote}</p>}
-      <div className="mt-2 max-w-3xl overflow-x-auto">
+      <div className="mt-2 overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">{extraNote ? '현금 합계' : '보유 현금'}별 최대 매매가, 대출, 월 상환과 대출 한도를 정한 규칙</caption>
           <thead>
             <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
               <th scope="col" className="py-1 font-normal">{extraNote ? '현금 합계' : '보유 현금'}</th>
-              <th scope="col" className="py-1 pl-3 text-right font-normal">최대 매매가</th>
+              <th scope="col" className="w-[45%] py-1 pl-3 text-right font-normal">최대 매매가</th>
               <th scope="col" className="hidden py-1 pl-3 text-right font-normal min-[420px]:table-cell">대출</th>
               <th scope="col" className="hidden py-1 pl-3 text-right font-normal sm:table-cell">월 상환</th>
               <th scope="col" className="py-1 pl-3 text-right font-normal">한도</th>
@@ -583,7 +584,13 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
                   {won(r.cash)}
                   {r.current && <span className="block text-[12px] text-brick sm:ml-1 sm:inline">지금</span>}
                 </th>
-                <td className="num py-2 pl-3 text-right">{r.price > 0 ? won(r.price) : '—'}</td>
+                <td className="num py-2 pl-3 text-right">
+                  {r.price > 0 ? won(r.price) : '—'}
+                  {/* 집값을 막대로 (가장 비싼 줄이 100%) */}
+                  <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-line">
+                    <span className={`block h-full rounded-full ${r.current ? 'bg-brick' : 'bg-ink/60'}`} style={{ width: `${topPrice > 0 ? (r.price / topPrice) * 100 : 0}%` }} />
+                  </span>
+                </td>
                 <td className="num hidden py-2 pl-3 text-right min-[420px]:table-cell">{r.loan > 0 ? won(r.loan) : '—'}</td>
                 <td className="num hidden py-2 pl-3 text-right sm:table-cell">{r.monthlyPayment > 0 ? won(r.monthlyPayment) : '—'}</td>
                 <td className="py-2 pl-3 pr-1 text-right text-[13px]">{r.loan > 0 ? BIND_NAME[r.binding] : '—'}</td>

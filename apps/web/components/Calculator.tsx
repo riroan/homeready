@@ -788,7 +788,7 @@ export default function Calculator() {
             <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 매매가에 반영돼요.</Help>} />
             </div>
           </details>
-          <label className="flex min-h-11 items-center gap-2 text-[15px] sm:mt-7 sm:self-start">
+          <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
           </label>
@@ -920,16 +920,17 @@ export default function Calculator() {
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
-              ['필요한 총 현금', won(result.cashNeeded)],
+              ['필요한 총 현금', won(result.cashNeeded), ''],
               // 살 수 있는 집이 없으면 남는 현금은 '여유'가 아니다
-              cashTooLow ? ['지금 현금', won(input.cash)] : [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
-              ['월 상환액', won(result.monthlyPayment)],
-              ['지금 금리가 2%p 높다면', won(result.monthlyPaymentPlus2)],
-              ['월 상환 ÷ 월소득', `${burden.toFixed(0)}%`],
-              ['스트레스 가산', `+${result.stressAddPct.toFixed(2)}%p`],
-            ].map(([k, v]) => (
-              <div key={k} className="border-t-2 border-ink pt-1.5">
-                <b className="num block text-xl">{v}</b>
+              cashTooLow ? ['지금 현금', won(input.cash), ''] : [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap)), result.cashGap >= 0 ? 'text-ok' : 'text-brick'],
+              ['월 상환액', won(result.monthlyPayment), ''],
+              ['금리 +2%p면 월 상환', won(result.monthlyPaymentPlus2), ''],
+              // 준비 점검(월소득 대비 부담)을 통과하지 못하면 빨갛게
+              ['월 상환 ÷ 월소득', `${burden.toFixed(0)}%`, ready.checks.find((c) => c.id === 'burden')?.ok === false ? 'text-brick' : ''],
+              ['스트레스 가산', `+${result.stressAddPct.toFixed(2)}%p`, ''],
+            ].map(([k, v, tone]) => (
+              <div key={k} className="rounded-xl bg-stone/70 px-2.5 py-2.5 sm:px-3">
+                <b className={`num block text-lg sm:text-xl ${tone}`}>{v}</b>
                 <span className="text-[13px] text-mute">{k}</span>
               </div>
             ))}
@@ -1013,9 +1014,12 @@ export default function Calculator() {
             </div>
           </details>
 
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3 print:hidden">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 print:hidden">
             <button type="button" onClick={share} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
               조건 링크 복사
+            </button>
+            <button type="button" onClick={() => { toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); toolsRef.current?.focus({ preventScroll: true }); }} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
+              도구 {visibleTabs.length}가지 보기 <span aria-hidden>↓</span>
             </button>
             <button
               type="button"
@@ -1027,18 +1031,15 @@ export default function Calculator() {
                   setToast('복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
                 }
               }}
-              className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink"
+              className="min-h-11 px-1 text-sm text-mute underline underline-offset-4 hover:text-ink"
             >
               요약 복사
             </button>
-            <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink disabled:opacity-40">
+            <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 px-1 text-sm text-mute underline underline-offset-4 hover:text-ink disabled:opacity-40">
               {/* 꽉 차면 왜 못 누르는지 버튼에 적는다 (지우는 곳은 '조건 비교') */}
               {scenarios.length >= 6 ? '비교 목록이 꽉 찼어요 (6개)' : '비교에 추가'}
             </button>
-            <button type="button" onClick={() => { toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); toolsRef.current?.focus({ preventScroll: true }); }} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
-              도구 {visibleTabs.length}가지 보기 <span aria-hidden>↓</span>
-            </button>
-            <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
+            <button type="button" onClick={() => window.print()} className="min-h-11 px-1 text-sm text-mute underline underline-offset-4 hover:text-ink">
               인쇄·PDF 저장
             </button>
           </div>

@@ -197,7 +197,7 @@ export function MoneyInput(props: {
               f.reset();
               props.onChange(Math.max(0, (props.value ?? 0) + b.d));
             }}
-            className="min-h-10 min-w-10 rounded-md border border-line px-2.5 text-[13px] text-mute hover:border-ink hover:text-ink"
+            className="min-h-9 min-w-10 rounded-full bg-stone px-2.5 text-[12px] text-mute hover:text-ink"
             aria-label={`${props.label} ${b.t}`}
           >
             {b.t}
