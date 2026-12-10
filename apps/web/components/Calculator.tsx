@@ -483,7 +483,7 @@ export default function Calculator() {
     ltv:
       result.ltvPct === 0
         ? '이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아요.'
-        : `집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나${input.owner !== 'firstTime' ? ' 생애최초 우대(LTV 70~80%) 대상인지,' : ''}${input.region !== 'local' ? ` 비규제지역(지방은 LTV ${rules.ltv.local.noHome}%)도` : ' 집값을 낮춘 대안을'} 검토해 보세요.`,
+        : `집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나${input.owner !== 'firstTime' ? ` 생애최초 우대(LTV ${Math.min(...Object.values(rules.ltv).map((l) => l.firstTime))}~${Math.max(...Object.values(rules.ltv).map((l) => l.firstTime))}%) 대상인지,` : ''}${input.region !== 'local' ? ` 비규제지역(지방은 LTV ${rules.ltv.local.noHome}%)도` : ' 집값을 낮춘 대안을'} 검토해 보세요.`,
     cap: '수도권·규제지역의 시가 구간별 총액 한도가 막고 있어요. 소득이 늘어도 한도는 더 늘지 않아요.',
     dsr: '소득 대비 상환액(DSR)이 막고 있어요. 아래 "한도 늘리기"에서 방법별로 얼마나 늘어나는지 확인해 보세요.',
     budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽이에요.',
@@ -729,7 +729,7 @@ export default function Calculator() {
             id="lender"
             label="금융권"
             value={input.lender}
-            options={[['bank', '은행 (DSR 40%)'], ['nonBank', '2금융권 (DSR 50%)']] as const}
+            options={[['bank', `은행 (DSR ${rules.dsrLimitPct.bank}%)`], ['nonBank', `2금융권 (DSR ${rules.dsrLimitPct.nonBank}%)`]] as const}
             onChange={(v) => set('lender', v)}
           />
           <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 매매가를 계산해요. 0이면 따지지 않아요.</Help>} />
