@@ -16,6 +16,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG SITE_URL=
 ENV SITE_URL=$SITE_URL
 RUN pnpm --filter web build
+# 새벽 배치 (CronJob이 cron 노드에서 node ingest.cjs 로 돌린다)
+RUN pnpm --filter web build:ingest
 
 FROM node:24-alpine AS runner
 WORKDIR /app
@@ -30,6 +32,7 @@ RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/dist/ingest.cjs ./ingest.cjs
 
 USER nextjs
 EXPOSE 3000

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:ingest": "esbuild scripts/ingest.ts --bundle --platform=node --target=node24 --outfile=dist/ingest.cjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test"
@@ -23,6 +24,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4",
     "typescript": "^5.6.0"
   }

@@ -1,0 +1,51 @@
+# 실거래 새벽 배치: cron 전용 노드(workload=cronjob)에서 매일 04:10 KST에 한 번 돈다.
+# 웹 파드는 INGEST_DISABLED=1 이라 배치를 돌리지 않고 DB만 읽는다.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: homeready-ingest
+spec:
+  schedule: "10 4 * * *"
+  timeZone: Asia/Seoul
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      # 예산(INGEST_MAX_CALLS)만큼 부르고 끝나므로 보통 수십 분 안에 끝난다
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            workload: cronjob
+          tolerations:
+            - key: workload
+              operator: Equal
+              value: cronjob
+              effect: NoSchedule
+          imagePullSecrets:
+            - name: gitlab-registry
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+          containers:
+            - name: ingest
+              # Deploy 워크플로가 웹과 같은 태그로 바꾼다
+              image: registry.gitlab.com/riroan/riroan/homeready:v0.1.0
+              command: ["node", "ingest.cjs"]
+              envFrom:
+                - secretRef:
+                    name: homeready-env
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]

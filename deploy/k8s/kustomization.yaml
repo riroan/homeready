@@ -6,5 +6,6 @@ namespace: homeready
 resources:
   - namespace.yaml
   - deployment.yaml
+  - cronjob.yaml
   - service.yaml
   - deployer-rbac.yaml

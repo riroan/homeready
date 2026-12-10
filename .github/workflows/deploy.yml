@@ -102,6 +102,10 @@ jobs:
             "$CONTAINER=$IMAGE:$TAG"
           kubectl -n "$NAMESPACE" annotate "deployment/$DEPLOYMENT" \
             kubernetes.io/change-cause="deploy $TAG" --overwrite
+          # 새벽 배치 CronJob도 같은 이미지로 (없으면 건너뛴다)
+          if kubectl -n "$NAMESPACE" get cronjob/homeready-ingest >/dev/null 2>&1; then
+            kubectl -n "$NAMESPACE" set image cronjob/homeready-ingest "ingest=$IMAGE:$TAG"
+          fi
 
       - name: Wait for rollout
         run: |
