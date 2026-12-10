@@ -916,7 +916,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         )}
         {noKey && (
           <p className="mt-2 text-sm text-mute" role="status">
-            실거래가를 아직 불러올 수 없어요(서버에 국토부 API 키 설정 전). 지도로 지역만 고를 수 있어요.
+            실거래가 데이터는 아직 준비 중이에요. 지도로 지역만 고를 수 있어요.
           </p>
         )}
         {overview?.state === 'ok' && overview.data.partial && (

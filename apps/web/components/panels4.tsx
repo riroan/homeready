@@ -186,6 +186,7 @@ export function SubscriptionPanel() {
   const tips: string[] = [];
   if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정, ${soldBefore ? '집을 판 날부터' : '미혼이면 만 30세부터'} 세어요).`);
   if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 올라요.');
+  if (s.total < 40) tips.push('지금 점수로는 가점제 당첨이 어려워요. 추첨제 물량이나 생애최초·신혼부부 특별공급(소득·자산 기준과 추첨)을 함께 노려 보세요.');
   if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해져요.');
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">

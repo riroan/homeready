@@ -346,7 +346,8 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
 
 /* ───────── 저축 로드맵 ───────── */
 export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: RuleSet }) {
-  const [monthly, setMonthly] = useState(300);
+  // 기본값: 세전 월소득의 30% (10만 단위)
+  const [monthly, setMonthly] = useState(() => Math.max(50, Math.round((input.annualIncome / 12) * 0.3 / 10) * 10));
   const [ret, setRet] = useState(3);
   const [growth, setGrowth] = useState(2);
   const [incomeGrowth, setIncomeGrowth] = useState(3);
@@ -363,7 +364,12 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        <MoneyInput id="monthly" label="매달 모으는 돈" value={monthly} onChange={setMonthly} steps={[50, 100]} />
+        <div>
+          <MoneyInput id="monthly" label="매달 모으는 돈" value={monthly} onChange={setMonthly} steps={[50, 100]} />
+          {input.annualIncome > 0 && (
+            <p className="mt-1 text-[13px] text-mute">세전 월소득의 {Math.round((monthly / (input.annualIncome / 12)) * 100)}%예요. 처음 값은 약 30%로 잡았어요.</p>
+          )}
+        </div>
         <NumberInput id="ret" label="모은 돈 연 수익률" unit="%" value={ret} step={0.5} onChange={setRet} />
         <NumberInput id="growth" label="목표 집값 연 상승률" unit="%" value={growth} step={0.5} onChange={setGrowth} />
         <NumberInput

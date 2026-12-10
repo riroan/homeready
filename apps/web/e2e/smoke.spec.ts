@@ -106,6 +106,7 @@ test('진행 기록: 지난 기록으로 한 달 평균과 도달 시점', async
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '저축 로드맵' }).click();
+  await expect(page.getByText(/세전 월소득의 3[01]%예요/)).toBeVisible();
   await expect(page.getByText('한 달 평균')).toContainText('+500만');
   // 부족 2억 795만 ÷ 500만 = 42개월 → 3년 6개월
   await expect(page.getByText('한 달 평균')).toContainText('3년 6개월');
