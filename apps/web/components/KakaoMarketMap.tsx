@@ -18,6 +18,7 @@ interface KMap {
   setLevel(l: number, o?: { anchor?: KLatLng }): void;
   setCenter(c: KLatLng): void;
   relayout(): void;
+  addControl(c: object, pos: number): void;
 }
 interface KOverlay { setMap(m: KMap | null): void }
 interface Kakao {
@@ -27,6 +28,8 @@ interface Kakao {
     Map: new (el: HTMLElement, o: { center: KLatLng; level: number }) => KMap;
     CustomOverlay: new (o: { position: KLatLng; content: HTMLElement; yAnchor?: number; clickable?: boolean; zIndex?: number }) => KOverlay;
     event: { addListener(t: KMap, e: string, cb: () => void): void };
+    ZoomControl: new () => object;
+    ControlPosition: { RIGHT: number };
   };
 }
 declare global {
@@ -65,6 +68,8 @@ interface Item {
 }
 /** 카카오 지도 레벨(1 가까움 ~ 14 멂)에 따라 보여 줄 단위 */
 export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ? 'dong' : 'complex');
+/** 처음 보여 주는 곳: 서울 전체 (구 단계) */
+const HOME = { lat: 37.54, lng: 127.0, level: 9 };
 const short = (v: number) => (v >= 10_000 ? `${(v / 10_000).toFixed(v >= 100_000 ? 0 : 1)}억` : `${Math.round(v / 100) / 10}천`);
 
 const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean }>>();
@@ -101,7 +106,9 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
     loadSdk(jsKey).then(
       (k) => {
         if (!alive || !box.current) return;
-        const map = new k.maps.Map(box.current, { center: new k.maps.LatLng(37.54, 127.0), level: 9 });
+        const map = new k.maps.Map(box.current, { center: new k.maps.LatLng(HOME.lat, HOME.lng), level: HOME.level });
+        // 휠·핀치 말고도 버튼으로 확대·축소할 수 있게
+        map.addControl(new k.maps.ZoomControl(), k.maps.ControlPosition.RIGHT);
         mapRef.current = map;
         let seq = 0;
         refresh.current = () => {
@@ -186,8 +193,22 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         {state === 'error' && (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-mute">지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>
         )}
+        {state === 'ok' && level !== 'gu' && (
+          <button
+            type="button"
+            onClick={() => {
+              const k = window.kakao;
+              if (!k || !mapRef.current) return;
+              mapRef.current.setLevel(HOME.level);
+              mapRef.current.setCenter(new k.maps.LatLng(HOME.lat, HOME.lng));
+            }}
+            className="absolute left-2 top-2 z-10 min-h-10 rounded-lg border border-line bg-panel px-3 text-sm font-bold shadow-md"
+          >
+            ← 구 전체 보기
+          </button>
+        )}
         {state === 'ok' && note && (
-          <p className="pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md" role="status">
+          <p className={`pointer-events-none absolute inset-x-3 ${level === 'gu' ? 'top-3' : 'top-14'} z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md`} role="status">
             {note}
           </p>
         )}

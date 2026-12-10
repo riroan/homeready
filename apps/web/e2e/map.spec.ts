@@ -6,15 +6,16 @@ window.kakao = { maps: {
   load(cb) { cb(); },
   LatLng: function (lat, lng) { this.getLat = () => lat; this.getLng = () => lng; },
   Map: function (el, o) {
-    let lv = o.level; const ls = []; const layer = document.createElement('div');
+    let lv = o.level; const ls = []; const layer = document.createElement('div'); layer.style.padding = '120px 80px';
     el.appendChild(layer); this._layer = layer; this._ls = ls;
     this.getLevel = () => lv;
     this.getBounds = () => ({ getSouthWest: () => new window.kakao.maps.LatLng(37.4, 126.8), getNorthEast: () => new window.kakao.maps.LatLng(37.7, 127.2) });
     this.setLevel = (l) => { lv = l; ls.forEach((f) => setTimeout(f)); };
-    this.setCenter = () => {}; this.relayout = () => {};
+    this.setCenter = () => {}; this.relayout = () => {}; this.addControl = () => {};
   },
   CustomOverlay: function (o) { this.setMap = (m) => { if (m) m._layer.appendChild(o.content); else o.content.remove(); }; },
   event: { addListener(m, e, cb) { m._ls.push(cb); } },
+  ZoomControl: function () {}, ControlPosition: { RIGHT: 0 },
 } };`;
 
 async function mockMap(page: Page) {
@@ -47,6 +48,10 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   await expect(card.getByRole('button', { name: '이 값으로 살 수 있나 보기' })).toBeInViewport({ ratio: 1 });
   await card.getByRole('button', { name: '닫기' }).click();
   await expect(card).toBeHidden();
+  // 버튼 하나로 처음(구 전체)으로 돌아간다
+  await page.getByRole('button', { name: '← 구 전체 보기' }).click();
+  await expect(page.getByRole('button', { name: /^강남구/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '← 구 전체 보기' })).toBeHidden();
 
   await page.getByRole('button', { name: '빌라' }).click();
   await expect(page.getByRole('status').filter({ hasText: '아직 모은 빌라 실거래가 없어요.' })).toBeInViewport();
