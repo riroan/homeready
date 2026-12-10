@@ -21,6 +21,8 @@ export interface PolicyProduct {
   requiresNewborn: boolean;
   /** 전용면적 상한 (㎡, 없으면 제한 없음) */
   maxAreaM2?: number;
+  /** 미혼 단독세대주 조건 (없으면 따로 보지 않음) */
+  single?: { minAge: number; cap: number; priceLimit: number; maxAreaM2: number };
   /** 대략의 금리 범위 (안내용) */
   rateNote: string;
   /** 비교 계산용 가정 금리 (rateNote 범위의 가운데쯤, 실제 금리는 소득·만기·우대에 따라 다름) */
@@ -57,9 +59,11 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     noHomeOnly: true,
     requiresNewborn: false,
     maxAreaM2: 85,
+    // 미혼 단독세대주: 만 30세 이상, 한도 1.5억, 집값 3억·전용 60㎡ 이하 (기금e든든 안내, 원문 대조 전)
+    single: { minAge: 30, cap: 15_000, priceLimit: 30_000, maxAreaM2: 60 },
     rateNote: '연 2%대 중반~4%대 초반, 소득과 만기에 따라 다름 (2026년 말)',
     typicalRatePct: 3.3,
-    notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내'],
+    notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내', '미혼 단독세대주는 만 30세부터, 한도 1.5억·집값 3억·전용 60㎡ 이하'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
   },
   {
@@ -80,7 +84,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
   },
 ];
 
-export const POLICY_VERIFY = ['income', 'priceLimit', 'cap', 'netAssetLimit', 'rateNote', 'typicalRatePct'];
+export const POLICY_VERIFY = ['income', 'priceLimit', 'cap', 'netAssetLimit', 'single', 'rateNote', 'typicalRatePct'];
 
 /** 정책대출의 LTV: 생애최초는 지방 80%, 그 밖은 70% */
 export const POLICY_LTV = { firstTimeLocal: 80, default: 70 };

@@ -42,8 +42,14 @@ export interface Household {
   newborn: boolean;
   dualIncome: boolean;
   netAssets: number | null;
+  /** 미혼 단독세대주 */
+  single?: boolean;
+  /** 단독세대주일 때 만 나이 */
+  age?: number;
 }
 export const DEFAULT_HOUSEHOLD: Household = { newlywed: false, newborn: false, dualIncome: false, netAssets: null };
+/** 정책대출 심사에 넘길 단독세대주 나이 (신혼이면 해당 없음) */
+export const singleAgeOf = (h: Household) => (h.single && !h.newlywed ? (h.age ?? 30) : undefined);
 
 export function PolicyPanel({ input, result, household, onHousehold, onTryPrice }: {
   input: PurchaseInput;
@@ -56,6 +62,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
   const { newlywed, newborn, dualIncome } = household;
   const netAssets = household.netAssets ?? Math.max(0, input.cash);
   const set = (p: Partial<Household>) => onHousehold({ ...household, ...p });
+  const singleAge = singleAgeOf(household);
   const checks = useMemo(
     () =>
       checkPolicyLoans({
@@ -69,8 +76,9 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
         netAssets,
         // '전용 85㎡ 초과'를 켰으면 85㎡ 넘는 집으로 본다
         areaM2: input.over85 ? 85.01 : undefined,
+        singleAge,
       }),
-    [input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85],
+    [input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85, singleAge],
   );
   // 집값만 낮추면 되는 상품: 상한 가격으로 다시 보면 해당되는 경우
   const priceOnly = useMemo(() => {
@@ -79,12 +87,12 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
       if (c.eligible || !(c.priceLimit < input.price)) continue;
       const again = checkPolicyLoans({
         owner: input.owner, region: input.region, price: c.priceLimit, householdIncome: input.annualIncome,
-        newlywed, newborn, dualIncome, netAssets, areaM2: input.over85 ? 85.01 : undefined,
+        newlywed, newborn, dualIncome, netAssets, areaM2: input.over85 ? 85.01 : undefined, singleAge,
       }).find((x) => x.product.id === c.product.id);
       if (again?.eligible) out.add(c.product.id);
     }
     return out;
-  }, [checks, input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85]);
+  }, [checks, input.owner, input.region, input.price, input.annualIncome, newlywed, newborn, dualIncome, netAssets, input.over85, singleAge]);
   const best = checks.filter((c) => c.eligible).sort((a, b) => b.amount - a.amount)[0];
 
   return (
@@ -95,6 +103,12 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
         <Check id="nb" label="2년 안에 출산(입양)" checked={newborn} onChange={(v) => set({ newborn: v })} />
         <p className="-mt-1 mb-1 pl-8 text-[13px] text-mute">출산 예정이면 아이가 태어난 뒤에 신청할 수 있어요. 잔금일을 출산 뒤로 잡을 수 있는지 확인하세요.</p>
         <Check id="di" label="맞벌이" checked={dualIncome} onChange={(v) => set({ dualIncome: v })} />
+        {!newlywed && <Check id="single" label="미혼 1인 가구 (단독세대주)" checked={Boolean(household.single)} onChange={(v) => set({ single: v })} />}
+        {!newlywed && household.single && (
+          <div className="mb-1 pl-8">
+            <NumberInput id="single-age" label="만 나이" unit="세" value={household.age ?? 30} step={1} onChange={(v) => set({ age: Math.max(19, Math.round(v)) })} />
+          </div>
+        )}
         <div className="mt-2">
           <MoneyInput
             id="netAssets"

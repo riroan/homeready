@@ -28,7 +28,7 @@ import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
-import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState } from './panels2';
+import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf } from './panels2';
 
 type Mode = 'forward' | 'reverse';
 type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare' | 'market';
@@ -307,6 +307,7 @@ export default function Calculator() {
     dualIncome: state.household.dualIncome,
     netAssets: state.household.netAssets ?? Math.max(0, input.cash),
     areaM2: input.over85 ? 85.01 : undefined,
+    singleAge: singleAgeOf(state.household),
   }).some((c) => c.eligible);
 
   const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) =>
@@ -805,7 +806,7 @@ export default function Calculator() {
                 const policy = checkPolicyLoans({
                   owner: input.owner, region: input.region, price, householdIncome: input.annualIncome,
                   newlywed: state.household.newlywed, newborn: state.household.newborn, dualIncome: state.household.dualIncome,
-                  netAssets: state.household.netAssets ?? Math.max(0, input.cash), areaM2,
+                  netAssets: state.household.netAssets ?? Math.max(0, input.cash), areaM2, singleAge: singleAgeOf(state.household),
                 }).filter((p) => p.eligible).map((p) => p.product.name);
                 return { cashGap: r.cashGap, monthly: r.monthlyPayment, policy };
               }}

@@ -17,6 +17,8 @@ export interface HouseholdInput {
   netAssets: number;
   /** 전용면적 (㎡). 모르면 비워 두고 면적 조건은 따지지 않는다 */
   areaM2?: number;
+  /** 미혼 단독세대주이면 만 나이 (아니면 비워 둔다) */
+  singleAge?: number;
 }
 
 export interface PolicyCheck {
@@ -45,16 +47,24 @@ export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
     if (firstTime && p.income.firstTime) incomeLimit = Math.max(incomeLimit, p.income.firstTime);
     if (h.newlywed && p.income.newlywed) incomeLimit = Math.max(incomeLimit, p.income.newlywed);
     if (h.dualIncome && p.income.dualIncome) incomeLimit = Math.max(incomeLimit, p.income.dualIncome);
-    const priceLimit = h.newlywed && p.priceLimit.newlywed ? p.priceLimit.newlywed : p.priceLimit.base;
+    let priceLimit = h.newlywed && p.priceLimit.newlywed ? p.priceLimit.newlywed : p.priceLimit.base;
     let cap = p.cap.base;
     if (firstTime && p.cap.firstTime) cap = Math.max(cap, p.cap.firstTime);
     if (h.newlywed && p.cap.newlywed) cap = Math.max(cap, p.cap.newlywed);
+    let maxArea = p.maxAreaM2;
+    const single = p.single && h.singleAge !== undefined && !h.newlywed ? p.single : undefined;
+    if (single) {
+      cap = Math.min(cap, single.cap);
+      priceLimit = Math.min(priceLimit, single.priceLimit);
+      maxArea = Math.min(maxArea ?? Infinity, single.maxAreaM2);
+      if ((h.singleAge ?? 0) < single.minAge) reasons.push(`미혼 단독세대주는 만 ${single.minAge}세부터 신청할 수 있어요`);
+    }
 
     if (p.noHomeOnly && !noHome) reasons.push('무주택 가구만 신청할 수 있어요');
     if (p.requiresNewborn && !h.newborn) reasons.push('2년 안에 출산(입양)한 가구만 신청할 수 있어요');
     if (h.householdIncome > incomeLimit) reasons.push(`부부합산 소득이 ${won(incomeLimit)}원을 넘어요`);
     if (h.price > priceLimit) reasons.push(`집값이 ${won(priceLimit)}원을 넘어요`);
-    if (p.maxAreaM2 !== undefined && h.areaM2 !== undefined && h.areaM2 > p.maxAreaM2) reasons.push(`전용 ${p.maxAreaM2}㎡ 이하만 가능해요`);
+    if (maxArea !== undefined && h.areaM2 !== undefined && h.areaM2 > maxArea) reasons.push(`전용 ${maxArea}㎡ 이하만 가능해요`);
     if (p.netAssetLimit !== undefined && h.netAssets > p.netAssetLimit) reasons.push(`순자산이 ${won(p.netAssetLimit)}원을 넘어요`);
 
     const eligible = reasons.length === 0;

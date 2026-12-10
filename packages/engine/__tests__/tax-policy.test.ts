@@ -120,4 +120,19 @@ describe('정책대출 자격', () => {
   test('지방 생애최초는 LTV 80%', () => {
     expect(byId(checkPolicyLoans({ ...h, region: 'local', price: 30_000, householdIncome: 6_000 }), 'didimdol').ltvPct).toBe(80);
   });
+  test('미혼 단독세대주 디딤돌: 만 30세부터, 한도 1.5억·집값 3억', () => {
+    const base = { ...h, region: 'local' as const, price: 28_000, householdIncome: 4_800 };
+    const young = byId(checkPolicyLoans({ ...base, singleAge: 29 }), 'didimdol');
+    expect(young.eligible).toBe(false);
+    expect(young.reasons).toContain('미혼 단독세대주는 만 30세부터 신청할 수 있어요');
+    const ok = byId(checkPolicyLoans({ ...base, singleAge: 30 }), 'didimdol');
+    expect(ok.eligible).toBe(true);
+    expect(ok.amount).toBe(15_000);
+    const pricey = byId(checkPolicyLoans({ ...base, price: 40_000, singleAge: 32 }), 'didimdol');
+    expect(pricey.priceLimit).toBe(30_000);
+    expect(pricey.eligible).toBe(false);
+    expect(byId(checkPolicyLoans({ ...base, singleAge: 32, areaM2: 70 }), 'didimdol').reasons).toContain('전용 60㎡ 이하만 가능해요');
+    // 단독세대주가 아니면(나이 없음) 원래 기준
+    expect(byId(checkPolicyLoans(base), 'didimdol').amount).toBe(22_400);
+  });
 });

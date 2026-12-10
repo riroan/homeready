@@ -293,6 +293,17 @@ test('돌려받을 전세 보증금은 잔금에 보태고 계약금에는 못 �
   await expect(page.getByText('여기서 현금이 4,000만 모자라요. 보증금은 잔금일에야')).toBeVisible();
 });
 
+test('정책대출: 미혼 단독세대주는 만 30세 전이면 디딤돌이 안 된다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('tab', { name: '정책대출' }).click();
+  await page.getByLabel('미혼 1인 가구 (단독세대주)').check();
+  await page.locator('#single-age').fill('29');
+  await expect(page.getByText('미혼 단독세대주는 만 30세부터 신청할 수 있어요')).toBeVisible();
+  await page.getByLabel('혼인 7년 이내 신혼부부').check();
+  await expect(page.locator('#single-age')).toHaveCount(0);
+  await expect(page.getByText('미혼 단독세대주는 만 30세부터 신청할 수 있어요')).toHaveCount(0);
+});
+
 test('정책대출: 받을 수 있는 상품은 그 대출로 살 때 현금·월 상환을 보여 준다', async ({ page }) => {
   await openWithExample(page);
   await page.getByRole('tab', { name: '정책대출' }).click();
