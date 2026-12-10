@@ -728,6 +728,7 @@ test('돈 내는 일정: 캘린더 파일(.ics)로 계약·잔금·취득세 기
   expect(text).toMatch(/SUMMARY:계약금 /);
   expect(text).toMatch(/SUMMARY:잔금 /);
   expect(text).toMatch(/SUMMARY:취득세 신고·납부 기한/);
+  expect(text).toMatch(/SUMMARY:거래 신고·자금조달계획서 기한/);
   // RFC 5545: 한 줄은 75바이트까지 (긴 설명은 접는다)
   for (const line of text.split('\r\n')) expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(75);
   expect(text).toMatch(/DTSTART;VALUE=DATE:\d{8}/);
