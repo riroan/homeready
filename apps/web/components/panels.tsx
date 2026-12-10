@@ -81,7 +81,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
           // 한 구간 아래 집값이면 총액 한도가 커진다 (예: 15억 이하 6억)
           const i = rules.capTiers.findIndex(([lim]) => lim === null || input.price <= lim);
           const lower = i > 0 ? rules.capTiers[i - 1] : undefined;
-          return lower && lower[0] !== null ? ` 집값을 ${won(lower[0])} 이하로 낮추면 총액 한도가 ${won(lower[1])}로 커져요.` : null;
+          return lower && lower[0] !== null ? ` 집값을 ${won(lower[0])} 이하로 낮추면 총액 한도가 ${won(lower[1])}으로 커져요.` : null;
         })()}
         {result.binding === 'ltv' && (result.cashGap >= 0 ? ' 지금 현금으로 이 집을 살 수 있어 대출을 더 늘릴 필요는 없어요.' : ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법이에요.')}
         {result.binding === 'budget' && ' 직접 정한 월 상환 상한을 높이거나 비워 두면 규제 한도까지 볼 수 있어요.'}

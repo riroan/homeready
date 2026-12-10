@@ -349,7 +349,7 @@ export function VisitNotesPanel({ maxPrice, onUsePrice, cliffsFor }: { maxPrice?
                     {v.price && cliffsFor
                       ? cliffsFor(v.price).slice(0, 1).map((c) => (
                           <p key={c.price} className="-mt-2 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">
-                            협상 포인트: {won(c.drop)} 깎아 {won(c.price)}로 맞추면 {c.loanJump > 1 ? `대출 한도가 ${won(c.loanJump)} 늘고 ` : ''}
+                            협상 포인트: {won(c.drop)} 깎아 {won(c.price)}{c.price % 10_000 === 9_999 ? ' (경계 바로 아래)' : ' 이하'}로 맞추면 {c.loanJump > 1 ? `대출 한도가 ${won(c.loanJump)} 늘고 ` : ''}
                             {c.costJump > 1 ? `부대비용이 ${won(c.costJump)} 줄어 ` : ''}필요한 현금이 {won(c.cashSaved)} 줄어요.
                           </p>
                         ))

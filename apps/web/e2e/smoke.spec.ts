@@ -837,5 +837,5 @@ test('임장 노트: 부르는 값이 경계 바로 위면 협상 포인트를 �
   await page.getByRole('button', { name: '노트 추가' }).click();
   await page.locator('input[id^="visit-price-"]').fill('90500');
   await page.locator('input[id^="visit-price-"]').blur();
-  await expect(page.getByText(/협상 포인트: 501만 깎아 8억 9,999만로 맞추면/)).toBeVisible();
+  await expect(page.getByText(/협상 포인트: 501만 깎아 8억 9,999만 \(경계 바로 아래\)로 맞추면/)).toBeVisible();
 });
