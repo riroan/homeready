@@ -601,15 +601,12 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
   const best = rows.length > 1 && full.length > 0 ? Math.min(...full.map((r) => r.cost)) : null;
   return (
     <div>
-      <p className="mb-3 text-sm text-mute">
-        은행 견적을 {years}년 동안 드는 돈(이자·처음 비용·중도상환수수료)으로 비교해요. 한도를 비우면 지금 계산한 대출 {won(result.loan)}({result.termYears}년 원리금균등)로 봐요.
-      </p>
       <div className="mb-4 w-[14em]">
         <NumberInput id="offer-years" label="몇 년 뒤 팔거나 갚을 계획" unit="년" value={years} step={1} onChange={(v) => { const y = Math.max(1, Math.min(30, Math.round(v))); setYears(y); persist(offers, y); }} />
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {offers.map((o, i) => (
-          <fieldset key={o.id} className="grid content-start gap-2 rounded-xl border border-line p-3">
+          <fieldset key={o.id} className="grid grid-cols-2 content-start items-end gap-2 rounded-xl border border-line p-3 [&>*]:col-span-2 [&>*:nth-child(2)]:col-span-1 [&>*:nth-child(3)]:col-span-1">
             <legend className="sr-only">{o.name} 견적</legend>
             <div>
               <label htmlFor={`offer-name-${i}`} className="mb-1 block text-sm text-mute">은행 이름</label>

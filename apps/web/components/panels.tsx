@@ -523,17 +523,20 @@ export function SavingsPanel({ input: base, rules, reverse = false }: { input: P
             <p className="mt-1 text-[13px] text-mute">세전 월소득의 {Math.round((monthly / (input.annualIncome / 12)) * 100)}%예요.</p>
           )}
         </div>
-        <NumberInput id="ret" label="모은 돈 연 수익률" unit="%" value={ret} step={0.5} onChange={setRet} />
-        <NumberInput id="growth" label="목표 집값 연 상승률" unit="%" value={growth} step={0.5} onChange={setGrowth} />
-        <NumberInput
-          id="incg"
-          label="소득·저축 연 증가율"
-          unit="%"
-          value={incomeGrowth}
-          step={0.5}
-          onChange={setIncomeGrowth}
-          help={<Help term="로드맵 계산">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산해요. 규제는 지금 기준으로 고정했어요.</Help>}
-        />
+        {/* 비율 세 칸은 한 줄에 */}
+        <div className="grid grid-cols-3 items-end gap-2">
+          <NumberInput id="ret" label="연 수익률" unit="%" value={ret} step={0.5} onChange={setRet} />
+          <NumberInput id="growth" label="집값 상승" unit="%" value={growth} step={0.5} onChange={setGrowth} />
+          <NumberInput
+            id="incg"
+            label="소득 증가"
+            unit="%"
+            value={incomeGrowth}
+            step={0.5}
+            onChange={setIncomeGrowth}
+            help={<Help term="로드맵 계산">매달 집값과 소득을 올려 대출 한도와 필요 현금을 다시 계산해요. 규제는 지금 기준으로 고정했어요.</Help>}
+          />
+        </div>
       </div>
       <div>
         {plan.months === 0 ? (
