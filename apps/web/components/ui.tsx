@@ -5,7 +5,7 @@ import { districtsOf, formatManwon, type Province } from '@homeready/engine';
 
 export const field =
   'w-full min-h-11 rounded-lg border border-line bg-stone px-3 py-2 text-ink outline-none focus:ring-2 focus:ring-brick';
-export const labelCls = 'mb-1 flex items-center gap-1 text-sm text-mute';
+export const labelCls = 'mb-1 flex min-h-6 items-center gap-1 text-sm text-mute';
 export const panel = 'rounded-2xl border border-line bg-panel p-5';
 
 /** 용어 옆의 ⓘ 아이콘. 마우스를 올리거나 누르면(키보드는 포커스) 말풍선이 뜬다. */
