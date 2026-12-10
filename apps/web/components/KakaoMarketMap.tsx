@@ -105,7 +105,7 @@ function getItems(url: string) {
   return p;
 }
 
-export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false, onSdkError }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean; /** 카카오 SDK를 못 불러왔을 때 (도메인 미등록·차단 등) */ onSdkError?: () => void }) {
+export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false, onSdkError, leading }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean; /** 카카오 SDK를 못 불러왔을 때 (도메인 미등록·차단 등) */ onSdkError?: () => void; /** 검색 칸 앞에 놓을 것 (지도 탭의 집 종류 토글) */ leading?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KMap | null>(null);
   const overlays = useRef<KOverlay[]>([]);
@@ -270,9 +270,10 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
 
   return (
     <div>
-      <div className="flex items-start gap-x-3">
+      <div className="flex flex-wrap items-start gap-x-3">
+        {leading}
       {search && type === 'apt' && state === 'ok' && (
-        <form role="search" className="mb-2 min-w-0 flex-1" onSubmit={(e) => { e.preventDefault(); if (found?.[0]) goTo(found[0]); }}>
+        <form role="search" className="mb-2 min-w-[8rem] flex-1" onSubmit={(e) => { e.preventDefault(); if (found?.[0]) goTo(found[0]); }}>
           <input
             type="search"
             aria-label="단지 이름으로 찾기"
@@ -301,18 +302,18 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           )}
         </form>
       )}
-      {maxPrice > 0 && state === 'ok' && (
-        <label className="mb-2 flex min-h-11 flex-none cursor-pointer items-center gap-2 text-sm" title={`${won(maxPrice)} 이하`}>
-          <input type="checkbox" checked={onlyFits} onChange={(e) => { setOnlyFits(e.target.checked); sessionStorage.setItem('homeready.map.onlyFits', e.target.checked ? '1' : '0'); }} className="h-5 w-5 accent-[var(--color-ok)]" />
-          살 수 있는 곳만
-        </label>
-      )}
       </div>
       <div className={tall ? 'relative -mx-4 sm:mx-0' : 'relative'}>
-        <div ref={box} className={`w-full overflow-hidden border-line ${tall ? 'h-[max(480px,calc(100dvh-190px))] border-y sm:rounded-xl sm:border' : 'h-[460px] rounded-xl border sm:h-[560px]'}`} aria-label="실거래 가격 지도" role="region" />
+        <div ref={box} className={`w-full overflow-hidden border-line ${tall ? 'h-[max(480px,calc(100dvh-180px))] border-y sm:rounded-xl sm:border' : 'h-[460px] rounded-xl border sm:h-[560px]'}`} aria-label="실거래 가격 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
         {state === 'error' && (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-mute">지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>
+        )}
+        {maxPrice > 0 && state === 'ok' && (
+          <label className="absolute left-2 top-2 z-10 flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-2.5 text-sm font-bold shadow-md" title={`${won(maxPrice)} 이하`}>
+            <input type="checkbox" checked={onlyFits} onChange={(e) => { setOnlyFits(e.target.checked); sessionStorage.setItem('homeready.map.onlyFits', e.target.checked ? '1' : '0'); }} className="h-5 w-5 accent-[var(--color-ok)]" />
+            살 수 있는 곳만
+          </label>
         )}
         {state === 'ok' && !picked && (
           <button
@@ -335,7 +336,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           </button>
         )}
         {state === 'ok' && note && (
-          <p className={`pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md`} role="status">
+          <p className={`pointer-events-none absolute inset-x-3 ${maxPrice > 0 ? 'top-14' : 'top-3'} z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md`} role="status">
             {note}
           </p>
         )}

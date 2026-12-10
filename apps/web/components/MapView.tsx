@@ -30,10 +30,8 @@ export function MapView() {
       .then((d: { kakaoJsKey?: string | null }) => setStatus(d), () => setStatus('error'));
   }, []);
   const jsKey = typeof status === 'object' ? status.kakaoJsKey : null;
-  return (
-    <section aria-label="시세 지도">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="주택 종류">
+  const toggle = (
+        <div className="mb-2 flex flex-none gap-1 rounded-lg bg-stone p-1" role="group" aria-label="주택 종류">
           {([['apt', '아파트'], ['villa', '빌라']] as const).map(([k, label]) => (
             <button
               key={k}
@@ -46,7 +44,10 @@ export function MapView() {
             </button>
           ))}
         </div>
-      </div>
+  );
+  return (
+    <section aria-label="시세 지도">
+      {!jsKey && <div className="flex">{toggle}</div>}
       {status === 'loading' && <p className="py-20 text-center text-sm text-mute">불러오는 중…</p>}
       {status === 'error' && <p className="py-20 text-center text-sm text-mute">시세 지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
       {typeof status === 'object' && !jsKey && (
@@ -59,6 +60,7 @@ export function MapView() {
           maxPrice={maxPrice}
           tall
           search
+          leading={toggle}
           onUsePrice={(t) => {
             // 계산기로 넘어가 그 값으로 살 수 있는지 본다
             window.location.href = `/#price=${Math.round(t.price)}&area=${t.areaM2}&name=${encodeURIComponent(t.aptName)}`;
