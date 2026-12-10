@@ -407,6 +407,14 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 </button>
               </>
             )}
+            <a
+              href={`https://map.kakao.com/link/map/${encodeURIComponent(picked.name)},${picked.lat},${picked.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-3 inline-flex min-h-11 items-center text-sm text-mute underline underline-offset-2"
+            >
+              카카오맵에서 주변 보기
+            </a>
             {deals.length > 1 && (
               <details className="mt-1 text-sm">
                 <summary className="flex min-h-9 cursor-pointer items-center text-mute">최근 거래 {deals.length}건</summary>
@@ -420,14 +428,6 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 </ul>
               </details>
             )}
-            <a
-              href={`https://map.kakao.com/link/map/${encodeURIComponent(picked.name)},${picked.lat},${picked.lng}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-3 inline-flex min-h-11 items-center text-sm text-mute underline underline-offset-2"
-            >
-              카카오맵에서 주변 보기
-            </a>
           </div>
         )}
       </div>
