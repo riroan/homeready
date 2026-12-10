@@ -563,28 +563,31 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
             </button>
           )}
         </div>
-        <NumberInput id="rvb-years" label="살 기간" unit="년" value={years} step={1} onChange={(v) => setYears(Math.max(1, Math.min(30, Math.round(v))))} />
-        <NumberInput
-          id="rvb-growth"
-          label="집값 연 상승률"
-          unit="%"
-          value={growth}
-          step={0.5}
-          // 집값이 내릴 수도 있다 (연 −10%까지)
-          min={-10}
-          onChange={setGrowth}
-          help={<Help term="집값 상승률">아무도 모르는 값이에요. 아래 손익분기 상승률과 비교해 &lsquo;이 정도는 오를까&rsquo;로 판단해 보세요.</Help>}
-        />
-        <NumberInput
-          id="rvb-opp"
-          label="내 돈 굴렸을 때 수익률"
-          unit="%"
-          value={opp}
-          step={0.5}
-          onChange={setOpp}
-          help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈이에요. 예금 금리 정도로 두면 보수적이에요.</Help>}
-        />
-        <NumberInput id="rvb-jrate" label={wolse ? '보증금 대출 금리' : '전세대출 금리'} unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
+        {/* 기간·비율 칸은 두 칸씩 */}
+        <div className="grid grid-cols-2 items-end gap-x-2 gap-y-3">
+          <NumberInput id="rvb-years" label="살 기간" unit="년" value={years} step={1} onChange={(v) => setYears(Math.max(1, Math.min(30, Math.round(v))))} />
+          <NumberInput
+            id="rvb-growth"
+            label="집값 연 상승률"
+            unit="%"
+            value={growth}
+            step={0.5}
+            // 집값이 내릴 수도 있다 (연 −10%까지)
+            min={-10}
+            onChange={setGrowth}
+            help={<Help term="집값 상승률">아무도 모르는 값이에요. 아래 손익분기 상승률과 비교해 &lsquo;이 정도는 오를까&rsquo;로 판단해 보세요.</Help>}
+          />
+          <NumberInput
+            id="rvb-opp"
+            label="내 돈 수익률"
+            unit="%"
+            value={opp}
+            step={0.5}
+            onChange={setOpp}
+            help={<Help term="기회비용">집이나 보증금에 묶인 내 돈을 예금·채권에 넣었다면 벌었을 돈이에요. 예금 금리 정도로 두면 보수적이에요.</Help>}
+          />
+          <NumberInput id="rvb-jrate" label={wolse ? '보증금 대출 금리' : '전세대출 금리'} unit="%" value={jeonseRate} step={0.1} onChange={setJeonseRate} />
+        </div>
         <div className="flex items-center gap-0.5 sm:col-span-2">
           <Check id="rvb-ins" label={`${wolse ? '보증금 반환보증' : '전세보증보험'} 가입 (보증금의 연 ${DEPOSIT_INSURANCE_PCT}%)`} checked={insured} onChange={setInsured} />
           <Help term="전세보증보험">보증금을 돌려받지 못할 때 보증기관(HUG·HF·SGI)이 대신 돌려주는 보험이에요. 아파트는 보증금의 연 0.1~0.15% 안팎이고, 보증금이 집값의 90%(공시가격 기준 126%)를 넘으면 가입이 안 될 수 있어요.</Help>
@@ -612,6 +615,21 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
             전세대출은 보통 보증금의 {LEASE_RULES.jeonseLoanMaxRatioPct}%까지라, 내 돈 {won(x.rent.ownDeposit)}으로는 전세대출 {won(x.rent.jeonseLoan)}을 받기 어려울 수 있어요. 상품별 금액 상한도 있어요.
           </p>
         )}
+        {/* 순비용을 막대로 나란히 (긴 쪽이 더 드는 쪽) */}
+        <div className="mt-4 grid gap-1.5 text-sm" aria-hidden>
+          {([['사서 살 때', x.buy.net], [wolse ? '월세로 살 때' : '전세로 살 때', x.rent.net]] as const).map(([k, v]) => {
+            const top = Math.max(x.buy.net, x.rent.net, 1);
+            return (
+              <div key={k} className="grid grid-cols-[6.5em_minmax(0,1fr)_auto] items-center gap-2">
+                <span className="text-mute">{k}</span>
+                <span className="h-3 overflow-hidden rounded-full bg-line/60">
+                  <span className={`block h-full rounded-full ${v === top ? 'bg-brick' : 'bg-ink/60'}`} style={{ width: `${Math.max(0, (v / top) * 100)}%` }} />
+                </span>
+                <b className="num">{won(v)}</b>
+              </div>
+            );
+          })}
+        </div>
         <div className="mt-4 grid items-start gap-5 sm:grid-cols-2">
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />
           <Table title={wolse ? '월세로 살 때' : '전세로 살 때'} rows={rentRows} total={x.rent.net} />
