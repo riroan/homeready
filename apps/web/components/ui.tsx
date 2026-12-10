@@ -99,7 +99,9 @@ function useNumberField(value: number | null, onChange: (v: number) => void, onC
   return {
     shown,
     missing: Boolean(required) && empty && (touched || Boolean(showMissing)),
-    onChange: (t: string) => {
+    onChange: (raw: string) => {
+      // 0이 들어 있던 칸에 이어 치면 '03000'처럼 보이므로 앞의 0을 뗀다 ('0.5'는 그대로)
+      const t = raw.replace(/^0+(?=\d)/, '');
       setText(t);
       if (t.trim() === '') {
         if (onClear) onClear();

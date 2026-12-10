@@ -865,3 +865,13 @@ test('맨 위 탭: 시세 지도는 입력 없이 바로 열리고, 지도에서
   await expect(page.getByText('가단지 6억 2,000만짜리 집을 살 수 있는지 계산했어요.')).toBeVisible();
   await expect(page).not.toHaveURL(/#price=/);
 });
+
+test('금액 칸: 0이 든 칸에 이어 쳐도 앞에 0이 붙어 보이지 않는다', async ({ page }) => {
+  await openWithExample(page);
+  const credit = page.locator('#credit');
+  await credit.fill('0');
+  await credit.press('End');
+  await credit.pressSequentially('3000');
+  await expect(credit).toHaveValue('3000');
+  await expect(page.getByText('3,000만원', { exact: true })).toBeVisible();
+});

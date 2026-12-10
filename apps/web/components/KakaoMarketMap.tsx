@@ -112,7 +112,18 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
             (d) => {
               if (my !== seq || !alive) return;
               setLevel(lv);
-              setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : d.items.length === 0 ? '이 화면에는 자료가 없어요. 서울·경기 규제지역만 모아 두었어요.' : '');
+              // 단지 단계를 벗어나면 열어 둔 단지 카드는 닫는다 (지도를 가리지 않게)
+              if (lv !== 'complex') setPicked(null);
+              setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : '');
+              if (d.items.length === 0) {
+                // 구 단계는 화면과 상관없이 전체라, 그것도 비면 이 종류 자료가 아직 하나도 없다 (구 단계 응답은 캐시에서)
+                const t = latest.current.type;
+                const gu = lv === 'gu' ? Promise.resolve(d) : getItems(`/api/market/map?level=gu&type=${t}`);
+                gu.then(
+                  (g) => my === seq && alive && setNote(g.items.length === 0 ? `아직 모은 ${t === 'villa' ? '빌라' : '아파트'} 실거래가 없어요.` : '이 화면에는 자료가 없어요. 서울·경기 규제지역만 모아 두었어요.'),
+                  () => {},
+                );
+              }
               for (const o of overlays.current) o.setMap(null);
               overlays.current = d.items.map((it) => {
                 const el = document.createElement('button');
@@ -170,36 +181,40 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         {state === 'error' && (
           <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-mute">지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>
         )}
+        {state === 'ok' && note && (
+          <p className="pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md" role="status">
+            {note}
+          </p>
+        )}
+        {picked && (
+          <div className="absolute inset-x-2 bottom-2 z-10 rounded-xl border border-line bg-panel p-3 shadow-lg" role="dialog" aria-label={`${picked.name} 최근 거래`}>
+            <p className="flex items-baseline justify-between gap-3">
+              <b>{picked.name}</b>
+              <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
+            </p>
+            <p className="mt-1 text-sm text-mute">
+              {picked.dong} · 최근 12개월 {picked.deals}건{picked.perPyeong ? ` · 평당 ${won(picked.perPyeong)}` : ''}
+            </p>
+            {picked.lastPrice != null && (
+              <>
+                <p className="num mt-2 text-lg font-bold">
+                  {won(picked.lastPrice)} <span className="text-sm font-normal text-mute">전용 {picked.lastArea}㎡ · {picked.lastDate}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onUsePrice({ aptName: picked.name, dong: picked.dong ?? '', jibun: '', areaM2: picked.lastArea ?? 0, floor: 0, price: picked.lastPrice!, date: picked.lastDate ?? '', buildYear: 0 })}
+                  className="mt-2 min-h-11 rounded-lg border border-ink px-3 text-sm font-bold"
+                >
+                  이 값으로 살 수 있나 보기
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
       <p className="mt-2 text-[13px] text-mute">
         {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : `단지별 최근 거래가예요.${maxPrice > 0 ? ' 초록색은 내 최대 매매가 안이에요.' : ''}`} 자료는 매일 새벽에 새로 모아요.
-        {note && <span className="block">{note}</span>}
       </p>
-      {picked && (
-        <div className="mt-3 rounded-xl border border-line p-3" role="dialog" aria-label={`${picked.name} 최근 거래`}>
-          <p className="flex items-baseline justify-between gap-3">
-            <b>{picked.name}</b>
-            <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
-          </p>
-          <p className="mt-1 text-sm text-mute">
-            {picked.dong} · 최근 12개월 {picked.deals}건{picked.perPyeong ? ` · 평당 ${won(picked.perPyeong)}` : ''}
-          </p>
-          {picked.lastPrice != null && (
-            <>
-              <p className="num mt-2 text-lg font-bold">
-                {won(picked.lastPrice)} <span className="text-sm font-normal text-mute">전용 {picked.lastArea}㎡ · {picked.lastDate}</span>
-              </p>
-              <button
-                type="button"
-                onClick={() => onUsePrice({ aptName: picked.name, dong: picked.dong ?? '', jibun: '', areaM2: picked.lastArea ?? 0, floor: 0, price: picked.lastPrice!, date: picked.lastDate ?? '', buildYear: 0 })}
-                className="mt-2 min-h-11 rounded-lg border border-ink px-3 text-sm font-bold"
-              >
-                이 값으로 살 수 있나 보기
-              </button>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }
