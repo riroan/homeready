@@ -813,18 +813,18 @@ export default function Calculator() {
               2027년 가정: 지방 주담대 유예 종료 (스트레스 0.75% → 1.5%)
             </label>
           )}
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:col-span-2">
             <button type="button" onClick={() => { setState(DEFAULT_STATE); if (Object.keys(blank).length) { setBlank({}); setFormKey((k) => k + 1); } setToast('예시값으로 바꿨어요.', state); }} className="min-h-11 rounded-lg border border-line px-4 hover:border-ink print:hidden">
               예시값으로 바꾸기
             </button>
+            <p className="flex items-center gap-0.5 text-[13px] text-mute">
+              {rules.label} 기준{rules.provisional ? ' (발표 전 가정)' : ''}
+              <Help term="계산 기준">
+                참고용 추정치예요. 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라져요.
+                {rules.verify.length > 0 && ' 일부 수치(생애최초 취득세 감면 등)는 법령 원문 대조 전이에요.'}
+              </Help>
+            </p>
           </div>
-          <p className="flex items-center gap-0.5 text-[13px] text-mute sm:col-span-2">
-            {rules.label} 기준{rules.provisional ? ' (발표 전 가정)' : ''}
-            <Help term="계산 기준">
-              참고용 추정치예요. 실제 한도는 은행 심사(소득 인정 방식, 담보 평가액, 신용점수)에 따라 달라져요.
-              {rules.verify.length > 0 && ' 일부 수치(생애최초 취득세 감면 등)는 법령 원문 대조 전이에요.'}
-            </Help>
-          </p>
           <details className="text-[13px] text-mute sm:col-span-2">
             <summary className="flex min-h-11 cursor-pointer items-center">근거 자료 {rules.sources.length}개</summary>
             <ul className="grid gap-1 pb-2 pl-4 list-disc">
