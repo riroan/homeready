@@ -63,7 +63,7 @@ export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
     let maxArea = p.maxAreaM2;
     const single = p.single && h.singleAge !== undefined && !h.newlywed ? p.single : undefined;
     if (single) {
-      cap = Math.min(cap, single.cap);
+      cap = Math.min(cap, firstTime && single.capFirstTime ? single.capFirstTime : single.cap);
       priceLimit = Math.min(priceLimit, single.priceLimit);
       maxArea = Math.min(maxArea ?? Infinity, single.maxAreaM2);
       if ((h.singleAge ?? 0) < single.minAge) reasons.push(`미혼 단독세대주는 만 ${single.minAge}세부터 신청할 수 있어요`);
