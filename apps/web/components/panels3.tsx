@@ -43,7 +43,7 @@ export function ReadinessStrip({ r, onGo, policyRelevant = true, maxPrice, onFor
         {stages.map((s) => (
           <li key={s} className="grid gap-1">
             <span className={`h-2 rounded-full ${s < r.stage ? 'bg-ink' : s === r.stage ? 'bg-brick' : 'bg-line'}`} />
-            <span className={`truncate text-[12px] sm:text-[13px] ${s === r.stage ? 'font-bold text-brick' : 'text-mute'}`}>{READINESS_STAGES[s]}</span>
+            <span className={`break-keep text-[12px] leading-tight sm:text-[13px] ${s === r.stage ? 'font-bold text-brick' : 'text-mute'}`}>{READINESS_STAGES[s]}</span>
           </li>
         ))}
       </ol>
