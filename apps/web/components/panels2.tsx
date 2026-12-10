@@ -109,7 +109,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
         <p className="mb-3 text-[15px]">
           {best ? (
             <>
-              <b>{best.product.name}</b>로 최대 <b className="num text-brick">{won(best.amount)}</b>까지 빌릴 수 있어요.
+              <b>{best.product.name}</b>{euroRo(best.product.name)} 최대 <b className="num text-brick">{won(best.amount)}</b>까지 빌릴 수 있어요.
               {best.amount > result.loan ? ` 일반 주담대 한도(${won(result.loan)})보다 ${won(best.amount - result.loan)} 많아요.` : ` 일반 주담대 한도는 ${won(result.loan)}이에요.`}
             </>
           ) : (
@@ -155,6 +155,14 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
                     {Math.abs(dCash) >= 1 && <span className={dCash > 0 ? 'text-brick' : 'text-ok'}> ({dCash > 0 ? '+' : '−'}{won(Math.abs(dCash))})</span>}
                     , 월 상환 <b>{won(monthly)}</b>
                     {Math.abs(dMonthly) >= 1 && <span className={dMonthly > 0 ? 'text-brick' : 'text-ok'}> ({dMonthly > 0 ? '+' : '−'}{won(Math.abs(dMonthly))})</span>}
+                    {input.annualIncome > 0 && (() => {
+                      const share = Math.round((monthly / (input.annualIncome / 12)) * 100);
+                      return (
+                        <span className={`block ${share >= 40 ? 'font-bold text-brick' : ''}`}>
+                          월 상환이 세전 월소득의 {share}%{share >= 40 ? '예요. 한도는 늘어도 매달 갚기 빠듯할 수 있어요.' : '예요.'}
+                        </span>
+                      );
+                    })()}
                     <span className="block text-[13px] text-mute">괄호는 지금 계산(일반 주담대)과의 차이 · 연 {c.product.typicalRatePct}% {years}년 원리금균등 가정</span>
                   </p>
                 );
@@ -171,6 +179,13 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
     </div>
   );
 }
+
+/** 받침이 없거나 ㄹ이면 '로', 아니면 '으로' */
+const euroRo = (w: string) => {
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  const jong = c >= 0 && c < 11172 ? c % 28 : 0;
+  return jong === 0 || jong === 8 ? '로' : '으로';
+};
 
 /* ───────── 갈아타기 (기존 집 매도) ───────── */
 export interface SaleState extends SaleInput {

@@ -301,6 +301,8 @@ test('정책대출: 받을 수 있는 상품은 그 대출로 살 때 현금·�
   await page.getByLabel('맞벌이').check();
   await expect(page.getByText('이 대출로 사면 필요한 현금').first()).toBeVisible();
   await expect(page.getByText('연 3% 30년 원리금균등 가정')).toBeVisible();
+  await expect(page.getByText(/월 상환이 세전 월소득의 \d+%/).first()).toBeVisible();
+  await expect(page.getByText(/[가-힣]론로 최대/)).toHaveCount(0);
 });
 
 test('첫 방문: 전세 사는 중이면 보증금도 넣어 계산', async ({ page }) => {
