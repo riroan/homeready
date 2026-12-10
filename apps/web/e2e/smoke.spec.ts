@@ -764,3 +764,12 @@ test('용어 사전: 펼쳐서 검색하면 맞는 용어만 보인다', async (
   await page.locator('#glossary-q').fill('없는말');
   await expect(page.getByText('찾는 용어가 없어요.')).toBeVisible();
 });
+
+test('매수 절차: 서류 준비물을 펼쳐 볼 수 있다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '매수 절차' }).click();
+  await page.getByText('서류 준비물').click();
+  await expect(page.getByText('근로소득 원천징수영수증 또는 소득금액증명원')).toBeVisible();
+  await expect(page.getByText('부동산 거래신고필증')).toBeVisible();
+});

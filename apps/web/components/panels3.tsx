@@ -374,9 +374,38 @@ export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput
           );
         })}
       </ol>
+      <details className="lg:col-start-2">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">서류 준비물</summary>
+        <div className="grid gap-4 pb-2 sm:grid-cols-2">
+          {DOCS.filter(([g]) => g !== '자금조달계획서 증빙' || input.region === 'regulated' || input.price >= 60_000).map(([g, when, list]) => (
+            <div key={g}>
+              <p className="text-sm">
+                <b>{g}</b> <span className="text-[13px] text-mute">{when}</span>
+              </p>
+              <ul className="mt-1 grid gap-0.5 text-sm text-mute">
+                {list.map((d) => (
+                  <li key={d} className="flex gap-1.5">
+                    <span aria-hidden>·</span>
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="text-[13px] text-mute">은행·법무사마다 조금씩 달라요. 대부분 정부24·홈택스에서 뗄 수 있고, 발급일 1개월 이내 서류를 달라는 곳이 많아요.</p>
+      </details>
     </div>
   );
 }
+
+/** [묶음, 언제, 서류] */
+const DOCS: Array<[string, string, string[]]> = [
+  ['대출 신청', '잔금 3~4주 전', ['신분증', '주민등록등본', '가족관계증명서 (신혼·생애최초·정책대출)', '재직증명서', '근로소득 원천징수영수증 또는 소득금액증명원', '건강보험 자격득실확인서', '매매계약서 사본과 계약금 영수증', '등기부등본']],
+  ['자금조달계획서 증빙', '계약 후 30일 안', ['예금 잔액증명서', '증여·가족 차용이면 증여세 신고서·차용증과 이자 이체 내역', '기존 집 판 돈이면 매매계약서', '주식 등을 팔았다면 매도 확인서']],
+  ['잔금·등기', '잔금일', ['신분증과 도장', '주민등록초본 (주소 변동 포함)', '매매계약서 원본', '부동산 거래신고필증', '취득세 영수증 (법무사가 대신 내는 경우가 많아요)']],
+  ['전입·정리', '잔금 후', ['전입신고 (정부24)', '관리비·공과금 정산 영수증', '생애최초 감면이면 전입 기한 확인']],
+];
 
 /* ───────── 지역별로 얼마까지 ───────── */
 const REGION_LABEL = { regulated: '규제지역', metro: '수도권 비규제', local: '지방' } as const;
