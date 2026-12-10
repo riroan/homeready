@@ -18,19 +18,19 @@ window.kakao = { maps: {
   ZoomControl: function () {}, ControlPosition: { RIGHT: 0 },
 } };`;
 
-async function mockMap(page: Page) {
+async function mockMap(page: Page, { villa = false } = {}) {
   await page.route('https://dapi.kakao.com/**', (r) => r.fulfill({ contentType: 'application/javascript', body: FAKE_SDK }));
   await page.route('**/api/market/status', (r) => r.fulfill({ json: { available: true, kakaoJsKey: 'test' } }));
   await page.route('**/api/market/map?**', (r) => {
     const u = new URL(r.request().url());
     const level = u.searchParams.get('level');
-    // 빌라 자료는 아직 하나도 없다
-    if (u.searchParams.get('type') === 'villa') return r.fulfill({ json: { level, items: [] } });
+    // 기본은 빌라 자료가 아직 하나도 없다. 있으면 구·동까지만 (빌라는 단지 좌표가 없다)
+    if (u.searchParams.get('type') === 'villa' && (!villa || level === 'complex')) return r.fulfill({ json: { level, items: [] } });
     const items =
       level === 'gu' ? [{ id: '11680', name: '강남구', lat: 37.5, lng: 127.05, deals: 300, medianPrice: 250000, perPyeong: 8000 }]
       : level === 'dong' ? [{ id: '11680:역삼동', name: '역삼동', lat: 37.5, lng: 127.04, deals: 50, medianPrice: 200000, perPyeong: 7000 }]
       : [{ id: 'c1', name: '가단지', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700, dong: '역삼동' }];
-    return r.fulfill({ json: { level, items } });
+    return r.fulfill({ json: { level, items, ...(level === 'gu' ? { updatedAt: '2026-12-09T19:30:00Z' } : {}) } });
   });
 }
 
@@ -39,6 +39,8 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   // 키가 작은 휴대폰(iPhone SE): 지도 아래쪽이 첫 화면 밖으로 나간다
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/map');
+  // 언제 모은 자료인지 (한국 시간 12월 10일 새벽)
+  await expect(page.getByText(/12월 10일 기준이고, 자료는 매일 새벽에 새로 모아요/)).toBeVisible();
   await page.getByRole('button', { name: /^강남구/ }).click();
   await page.getByRole('button', { name: /^역삼동/ }).click();
   await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
@@ -55,4 +57,13 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
 
   await page.getByRole('button', { name: '빌라' }).click();
   await expect(page.getByRole('status').filter({ hasText: '아직 모은 빌라 실거래가 없어요.' })).toBeInViewport();
+});
+
+test('시세 지도: 빌라는 단지 단계에서 동까지만 보인다고 알린다', async ({ page }) => {
+  await mockMap(page, { villa: true });
+  await page.goto('/map');
+  await page.getByRole('button', { name: /^강남구/ }).click();
+  await page.getByRole('button', { name: /^역삼동/ }).click();
+  await page.getByRole('button', { name: '빌라' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '빌라는 단지별 위치가 없어 동까지만 보여요.' })).toBeVisible();
 });

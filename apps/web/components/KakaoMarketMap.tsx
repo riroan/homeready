@@ -72,7 +72,7 @@ export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ?
 const HOME = { lat: 37.54, lng: 127.0, level: 9 };
 const short = (v: number) => (v >= 10_000 ? `${(v / 10_000).toFixed(v >= 100_000 ? 0 : 1)}억` : `${Math.round(v / 100) / 10}천`);
 
-const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean }>>();
+const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean; updatedAt?: string | null }>>();
 function getItems(url: string) {
   let p = memo.get(url);
   if (!p) {
@@ -92,6 +92,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const [level, setLevel] = useState<Level>('gu');
   const [picked, setPicked] = useState<Item | null>(null);
   const [note, setNote] = useState('');
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const latest = useRef({ type, maxPrice });
   latest.current = { type, maxPrice };
   const refresh = useRef<() => void>(() => {});
@@ -127,12 +128,18 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
               // 단지 단계를 벗어나면 열어 둔 단지 카드는 닫는다 (지도를 가리지 않게)
               if (lv !== 'complex') setPicked(null);
               setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : '');
+              if (lv === 'gu') setUpdatedAt(d.updatedAt ?? null);
               if (d.items.length === 0) {
                 // 구 단계는 화면과 상관없이 전체라, 그것도 비면 이 종류 자료가 아직 하나도 없다 (구 단계 응답은 캐시에서)
                 const t = latest.current.type;
                 const gu = lv === 'gu' ? Promise.resolve(d) : getItems(`/api/market/map?level=gu&type=${t}`);
                 gu.then(
-                  (g) => my === seq && alive && setNote(g.items.length === 0 ? `아직 모은 ${t === 'villa' ? '빌라' : '아파트'} 실거래가 없어요.` : '이 화면에는 자료가 없어요. 서울·경기 규제지역만 모아 두었어요.'),
+                  (g) =>
+                    my === seq && alive && setNote(
+                      g.items.length === 0 ? `아직 모은 ${t === 'villa' ? '빌라' : '아파트'} 실거래가 없어요.`
+                      : t === 'villa' && lv === 'complex' ? '빌라는 단지별 위치가 없어 동까지만 보여요. 조금 축소해 보세요.'
+                      : '이 화면에는 자료가 없어요. 서울·경기 규제지역만 모아 두었어요.',
+                    ),
                   () => {},
                 );
               }
@@ -239,7 +246,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         )}
       </div>
       <p className="mt-2 text-[13px] text-mute">
-        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : `단지별 최근 거래가예요.${maxPrice > 0 ? ' 초록색은 내 최대 매매가 안이에요.' : ''}`} 자료는 매일 새벽에 새로 모아요.
+        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : `단지별 최근 거래가예요.${maxPrice > 0 ? ' 초록색은 내 최대 매매가 안이에요.' : ''}`}{' '}
+        {updatedAt ? `${new Date(updatedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })} 기준이고, ` : ''}자료는 매일 새벽에 새로 모아요.
       </p>
     </div>
   );
