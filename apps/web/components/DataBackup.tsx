@@ -18,6 +18,7 @@ export const STORAGE_KEYS = [
   'homeready.budget.v1',
   'homeready.visits.v1',
   'homeready.offers.v1',
+  'homeready.fundingPlan.v1',
 ] as const;
 
 interface Backup {

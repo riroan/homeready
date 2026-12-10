@@ -807,3 +807,17 @@ test('은행 견적 비교: 금리를 넣으면 기간 동안 드는 돈으로 �
   await page.locator('#offer-years').blur();
   await expect(table.getByRole('columnheader', { name: '1년 이자' })).toBeVisible();
 });
+
+test('자금조달계획서: 대출과 예금으로 매매가를 맞추고, 넣은 돈이 넘치면 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '자금조달계획서' }).click();
+  await expect(page.getByText(/자금조달계획서 \(미리 보기\)/)).toBeVisible();
+  await expect(page.getByText('합계가 매매가와 같아요.')).toBeVisible();
+  await page.locator('#plan-gift').fill('5000');
+  await page.locator('#plan-gift').blur();
+  await expect(page.getByRole('cell', { name: '증여·상속' })).toBeVisible();
+  await page.locator('#plan-family').fill('900000');
+  await page.locator('#plan-family').blur();
+  await expect(page.getByText(/합계가 매매가보다 .+ 많아요/)).toBeVisible();
+});

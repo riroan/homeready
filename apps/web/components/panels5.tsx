@@ -668,3 +668,109 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
     </div>
   );
 }
+
+/* ───────── 자금조달계획서 미리 채우기 ───────── */
+const FUNDPLAN_KEY = 'homeready.fundingPlan.v1';
+/** 내가 직접 넣는 칸 (예금·주담대·처분대금은 지금 조건으로 채운다) */
+const PLAN_FIELDS = [
+  ['stock', '자기자금', '주식·채권 매각대금', '주식 매도 확인서'],
+  ['gift', '자기자금', '증여·상속', '증여세 신고서 (부모님 지원 탭에서 세금을 미리 볼 수 있어요)'],
+  ['otherCash', '자기자금', '현금 등 그 밖의 자금', '집에 둔 현금 등. 많으면 출처를 물어볼 수 있어요'],
+  ['credit', '차입금', '신용대출 (집값에 쓸 것)', '대출 약정서'],
+  ['otherLoan', '차입금', '그 밖의 금융기관 대출', '대출 약정서'],
+  ['family', '차입금', '가족·지인에게 빌린 돈', '차용증, 이자 이체 내역'],
+] as const;
+type PlanKey = (typeof PLAN_FIELDS)[number][0];
+
+export function FundingPlanPanel({ input, result, saleCash, leaseDeposit }: { input: PurchaseInput; result: PurchaseResult; saleCash: number; leaseDeposit: number }) {
+  const [vals, setVals] = useState<Partial<Record<PlanKey, number>>>({});
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FUNDPLAN_KEY) ?? 'null') as Record<string, unknown> | null;
+      if (raw && typeof raw === 'object')
+        setVals(Object.fromEntries(PLAN_FIELDS.map(([k]) => [k, raw[k]]).filter(([, v]) => typeof v === 'number' && (v as number) >= 0)) as Partial<Record<PlanKey, number>>);
+    } catch {
+      /* 무시 */
+    }
+  }, []);
+  const set = (k: PlanKey, v: number) => {
+    const next = { ...vals, [k]: Math.max(0, v) };
+    setVals(next);
+    try {
+      localStorage.setItem(FUNDPLAN_KEY, JSON.stringify(next));
+    } catch {
+      /* 무시 */
+    }
+  };
+  const v = (k: PlanKey) => vals[k] ?? 0;
+  const price = result.price;
+  // 매매가 중 대출이 아닌 부분을 내 돈으로 채운다
+  const need = Math.max(0, price - result.loan);
+  const disposal = Math.min(saleCash + leaseDeposit, need);
+  const entered = PLAN_FIELDS.reduce((n, [k]) => n + v(k), 0);
+  // 예금은 남은 부분을 채운다고 보고, 내가 가진 예금(보유 현금에서 판 돈·보증금을 뺀 것)과 비교한다
+  const deposit = Math.max(0, need - disposal - entered);
+  const myDeposit = Math.max(0, input.cash - saleCash - leaseDeposit);
+  const total = result.loan + disposal + deposit + entered;
+  const over = total - price;
+  const required = input.region === 'regulated' || price >= DEAL_RULES.fundingPlanMinPriceNonRegulated;
+  const own = disposal + deposit + v('stock') + v('gift') + v('otherCash');
+  const borrowed = result.loan + v('credit') + v('otherLoan') + v('family');
+  const row = (label: string, amount: number, note?: string, strong = false) => (
+    <tr className={`border-b border-line ${strong ? 'font-bold' : ''}`}>
+      <td className="py-1.5 pr-3">
+        {label}
+        {note && <span className="block text-[13px] font-normal text-mute">{note}</span>}
+      </td>
+      <td className="num py-1.5 text-right">{won(amount)}</td>
+    </tr>
+  );
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-3">
+        <p className={`break-keep border-l-[3px] px-3 py-1.5 text-sm ${required ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`}>
+          {required
+            ? `${input.region === 'regulated' ? '규제지역 주택이라' : `${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상 주택이라`} 거래 신고 때(계약 후 ${DEAL_RULES.reportDays}일 안) 자금조달계획서를 내야 해요.`
+            : `비규제지역 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 미만 주택은 자금조달계획서를 내지 않아도 돼요. 그래도 돈의 출처를 정리해 두면 대출 상담 때 편해요.`}
+        </p>
+        <p className="text-sm text-mute">집값을 어디서 마련하는지 칸별로 나눠 보세요. 주택담보대출과 기존 집 판 돈은 지금 조건으로 채우고, 남는 부분은 예금으로 봐요.</p>
+        {PLAN_FIELDS.map(([k, , label]) => (
+          <MoneyInput key={k} id={`plan-${k}`} label={label} value={v(k)} onChange={(x) => set(k, x)} steps={[500, 1000]} />
+        ))}
+      </div>
+      <div>
+        <table className="w-full border-collapse text-sm">
+          <caption className="mb-2 text-left font-bold">{won(price)}짜리 집 자금조달계획서 (미리 보기)</caption>
+          <tbody>
+            <tr className="border-b-2 border-ink">
+              <th colSpan={2} className="py-1.5 text-left text-[13px] text-mute">자기자금 {won(own)}</th>
+            </tr>
+            {row('금융기관 예금액', deposit, deposit > myDeposit ? `내 예금(${won(myDeposit)})보다 ${won(deposit - myDeposit)} 많아요. 다른 칸을 채우거나 대출을 늘려야 해요.` : '예금 잔액증명서')}
+            {v('stock') > 0 && row('주식·채권 매각대금', v('stock'))}
+            {v('gift') > 0 && row('증여·상속', v('gift'))}
+            {v('otherCash') > 0 && row('현금 등 그 밖의 자금', v('otherCash'))}
+            {disposal > 0 && row('부동산 처분대금 등', disposal, '기존 집 판 돈·돌려받을 보증금. 매매계약서·임대차계약서')}
+            <tr className="border-b-2 border-ink">
+              <th colSpan={2} className="pt-3 pb-1.5 text-left text-[13px] text-mute">차입금 등 {won(borrowed)}</th>
+            </tr>
+            {row('주택담보대출', result.loan, '지금 계산한 대출')}
+            {v('credit') > 0 && row('신용대출', v('credit'))}
+            {v('otherLoan') > 0 && row('그 밖의 대출', v('otherLoan'))}
+            {v('family') > 0 && row('그 밖의 차입금', v('family'), '가족 간 차용은 차용증과 이자 지급 기록이 없으면 증여로 볼 수 있어요')}
+            {row('합계', total, undefined, true)}
+          </tbody>
+        </table>
+        {over > 0.5 ? (
+          <p className="mt-2 border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm" role="note">
+            합계가 매매가보다 {won(over)} 많아요. 계획서 합계는 매매가와 같아야 하니 넣은 금액을 줄이세요.
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-ok">합계가 매매가와 같아요.</p>
+        )}
+        <p className="mt-3 text-[13px] text-mute">
+          계획서에는 매매가만 적어요. 취득세·중개보수 등 부대비용 {won(result.costs.total)}은 따로 현금이 있어야 해요. 실제 서식에는 지급 방식(계좌이체·대출 승계 등)과 입주 계획(본인 입주 예정일)도 적어요. 칸 이름과 증빙은 거래 신고 시스템 안내에서 다시 확인하세요.
+        </p>
+      </div>
+    </div>
+  );
+}
