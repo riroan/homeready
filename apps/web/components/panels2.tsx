@@ -549,6 +549,8 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           unit="%"
           value={growth}
           step={0.5}
+          // 집값이 내릴 수도 있다 (연 −10%까지)
+          min={-10}
           onChange={setGrowth}
           help={<Help term="집값 상승률">아무도 모르는 값이에요. 아래 손익분기 상승률과 비교해 &lsquo;이 정도는 오를까&rsquo;로 판단해 보세요.</Help>}
         />
@@ -573,7 +575,10 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           {buyWins ? '사는 쪽이' : wolse ? '월세가' : '전세가'} <span className="num text-brick">{won(Math.abs(x.buyAdvantage))}원</span> 덜 들어요
         </p>
         <p className="mt-2 text-[15px]">
-          집값이 매년 <b className="num">{x.breakEvenGrowthPct.toFixed(1)}%</b> 넘게 오르면 사는 쪽이 유리해요.
+          {/* 넣은 상승률과 반올림 값이 같으면 자릿수를 늘려 '2.0% 넘게'인데 2%에서 지는 것처럼 보이지 않게 한다 */}
+          집값이 매년{' '}
+          <b className="num">{Math.abs(x.breakEvenGrowthPct).toFixed(Math.abs(x.breakEvenGrowthPct - growth) < 0.05 ? 2 : 1)}%</b>{' '}
+          {x.breakEvenGrowthPct < 0 ? '넘게 내리지만 않으면' : '넘게 오르면'} 사는 쪽이 유리해요.
         </p>
         <div className="mt-4 grid items-start gap-5 sm:grid-cols-2">
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />

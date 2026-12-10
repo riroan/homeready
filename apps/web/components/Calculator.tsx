@@ -219,7 +219,18 @@ export default function Calculator() {
     const hash = window.location.hash.match(/^#s=(.+)$/);
     let saved: Partial<State> | null = hash ? decodeState(hash[1]!) : null;
     let first = false;
-    if (hash && saved) setToast('공유받은 조건을 불러왔어요.');
+    if (hash && saved) {
+      // 내 조건이 있으면 되돌릴 수 있게 하고, 주소에서 링크 값을 지워 새로고침해도 링크 값으로 돌아가지 않게 한다
+      let own: Partial<State> | null = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        own = raw ? (JSON.parse(raw) as Partial<State>) : null;
+      } catch {
+        own = null;
+      }
+      setToast(own ? '공유받은 조건을 불러왔어요. 되돌리면 내 조건으로 돌아가요.' : '공유받은 조건을 불러왔어요.', own ? merge(own) : undefined);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     // 공유 링크로 연 조건에는 내 빈칸 목록이 없으니, 직접 칸을 비우기 전까지 저장된 목록을 건드리지 않는다
     if (hash && saved) keepBlankKey.current = true;
     if (!saved) {
@@ -961,7 +972,12 @@ export default function Calculator() {
                 setRentPrefill((p) => ({ deposit: r.deposit, monthlyRent: r.monthlyRent, label, type, n: (p?.n ?? 0) + 1 }));
                 setTab('rent');
                 toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                setToast('전월세 vs 매수 탭으로 옮겨 비교했어요.', undefined, { label: '실거래가로', run: () => { scrollToOpenComplexOnReturn(); setTab('market'); } });
+                // 매매가를 바꿨으면 알리고 되돌릴 수 있게 한다 ('이 값으로'와 같게)
+                setToast(
+                  salePrice && salePrice !== input.price ? `매매가를 ${won(salePrice)}으로 바꿔 전월세 vs 매수에서 비교했어요.` : '전월세 vs 매수 탭으로 옮겨 비교했어요.',
+                  salePrice && salePrice !== input.price ? state : undefined,
+                  { label: '실거래가로', run: () => { scrollToOpenComplexOnReturn(); setTab('market'); } },
+                );
               }}
             />
           )}

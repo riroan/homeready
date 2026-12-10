@@ -83,7 +83,7 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
  * 숫자 입력 칸의 글자 상태. 입력하는 동안은 친 글자를 그대로 보여 주고(부모가 값을 고쳐도 덮어쓰지 않는다),
  * 칸을 비우면 onClear(있으면)를 부르고 빈칸으로 둔다. 포커스가 없을 때 값이 바뀌면 그 값을 보여 준다.
  */
-function useNumberField(value: number | null, onChange: (v: number) => void, onClear: (() => void) | undefined, required: boolean | undefined, showMissing: boolean | undefined) {
+function useNumberField(value: number | null, onChange: (v: number) => void, onClear: (() => void) | undefined, required: boolean | undefined, showMissing: boolean | undefined, min = 0) {
   const [text, setText] = useState<string | null>(value === null ? '' : null);
   // 한 번 들렀다 나간 칸만 '필수' 안내를 띄운다 (처음 열자마자 빨갛게 하지 않게)
   const [touched, setTouched] = useState(false);
@@ -107,7 +107,7 @@ function useNumberField(value: number | null, onChange: (v: number) => void, onC
         return;
       }
       const n = parseFloat(t);
-      if (Number.isFinite(n)) onChange(Math.max(0, n));
+      if (Number.isFinite(n)) onChange(Math.max(min, n));
     },
     onFocus: () => {
       focused.current = true;
@@ -220,8 +220,11 @@ export function NumberInput(props: {
   showMissing?: boolean;
   placeholder?: string;
   help?: React.ReactNode;
+  /** 가장 작은 값 (기본 0). 음수를 받으면 빼기 기호가 있는 키보드를 띄운다 */
+  min?: number;
 }) {
-  const f = useNumberField(props.value, props.onChange, props.onClear, props.required, props.showMissing);
+  const min = props.min ?? 0;
+  const f = useNumberField(props.value, props.onChange, props.onClear, props.required, props.showMissing, min);
   const errId = `${props.id}-missing`;
   return (
     <div>
@@ -236,8 +239,8 @@ export function NumberInput(props: {
         <input
           id={props.id}
           type="number"
-          inputMode="decimal"
-          min={0}
+          inputMode={min < 0 ? 'text' : 'decimal'}
+          min={min}
           step={props.step}
           value={f.shown}
           required={props.required}

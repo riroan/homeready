@@ -13,6 +13,12 @@ const base: RentVsBuyInput = {
 describe('전세 vs 매수', () => {
   const r = calcPurchase(seoul, rules);
 
+  test('집값이 내리면(음수 상승률) 사는 쪽 순비용이 커진다', () => {
+    const flat = rentVsBuy(r, { ...base, priceGrowthPct: 0 });
+    const down = rentVsBuy(r, { ...base, priceGrowthPct: -3 });
+    expect(down.buy.net).toBeGreaterThan(flat.buy.net);
+    expect(down.rent.net).toBeCloseTo(flat.rent.net, 6);
+  });
   test('전세: 내 돈 3.5억 + 전세대출 1.5억', () => {
     const x = rentVsBuy(r, base);
     expect(x.rent.ownDeposit).toBe(35_000);

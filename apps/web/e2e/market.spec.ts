@@ -301,6 +301,10 @@ test('실거래가: 전월세 거래로 매수와 비교', async ({ page }) => {
   await page.getByRole('button', { name: /^매수와 비교: 푸른숲마을 월세/ }).click();
   await expect(page.getByText(/실거래로 채웠어요: 푸른숲마을 월세 1억\/120만, 같은 단지 매매 중앙값 /)).toBeVisible();
   await expect(page.locator('#price')).not.toHaveValue('90000');
+  // 매매가를 바꿨다고 알리고 되돌릴 수 있다
+  await expect(page.getByRole('status').filter({ hasText: /매매가를 .+으로 바꿔 전월세 vs 매수에서 비교했어요/ })).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.locator('#price')).toHaveValue('90000');
 });
 
 test('실거래가: 빌라로 바꿔 보고 관심 단지로 담기', async ({ page }) => {

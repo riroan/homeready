@@ -593,3 +593,34 @@ test('보유 비용: 2027년 기준이면 비거주라도 공시 14억 이하 1�
   await page.getByLabel(/2027년 바뀌는 종부세로 보기/).check();
   await expect(page.getByText('공시가격 14억 이하 1주택이라 거주 여부와 관계없이 종부세가 없어요.')).toBeVisible();
 });
+
+test('공유 링크: 내 조건을 덮어쓴 뒤 되돌릴 수 있고, 주소에서 링크 값을 지운다', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // 링크 만들기: 매매가 6억 조건
+  await openWithExample(page);
+  await page.locator('#price').fill('60000');
+  await page.locator('#cash').focus();
+  await page.getByRole('button', { name: '조건 링크 복사' }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toContain('#s=');
+  // 내 조건은 매매가 9억으로 바꿔 둔 뒤 링크를 연다
+  await page.locator('#price').fill('90000');
+  await page.locator('#cash').focus();
+  await page.goto('about:blank');
+  await page.goto(link);
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await expect(page.locator('#price')).toHaveValue('60000');
+  expect(page.url()).not.toContain('#s=');
+  await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.locator('#price')).toHaveValue('90000');
+});
+
+test('전월세 vs 매수: 집값 상승률에 음수(하락)를 넣을 수 있다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '전월세 vs 매수' }).click();
+  await page.locator('#rvb-growth').fill('-3');
+  await page.locator('#rvb-growth').blur();
+  await expect(page.locator('#rvb-growth')).toHaveValue('-3');
+  await expect(page.getByText(/집값이 매년 [\d.]+% 넘게 (오르면|내리지만 않으면) 사는 쪽이 유리해요/)).toBeVisible();
+});
