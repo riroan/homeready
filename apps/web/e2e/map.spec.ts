@@ -45,7 +45,7 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/map');
   // 언제 모은 자료인지 (한국 시간 12월 10일 새벽)
-  await expect(page.getByText(/12월 10일 기준이고, 자료는 매일 새벽에 새로 모아요/)).toBeVisible();
+  await expect(page.getByText(/12월 10일 기준\./)).toBeVisible();
   // 핀이 세로로 눌리지 않고 글자 폭만큼 넓다 (iOS에서 '강남구'가 핀 밖으로 삐져나왔다)
   const pin = page.getByRole('button', { name: /^강남구/ });
   await expect(pin).toHaveText('강남구8,000만');
@@ -89,8 +89,8 @@ test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 �
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.getByText('살 수 있는 최대 매매가', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: '화면' }).getByRole('link', { name: '시세 지도' }).click();
-  await expect(page.getByText(/최대 매매가 \d[\d억,만 ]*원 안이면 초록색이에요/)).toBeVisible();
-  await expect(page.getByText(/초록색은 중위 거래가가 내 최대 매매가 안인 곳이에요/)).toBeVisible();
+  await expect(page.getByText(/초록색은 중위 거래가가 내 최대 매매가\(\d[\d억,만 ]*\) 안이에요/)).toBeVisible();
+  await expect(page.getByText(/계산기에 현금·연소득을 넣으면/)).toBeHidden();
 });
 
 test('시세 지도: 계산기에 다녀와도 보던 확대 단계로 돌아온다', async ({ page }) => {
