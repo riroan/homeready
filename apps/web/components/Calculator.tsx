@@ -393,11 +393,13 @@ export default function Calculator() {
               input: { ...s.input, region: regionOf(v.province, v.district), owner: v.owner, cash: v.cash, annualIncome: v.annualIncome, creditBalance: 0, otherAnnualDebt: 0, termYears: rules.maxTermYears[regionOf(v.province, v.district)] },
             }));
             setFirstVisit(false);
-            setToast(
-              v.sale ? '기존 집 판 돈을 더해 최대 매매가를 계산했어요. 양도세는 \'기존 집 팔기\'에서 취득가·보유 기간을 넣으면 정확해져요.' : '살 수 있는 최대 매매가를 계산했어요. 아래에서 조건을 더 바꿔 보세요.',
-              undefined,
-              v.sale ? { label: '기존 집 팔기', run: () => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } : undefined,
-            );
+            // 결과가 바로 화면에 보이니 알림은 다음 할 일이 있을 때(기존 집 매도)만 띄운다
+            if (v.sale)
+              setToast(
+                '기존 집 판 돈을 더해 최대 매매가를 계산했어요. 양도세는 \'기존 집 팔기\'에서 취득가·보유 기간을 넣으면 정확해져요.',
+                undefined,
+                { label: '기존 집 팔기', run: () => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+              );
             window.scrollTo({ top: 0, behavior: 'smooth' });
             resultRef.current?.focus({ preventScroll: true });
           }}
