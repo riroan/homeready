@@ -671,6 +671,11 @@ test('조건 비교: 같은 이름은 번호로 구분, 다른 입력은 줄로,
   await expect(del.first()).toBeFocused();
   await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
   await expect(del).toHaveCount(2);
+  // 단축키(Ctrl+Z)로도 되돌린다
+  await del.first().click();
+  await expect(del).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(del).toHaveCount(2);
 });
 
 test('저축 로드맵: 얼마짜리까지 되나 모드에서는 목표 집값을 따로 넣는다', async ({ page }) => {

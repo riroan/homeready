@@ -367,14 +367,17 @@ export default function Calculator() {
     else resultRef.current?.focus({ preventScroll: true });
   };
   // 키보드로는 알림까지 가기 멀어서 Ctrl+Z(⌘Z)로도 되돌린다. 입력 칸 안에서는 브라우저 기본 동작을 둔다
+  // 알림 버튼이 '되돌리기'(조건 비교 삭제)여도 같은 단축키로 실행한다
+  const undoAction = toastAction?.label === '되돌리기' ? toastAction : null;
   useEffect(() => {
-    if (!undoState) return;
+    if (!undoState && !undoAction) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       e.preventDefault();
-      undo();
+      if (undoState) undo();
+      else undoAction?.run();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
