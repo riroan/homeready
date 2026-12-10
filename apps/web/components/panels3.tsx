@@ -302,7 +302,7 @@ export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput
     { id: 'registry', when: '계약 전', day: null, title: '등기부등본 확인', detail: '소유자가 매도인과 같은지, 근저당·가압류·가처분·신탁이 있는지 봐요. 계약일과 잔금일에 다시 떼요.' },
     { id: 'building', when: '계약 전', day: null, title: '건축물대장 확인', detail: '위반건축물로 표시되면 대출이 안 나올 수 있어요.' },
     { id: 'deposit', when: '계약일', day: 0, title: '계약금 송금, 계약서 작성', detail: '반드시 등기부상 소유자 명의 계좌로 보내요. 특약에 "대출 불가 시 계약 해제"와 하자 처리, 잔금일을 적어 둬요.' },
-    { id: 'report', when: `계약 후 ${DEAL_RULES.reportDays}일 안`, day: DEAL_RULES.reportDays, title: '거래 신고, 자금조달계획서', detail: `보통 중개사가 신고해요. 규제지역 주택과 비규제 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상 주택은 자금조달계획서와 증빙을 내요.` },
+    { id: 'report', when: `계약 후 ${DEAL_RULES.reportDays}일 안`, day: DEAL_RULES.reportDays, title: '거래 신고, 자금조달계획서', detail: `보통 중개사가 신고해요. 규제지역 주택과 비규제 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상 주택은 자금조달계획서와 증빙을 내요. '돈 마련 → 자금조달계획서'에서 미리 채워 볼 수 있어요.` },
     { id: 'loan', when: '잔금 한 달 전', day: B - 30, title: '대출 신청', detail: '보통 잔금 3~4주 전에 신청해요. 매매계약서, 소득 서류, 재직증명서를 준비해요.' },
     ...(renting
       ? [{ id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 집주인에게 나간다고 알리고, 잔금일에 보증금을 돌려받도록 날짜를 맞춰요. '돈 내는 일정'에 만기일을 넣으면 기한을 알려 줘요.` }]
