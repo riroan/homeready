@@ -159,6 +159,19 @@ test('2026년 12월에는 현행 규칙과 2027년 가정 선택 (지방에서�
   await expect(page.getByText('2026년 하반기 현행 규제 기준')).toBeVisible();
 });
 
+test('잔금일이 새 규칙 기간이면 그 규칙으로 본 대출 한도 차이를 알린다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-20T10:00:00+09:00'));
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', JSON.stringify({ province: 'other', district: '' })));
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '매수 절차' }).click();
+  await page.locator('#ck-contract').fill('2026-12-21');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await expect(page.getByText(/2027년 상반기 가정.* 기준으로 계산(하면 대출 한도가 .+(늘어요|줄어요)|해도 대출 한도는 거의 같아요)/)).toBeVisible();
+});
+
 test('전월세 vs 매수: 전세보증보험료를 전세 비용에 넣고 뺄 수 있다', async ({ page }) => {
   await openWithExample(page);
   await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();

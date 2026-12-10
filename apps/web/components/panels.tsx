@@ -7,6 +7,7 @@ import {
   equityPath,
   findLevers,
   formatManwon as won,
+  getRuleSet,
   getRuleSetById,
   maxAffordablePrice,
   purchaseSchedule,
@@ -205,7 +206,17 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
                   {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
                 </p>
                 {st.id === 'balance' && contract && rulesEnd && isoDate(addDealDays(contract, st.day)) > rulesEnd && (
-                  <p className="text-[13px] text-warn">잔금일은 새 규제 기간에 들어가요. 지금 계산은 {rulesLabel} 기준이고, 대출 심사는 잔금 무렵 규칙을 따라요.</p>
+                  <p className="text-[13px] text-warn">
+                    잔금일은 새 규제 기간에 들어가요. 지금 계산은 {rulesLabel} 기준이고, 대출 심사는 잔금 무렵 규칙을 따라요.
+                    {(() => {
+                      const later = getRuleSet(addDealDays(contract, st.day), true);
+                      if (later.label === rulesLabel) return null;
+                      const diff = calcPurchase(input, later).loan - result.loan;
+                      return Math.abs(diff) < 100
+                        ? ` ${later.label} 기준으로 계산해도 대출 한도는 거의 같아요.`
+                        : ` ${later.label} 기준으로 계산하면 대출 한도가 ${won(Math.abs(diff))} ${diff > 0 ? '늘어요' : '줄어요'}.`;
+                    })()}
+                  </p>
                 )}
                 {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(lateCash)}을 보태요.</p>}
                 {short && (
