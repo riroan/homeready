@@ -201,6 +201,16 @@ test('청약 가점: 예시 값임을 알리고, 바꾼 값은 다시 열어도 
   await expect(note).toHaveCount(0);
 });
 
+test('청약 가점: 집을 판 적이 있으면 판 뒤 무주택 기간만 센다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '청약 가점' }).click();
+  await expect(page.locator('#sub-hy')).toHaveCount(0);
+  await page.getByLabel('예전에 집을 가졌다가 판 적이 있어요').check();
+  await page.locator('#sub-hy').fill('1');
+  await expect(page.getByText('지금 1년 인정, 집을 판 날부터 세어요')).toBeVisible();
+});
+
 test('매수 절차의 계약일을 돈 내는 일정도 쓰고, 주말이면 알린다', async ({ page }) => {
   await openWithExample(page);
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();

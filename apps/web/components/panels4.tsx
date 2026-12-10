@@ -136,8 +136,8 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
 
 /* ───────── 청약 가점 ───────── */
 const SUB_KEY = 'homeready.subscription.v1';
-type SubState = { age: number; married: boolean; marriedYears: number; dependents: number; account: number; spouseAccount: number };
-const SUB_EXAMPLE: SubState = { age: 35, married: true, marriedYears: 3, dependents: 2, account: 7, spouseAccount: 0 };
+type SubState = { age: number; married: boolean; marriedYears: number; dependents: number; account: number; spouseAccount: number; soldBefore: boolean; homelessYears: number };
+const SUB_EXAMPLE: SubState = { age: 35, married: true, marriedYears: 3, dependents: 2, account: 7, spouseAccount: 0, soldBefore: false, homelessYears: 0 };
 
 export function SubscriptionPanel() {
   const [v, setV] = useState<SubState>(SUB_EXAMPLE);
@@ -164,10 +164,19 @@ export function SubscriptionPanel() {
       /* 무시 */
     }
   };
-  const { age, married, marriedYears, dependents, account, spouseAccount } = v;
+  const { age, married, marriedYears, dependents, account, spouseAccount, soldBefore, homelessYears } = v;
   const s = useMemo(
-    () => subscriptionScore({ age, married, marriedYears, dependents, accountYears: account, spouseAccountYears: spouseAccount }),
-    [age, married, marriedYears, dependents, account, spouseAccount],
+    () =>
+      subscriptionScore({
+        age,
+        married,
+        marriedYears,
+        dependents,
+        accountYears: account,
+        spouseAccountYears: spouseAccount,
+        homelessYears: soldBefore ? homelessYears : undefined,
+      }),
+    [age, married, marriedYears, dependents, account, spouseAccount, soldBefore, homelessYears],
   );
   const parts: Array<[string, number, number, string]> = [
     ['무주택 기간', s.homeless, 32, 'bg-brick'],
@@ -175,7 +184,7 @@ export function SubscriptionPanel() {
     ['청약통장', s.account + s.spouseBonus, 17, 'bg-ink/45'],
   ];
   const tips: string[] = [];
-  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정, 미혼이면 만 30세부터 세어요).`);
+  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정, ${soldBefore ? '집을 판 날부터' : '미혼이면 만 30세부터'} 세어요).`);
   if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 올라요.');
   if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해져요.');
   return (
@@ -184,6 +193,18 @@ export function SubscriptionPanel() {
         <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(x) => set('age', Math.max(19, Math.round(x)))} />
         <Check id="sub-married" label="기혼" checked={married} onChange={(x) => set('married', x)} />
         {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" value={marriedYears} step={1} onChange={(x) => set('marriedYears', Math.max(0, Math.round(x)))} />}
+        <Check id="sub-sold" label="예전에 집을 가졌다가 판 적이 있어요" checked={soldBefore} onChange={(x) => set('soldBefore', x)} />
+        {soldBefore && (
+          <NumberInput
+            id="sub-hy"
+            label="판 뒤 무주택으로 지낸 기간"
+            unit="년"
+            value={homelessYears}
+            step={1}
+            onChange={(x) => set('homelessYears', Math.max(0, x))}
+            help={<Help term="판 뒤 무주택 기간">무주택 기간은 마지막 집을 판 날부터 다시 세요. 만 30세(또는 혼인) 전부터 센 기간은 인정되지 않아요.</Help>}
+          />
+        )}
         <NumberInput
           id="sub-dep"
           label="부양가족 수 (본인 제외)"
