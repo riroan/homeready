@@ -48,7 +48,7 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   await expect(page.getByText(/12월 10일 기준\./)).toBeVisible();
   // 핀이 세로로 눌리지 않고 글자 폭만큼 넓다 (iOS에서 '강남구'가 핀 밖으로 삐져나왔다)
   const pin = page.getByRole('button', { name: /^강남구/ });
-  await expect(pin).toHaveText('강남구8,000만');
+  await expect(pin).toHaveText('강남8,000만');
   expect((await pin.boundingBox())!.width).toBeGreaterThan(50);
   await pin.click();
   await page.getByRole('button', { name: /^역삼동/ }).click();

@@ -69,6 +69,11 @@ interface Item {
 }
 /** 카카오 지도 레벨(1 가까움 ~ 14 멂)에 따라 보여 줄 단위 */
 export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ? 'dong' : 'complex');
+/** 지도 라벨: '강남구' → '강남', '성남시 분당구' → '분당', '중구'는 그대로 */
+export const shortName = (n: string) => {
+  const last = n.split(' ').pop()!;
+  return last.length > 2 ? last.replace(/[구시]$/, '') : n.includes(' ') || /시$/.test(last) ? last.replace(/[구시]$/, '') : last;
+};
 /** 처음 보여 주는 곳: 서울 전체 (구 단계) */
 const HOME = { lat: 37.54, lng: 127.0, level: 9 };
 /** 계산기에 다녀와도 보던 곳으로 돌아오게 (탭을 닫으면 잊는다) */
@@ -175,7 +180,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 el.innerHTML = '';
                 const nm = document.createElement('span');
                 nm.className = 'n';
-                nm.textContent = it.name;
+                // 구 단계는 핀이 몰려 있어 짧은 이름 ('강남구' → '강남'), 화면 읽기에는 전체 이름
+                nm.textContent = lv === 'gu' ? shortName(it.name) : it.name;
                 const pr = document.createElement('span');
                 pr.className = 'p';
                 pr.textContent = lv === 'complex' ? (price != null ? short(price) : '—') : it.perPyeong ? short(it.perPyeong) : '—'; // 구·동은 평당가 (지도 아래에 적어 두고 핀은 좁게)

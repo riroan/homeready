@@ -28,7 +28,7 @@ import {
   type Trade,
 } from '@homeready/engine';
 import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
-import { KakaoMarketMap } from './KakaoMarketMap';
+import { KakaoMarketMap, shortName } from './KakaoMarketMap';
 import { CAPITAL_CONTEXT, CAPITAL_MAP, CAPITAL_SEOUL, GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { Help, LineChart, Select, field, labelCls } from './ui';
 
@@ -233,11 +233,6 @@ const CHANGE_PAINT: Array<[string, number]> = [
 const signedPct = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%`;
 type DetailData = { months: number; asOf?: string | null; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
 const BINS = 5;
-/** 지도 라벨: '강남구' → '강남', '성남시 분당구' → '분당', '중구'는 그대로 */
-const shortName = (n: string) => {
-  const last = n.split(' ').pop()!;
-  return last.length > 2 ? last.replace(/[구시]$/, '') : n.includes(' ') || /시$/.test(last) ? last.replace(/[구시]$/, '') : last;
-};
 const CAPITAL_SEOUL_LABEL = { x: 404, y: 300 };
 /** 최근 3개월 평균 ÷ 그 앞 3개월 평균 − 1 (월별 거래가 6달 이상일 때) */
 function recentChange(monthly: MarketSummary['monthly']): number | null {
