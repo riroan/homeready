@@ -297,7 +297,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-[13px] text-mute">찾는 단지가 없어요. 최근 12개월 거래가 있는 서울·경기 규제지역 아파트만 찾아요.</p>
+              <p className="mt-1 text-[13px] text-mute">찾는 단지가 없어요.</p>
             )
           )}
         </form>
