@@ -483,7 +483,7 @@ export default function Calculator() {
     ltv:
       result.ltvPct === 0
         ? '이 지역에서 지금 보유 상태로는 주택구입 목적 주담대가 나오지 않아요.'
-        : `집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나${input.owner !== 'firstTime' ? ' 생애최초 우대(LTV 70~80%) 대상인지,' : ''}${input.region !== 'local' ? ' 비규제지역(지방은 LTV 70%)도' : ' 집값을 낮춘 대안을'} 검토해 보세요.`,
+        : `집값 대비 비율(LTV)이 막고 있어요. 현금을 더 모으거나${input.owner !== 'firstTime' ? ' 생애최초 우대(LTV 70~80%) 대상인지,' : ''}${input.region !== 'local' ? ` 비규제지역(지방은 LTV ${rules.ltv.local.noHome}%)도` : ' 집값을 낮춘 대안을'} 검토해 보세요.`,
     cap: '수도권·규제지역의 시가 구간별 총액 한도가 막고 있어요. 소득이 늘어도 한도는 더 늘지 않아요.',
     dsr: '소득 대비 상환액(DSR)이 막고 있어요. 아래 "한도 늘리기"에서 방법별로 얼마나 늘어나는지 확인해 보세요.',
     budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽이에요.',
@@ -499,13 +499,13 @@ export default function Calculator() {
   }
   if (burden > 40) notes.push({ tone: 'bad', text: '월 상환액이 월소득의 40%를 넘어요. 금리가 오르면 부담이 커져요.' });
   if (result.termYears < input.termYears) notes.push({ tone: 'bad', text: `이 지역 주담대는 만기를 ${result.termYears}년까지만 인정해서 ${result.termYears}년으로 계산했어요.` });
-  if (input.owner === 'firstTime' && input.region !== 'local') notes.push({ tone: 'ok', text: '생애최초 우대 LTV 70%를 적용했어요. 수도권·규제지역은 6개월 안에 전입해야 해요.' });
+  if (input.owner === 'firstTime' && input.region !== 'local') notes.push({ tone: 'ok', text: `생애최초 우대 LTV ${rules.ltv[input.region].firstTime}%를 적용했어요. 수도권·규제지역은 6개월 안에 전입해야 해요.` });
   if (input.owner === 'oneHomeDispose') notes.push({ tone: 'ok', text: '기존 주택을 정해진 기한(보통 6개월) 안에 판다는 조건으로 계산했어요. 규제지역이면 새 집에 6개월 안에 전입해야 해요.' });
   if (input.owner === 'oneHomeDispose' && sale.loanBalance > 0 && input.otherAnnualDebt === 0)
     notes.push({ tone: 'bad', text: `기존 집 대출(${won(sale.loanBalance)})을 새 대출 전에 갚지 않으면 그 원리금도 DSR에 들어가요. 먼저 산다면 '기타 대출 연 원리금'에 넣어 보세요.` });
   if (saleCash > 0) notes.push({ tone: 'ok', text: '기존 집 판 돈을 새 집 잔금 전에 받는다고 보고 계산했어요. 먼저 사고 나중에 팔면 잔금에 쓸 수 없어요.' });
-  if (input.region === 'local' && input.termYears < 40 && result.binding === 'dsr') notes.push({ tone: 'ok', text: '지방 주담대는 만기 40년까지 인정돼요. 만기를 늘리면 DSR 한도가 커져요.' });
-  if (result.creditStressApplied) notes.push({ tone: 'bad', text: '신용대출이 1억을 넘어 신용대출에도 스트레스 금리 1.5%를 더했어요.' });
+  if (input.region === 'local' && input.termYears < rules.maxTermYears.local && result.binding === 'dsr') notes.push({ tone: 'ok', text: `지방 주담대는 만기 ${rules.maxTermYears.local}년까지 인정돼요. 만기를 늘리면 DSR 한도가 커져요.` });
+  if (result.creditStressApplied) notes.push({ tone: 'bad', text: `신용대출이 ${won(rules.creditLoan.stressThreshold)}을 넘어 신용대출에도 스트레스 금리 ${rules.creditLoan.stressRatePct}%를 더했어요.` });
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
   /** 메신저로 보낼 때 링크 앞에 붙는 한 줄 요약 */
@@ -635,8 +635,8 @@ export default function Calculator() {
             <span className={`rounded-full px-2.5 py-0.5 font-bold ${input.region === 'regulated' ? 'bg-brick-soft text-brick' : 'bg-ok/15 text-ok'}`}>{REGION_NAME[input.region]}</span>
             <Help term={REGION_NAME[input.region]}>
               {input.region === 'regulated' && '투기과열지구·조정대상지역. 토지거래허가구역이면 실거주 의무로 전세 끼고 사기 어려워요.'}
-              {input.region === 'metro' && 'LTV 70%, 단 수도권이라 시가별 총액 한도가 적용돼요.'}
-              {input.region === 'local' && 'LTV 70%, 총액 한도 없음, 만기 40년까지 인정.'}
+              {input.region === 'metro' && `LTV ${rules.ltv.metro.noHome}%, 단 수도권이라 시가별 총액 한도가 적용돼요.`}
+              {input.region === 'local' && `LTV ${rules.ltv.local.noHome}%, 총액 한도 없음, 만기 ${rules.maxTermYears.local}년까지 인정.`}
             </Help>
           </div>
 
