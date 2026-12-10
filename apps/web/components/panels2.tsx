@@ -15,6 +15,7 @@ import {
   type PurchaseResult,
   type SaleInput,
   type SaleResult,
+  saleGain,
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput } from './ui';
 import { useDistrictMarket } from './MarketPanel';
@@ -213,7 +214,7 @@ const euroRo = (w: string) => {
 };
 
 /** 받침이 없으면 '를', 있으면 '을' */
-const eulReul = (w: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 === 0 ? '를' : '을');
+export const eulReul = (w: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 === 0 ? '를' : '을');
 
 /* ───────── 갈아타기 (기존 집 매도) ───────── */
 export type SaleField = 'acquisitionCost' | 'holdYears' | 'resideYears';
@@ -286,7 +287,7 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         )}
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
           {/* 취득가가 없으면 차익을, 하나라도 비었으면 세금을 모른다: 0만 대신 '계산 전' */}
-          <Stat k="양도차익" v={isMissing('acquisitionCost') ? '계산 전' : won(Math.max(0, sale.salePrice - sale.acquisitionCost - result.sellBrokerage))} />
+          <Stat k="양도차익" v={isMissing('acquisitionCost') ? '계산 전' : won(saleGain(sale))} />
           <Stat k="양도세 (지방세 포함)" v={missing.length > 0 ? '계산 전' : won(result.totalTax)} strong={missing.length === 0 && result.totalTax > 0} />
           <Stat k="매도 중개보수" v={won(result.sellBrokerage)} />
           <Stat k="대출 상환" v={won(sale.loanBalance)} />

@@ -187,7 +187,8 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   );
   const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
   // 단계마다 그때까지 쓴 현금이 그때 가진 현금을 넘는 만큼 (첫 단계만 보면 뒤의 큰 부족분을 놓친다)
-  const needAt = (st: (typeof s.steps)[number]) => Math.max(0, st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cashEarly : cashAtBalance));
+  // 만원 단위로 반올림해 부동소수 찌꺼기를 '0만 모자라요'로 보이지 않게 한다
+  const needAt = (st: (typeof s.steps)[number]) => Math.max(0, Math.round(st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cashEarly : cashAtBalance)));
   const maxNeed = Math.max(0, ...s.steps.map(needAt));
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -429,7 +430,11 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
 /** reverse: '얼마짜리까지 되나' 결과라 집값이 곧 지금 살 수 있는 값이다 → 목표 집값을 따로 받는다 */
 export function SavingsPanel({ input: base, rules, reverse = false }: { input: PurchaseInput; rules: RuleSet; reverse?: boolean }) {
   // 기본 목표: 지금 최대 매매가보다 30% 비싼 집 (1,000만 단위 올림)
-  const [target, setTarget] = useState(() => Math.ceil((base.price * 1.3) / 1000) * 1000);
+  const defaultTarget = Math.max(1000, Math.ceil((base.price * 1.3) / 1000) * 1000);
+  // 직접 바꾸기 전까지는 최대 매매가를 따라간다 (현금·소득을 바꿔도 목표가 뒤처지지 않게)
+  const [edited, setEdited] = useState<number | null>(null);
+  const target = edited ?? defaultTarget;
+  const setTarget = (v: number) => setEdited(v);
   const input = reverse ? { ...base, price: target } : base;
   // 기본값: 세전 월소득의 30% (10만 단위)
   const [monthly, setMonthly] = useState(() => Math.max(50, Math.round((input.annualIncome / 12) * 0.3 / 10) * 10));
@@ -566,8 +571,7 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
     ['만기', (x) => `${x.s.input.termYears}년`],
     ['기타 대출 연 원리금', (x) => won(x.s.input.otherAnnualDebt)],
   ];
-  if (rows.length > 1)
-    for (const [label, get] of inputRows) if (new Set(rows.map(get)).size > 1) metrics.splice(2, 0, [label, get]);
+  if (rows.length > 1) metrics.splice(2, 0, ...inputRows.filter(([, get]) => new Set(rows.map(get)).size > 1));
   return (
     <div>
       <form

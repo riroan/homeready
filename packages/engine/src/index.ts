@@ -30,7 +30,7 @@ export { savingsPlan, type SavingsPlanInput, type SavingsPlan, type SavingsPoint
 export { TAX_2026, TAX_2027_PROVISIONAL, type TaxRules, type Bracket } from './rules/tax';
 export { POLICY_PRODUCTS, POLICY_VERIFY, type PolicyProduct } from './rules/policy';
 export { checkPolicyLoans, type HouseholdInput, type PolicyCheck } from './policy';
-export { progressive, capitalGainsOnSale, holdingTax, type SaleInput, type SaleResult, type HoldingTaxResult, type HoldingTaxOptions } from './tax';
+export { progressive, capitalGainsOnSale, saleGain, holdingTax, type SaleInput, type SaleResult, type HoldingTaxResult, type HoldingTaxOptions } from './tax';
 export { rentVsBuy, rentFromConversion, type RentVsBuyInput, type RentVsBuyResult } from './rentVsBuy';
 export { readiness, READINESS_STAGES, type Readiness, type ReadinessCheck, type ReadinessStage, type ReadinessOptions } from './readiness';
 export { rateShock, RATE_RESET_YEARS, type RateShock, type RateShockRow } from './rateShock';

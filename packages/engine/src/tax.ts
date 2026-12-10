@@ -46,10 +46,15 @@ export interface SaleResult {
   netProceeds: number;
 }
 
+/** 양도차익 = 매도가 − 취득가 − 매도 중개보수 (세금 계산 전에도 따로 보여 줄 수 있게) */
+export function saleGain(s: Pick<SaleInput, 'salePrice' | 'acquisitionCost'>): number {
+  return Math.max(0, s.salePrice - s.acquisitionCost - brokerageFee(s.salePrice));
+}
+
 export function capitalGainsOnSale(s: SaleInput, rules: TaxRules = TAX_2026): SaleResult {
   const cg = rules.capitalGains;
   const sellBrokerage = brokerageFee(s.salePrice);
-  const gain = Math.max(0, s.salePrice - s.acquisitionCost - sellBrokerage);
+  const gain = saleGain(s);
 
   let exemptFailReason: string | null = null;
   if (s.holdYears < cg.minHoldYears) exemptFailReason = `${cg.minHoldYears}년 이상 보유해야 비과세예요`;

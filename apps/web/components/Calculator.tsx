@@ -29,7 +29,7 @@ import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
 import { CashLadder, ChecklistPanel, DEAL_DATES_EVENT, addDealDays, fmtDealDate, loadDealDates, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
-import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf } from './panels2';
+import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf, eulReul } from './panels2';
 
 type Mode = 'forward' | 'reverse';
 type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'rent' | 'savings' | 'checklist' | 'compare' | 'market';
@@ -513,7 +513,11 @@ export default function Calculator() {
             {
               id: `${Date.now()}`,
               // 같은 이름이 있으면 번호를 붙여 표에서 구분되게 한다
-              name: list.some((x) => x.name === name) ? `${name} (${list.filter((x) => x.name === name || x.name.startsWith(`${name} (`)).length + 1})` : name,
+              name: (() => {
+                let n = name;
+                for (let k = 2; list.some((x) => x.name === n); k++) n = `${name} (${k})`;
+                return n;
+              })(),
               input: effectiveInput, scenario2027, place, province, district, leaseDeposit,
             },
           ],
@@ -1064,7 +1068,7 @@ export default function Calculator() {
               }}
             />
           )}
-          {activeTab === 'subscription' && <SubscriptionPanel knownAge={state.household.age} />}
+          {activeTab === 'subscription' && <SubscriptionPanel knownAge={singleAgeOf(state.household)} />}
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} renting={leaseDeposit > 0} />}
           {activeTab === 'savings' && (
             <>
@@ -1085,10 +1089,16 @@ export default function Calculator() {
                 setToast(`"${s.name}" 조건을 불러왔어요.`, state);
               }}
               onRemove={(id) => {
-                const prev = scenarios;
-                const gone = prev.find((x) => x.id === id);
-                setScenarios(prev.filter((x) => x.id !== id));
-                setToast(`"${gone?.name ?? '조건'}"을 비교 목록에서 지웠어요.`, undefined, { label: '되돌리기', run: () => { setScenarios(prev); setToast('되돌렸어요.'); } });
+                const i = scenarios.findIndex((x) => x.id === id);
+                const gone = scenarios[i];
+                if (!gone) return;
+                setScenarios((l) => l.filter((x) => x.id !== id));
+                // 그사이 새로 저장한 조건은 두고 지운 것만 제자리에 되돌린다
+                const restore = () => {
+                  setScenarios((l) => (l.some((x) => x.id === gone.id) || l.length >= 6 ? l : [...l.slice(0, i), gone, ...l.slice(i)]));
+                  setToast('되돌렸어요.');
+                };
+                setToast(`"${gone.name}"${eulReul(gone.name.replace(/[^가-힣]+$/, '') || '조건')} 비교 목록에서 지웠어요.`, undefined, { label: '되돌리기', run: restore });
               }}
             />
           )}
