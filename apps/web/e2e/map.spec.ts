@@ -144,3 +144,12 @@ test('시세 지도: 단지 이름으로 찾으면 그 단지로 가서 카드�
   await page.getByRole('button', { name: '빌라' }).click();
   await expect(box).toBeHidden();
 });
+
+test('시세 지도: 내 위치를 누르면 그 주변 단지로 간다', async ({ page, context }) => {
+  await mockMap(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.5, longitude: 127.04 });
+  await page.goto('/map');
+  await page.getByRole('button', { name: '내 위치' }).click();
+  await expect(page.getByRole('button', { name: /^가단지 최근 거래/ })).toBeVisible();
+});

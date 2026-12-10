@@ -335,6 +335,26 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
             ← 구 전체 보기
           </button>
         )}
+        {state === 'ok' && !picked && (
+          <button
+            type="button"
+            onClick={() =>
+              navigator.geolocation?.getCurrentPosition(
+                (pos) => {
+                  const k = window.kakao;
+                  if (!k || !mapRef.current) return;
+                  mapRef.current.setCenter(new k.maps.LatLng(pos.coords.latitude, pos.coords.longitude));
+                  mapRef.current.setLevel(5);
+                },
+                () => setNote('위치를 가져오지 못했어요. 브라우저에서 위치 권한을 허용해 주세요.'),
+                { timeout: 8000 },
+              )
+            }
+            className="absolute bottom-2 left-2 z-10 min-h-10 rounded-lg border border-line bg-panel px-3 text-sm font-bold shadow-md"
+          >
+            내 위치
+          </button>
+        )}
         {state === 'ok' && gus.length > 0 && (
           <select
             aria-label="구로 가기"
