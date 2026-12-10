@@ -41,3 +41,27 @@ test('접근성: 다크 모드', async ({ page }) => {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(r.violations.map((v) => `${v.id} ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
 });
+
+test('접근성: 다크 모드 빠른 시작, 빈 필수 칸, 현금 부족 상태', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const scan = async () => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map((v) => `${v.id} ${v.nodes[0]?.target.join(' ')}`);
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  // 첫 방문 빠른 시작 (빈 칸으로 제출해 필수 안내까지 띄운다)
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  expect(await scan()).toEqual([]);
+  await page.evaluate(() => localStorage.setItem('homeready.calculator.v2', '{}'));
+  await page.reload();
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  // 필수 칸을 비워 결과가 멈춘 상태
+  await page.locator('#income').fill('');
+  await page.locator('#rate').focus();
+  expect(await scan()).toEqual([]);
+  // 얼마짜리까지 모드에서 현금이 모자란 상태
+  await page.locator('#income').fill('6000');
+  await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
+  await page.locator('#cash').fill('0');
+  await page.locator('#rate').focus();
+  await expect(page.getByText('현금 부족', { exact: true }).first()).toBeVisible();
+  expect(await scan()).toEqual([]);
+});
