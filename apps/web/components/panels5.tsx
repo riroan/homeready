@@ -602,7 +602,7 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
   return (
     <div>
       <p className="mb-3 text-sm text-mute">
-        은행에서 받은 견적을 넣으면 {years}년 동안 실제로 드는 돈(이자 + 처음 비용 + 그때 갚으면 내는 중도상환수수료)으로 비교해요. 한도를 비워 두면 지금 계산한 대출 {won(result.loan)}, 만기 {result.termYears}년·원리금균등으로 봐요.
+        은행 견적을 {years}년 동안 드는 돈(이자·처음 비용·중도상환수수료)으로 비교해요. 한도를 비우면 지금 계산한 대출 {won(result.loan)}({result.termYears}년 원리금균등)로 봐요.
       </p>
       <div className="mb-4 w-[14em]">
         <NumberInput id="offer-years" label="몇 년 뒤 팔거나 갚을 계획" unit="년" value={years} step={1} onChange={(v) => { const y = Math.max(1, Math.min(30, Math.round(v))); setYears(y); persist(offers, y); }} />
@@ -750,7 +750,7 @@ export function FundingPlanPanel({ input, result, saleCash, leaseDeposit }: { in
             ? `${input.region === 'regulated' ? '규제지역 주택이라' : `${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상 주택이라`} 거래 신고 때(계약 후 ${DEAL_RULES.reportDays}일 안) 자금조달계획서를 내야 해요.`
             : `비규제지역 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 미만 주택은 자금조달계획서를 내지 않아도 돼요. 그래도 돈의 출처를 정리해 두면 대출 상담 때 편해요.`}
         </p>
-        <p className="text-sm text-mute">집값을 어디서 마련하는지 칸별로 나눠 보세요. 주택담보대출과 기존 집 판 돈은 지금 조건으로 채우고, 남는 부분은 예금으로 봐요.</p>
+        <p className="text-sm text-mute">주택담보대출과 기존 집 판 돈은 지금 조건으로 채우고, 남는 부분은 예금으로 봐요.</p>
         {PLAN_FIELDS.map(([k, , label]) => (
           <MoneyInput key={k} id={`plan-${k}`} label={label} value={v(k)} onChange={(x) => set(k, x)} steps={[500, 1000]} />
         ))}
@@ -785,7 +785,7 @@ export function FundingPlanPanel({ input, result, saleCash, leaseDeposit }: { in
           <p className="mt-2 text-sm text-ok">합계가 매매가와 같아요.</p>
         )}
         <p className="mt-3 text-[13px] text-mute">
-          계획서에는 매매가만 적어요. 취득세·중개보수 등 부대비용 {won(result.costs.total)}은 따로 현금이 있어야 해요. 실제 서식에는 지급 방식(계좌이체·대출 승계 등)과 입주 계획(본인 입주 예정일)도 적어요. 칸 이름과 증빙은 거래 신고 시스템 안내에서 다시 확인하세요.
+          계획서에는 매매가만 적어요. 부대비용 {won(result.costs.total)}은 따로 현금이 있어야 해요. 지급 방식·입주 계획·증빙은 거래 신고 시스템에서 확인하세요.
         </p>
       </div>
     </div>
