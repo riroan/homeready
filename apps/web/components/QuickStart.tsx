@@ -79,7 +79,10 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           </div>
         </fieldset>
         <div className="grid content-start gap-2">
-          <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+          <div>
+            <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+            <p className="mt-1 text-[13px] text-mute">예금·적금·주식처럼 바로 쓸 돈만 넣으세요. {owner === 'oneHomeDispose' ? '기존 집 판 돈' : '돌려받을 보증금'}은 아래에서 따로 넣어요.</p>
+          </div>
           {owner === 'oneHomeDispose' ? (
             <div className="grid grid-cols-2 gap-2">
               <MoneyInput id="qs-sale" label="기존 집 시세" value={salePrice} onChange={setSalePrice} steps={[5_000]} />
