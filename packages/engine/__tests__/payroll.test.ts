@@ -1,4 +1,4 @@
-import { PAYROLL_2026, postPurchaseBudget, takeHomePay } from '../src';
+import { DEAL_RULES, PAYROLL_2026, postPurchaseBudget, takeHomePay } from '../src';
 
 describe('월 실수령액 어림 (2026)', () => {
   test('연봉 5,000만: 4대보험 요율대로 빼고, 실수령은 350만 안팎', () => {
@@ -32,5 +32,12 @@ describe('집을 산 뒤 한 달 살림', () => {
   });
   test('모자라면 음수', () => {
     expect(postPurchaseBudget({ takeHome: 200, mortgage: 180, otherDebt: 0, holdingTaxYear: 0, maintenance: 20, living: 100 }).left).toBe(-100);
+  });
+});
+
+describe('거래 절차 기준', () => {
+  test('거래 신고 30일, 비규제 자금조달계획서 6억 이상', () => {
+    expect(DEAL_RULES.reportDays).toBe(30);
+    expect(DEAL_RULES.fundingPlanMinPriceNonRegulated).toBe(60_000);
   });
 });
