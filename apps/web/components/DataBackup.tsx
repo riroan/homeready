@@ -12,6 +12,7 @@ export const STORAGE_KEYS = [
   'homeready.watch.v1',
   'homeready.market.v1',
   'homeready.subscription.v1',
+  'homeready.holding.v1',
 ] as const;
 
 interface Backup {

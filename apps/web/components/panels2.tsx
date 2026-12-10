@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   annualPayment,
   checkPolicyLoans,
@@ -238,11 +238,34 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
 }
 
 /* ───────── 보유 비용 ───────── */
+const HOLDING_KEY = 'homeready.holding.v1';
 export function HoldingPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
   const [ratio, setRatio] = useState(TAX_2026.assessedRatioPct);
   const [mgmt, setMgmt] = useState(25);
-  const [age, setAge] = useState(40);
-  const [hold, setHold] = useState(0);
+  const [age, setAgeRaw] = useState(40);
+  const [hold, setHoldRaw] = useState(0);
+  // 나이·보유 기간은 기기에 저장하고, 없으면 청약 가점에 넣은 나이를 쓴다
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HOLDING_KEY) ?? 'null') as { age?: number; hold?: number } | null;
+      const sub = JSON.parse(localStorage.getItem('homeready.subscription.v1') ?? 'null') as { age?: number } | null;
+      const a = saved?.age ?? sub?.age;
+      if (typeof a === 'number') setAgeRaw(a);
+      if (typeof saved?.hold === 'number') setHoldRaw(saved.hold);
+    } catch {
+      /* 무시 */
+    }
+  }, []);
+  const save = (patch: { age?: number; hold?: number }) => {
+    try {
+      const prev = JSON.parse(localStorage.getItem(HOLDING_KEY) ?? '{}') as object;
+      localStorage.setItem(HOLDING_KEY, JSON.stringify({ ...prev, ...patch }));
+    } catch {
+      /* 무시 */
+    }
+  };
+  const setAge = (v: number) => { setAgeRaw(v); save({ age: v }); };
+  const setHold = (v: number) => { setHoldRaw(v); save({ hold: v }); };
   // 2027년이 되면 2027년 기준을 기본으로 (보유세는 6월 1일 소유자에게 매기므로 지금 사면 첫 보유세는 2027년분)
   const [y2027, setY2027] = useState(() => new Date().getFullYear() >= 2027);
   const [resident, setResident] = useState(true);
