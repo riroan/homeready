@@ -764,7 +764,8 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         </div>
         {view === 'kakao' && kakaoJsKey ? (
           <div className="mt-3">
-            <KakaoMarketMap jsKey={kakaoJsKey} type={houseType} maxPrice={maxPrice} onUsePrice={onUsePrice} />
+            {/* 카카오 지도를 못 불러오면 구별 색칠 지도로 바꾼다 */}
+            <KakaoMarketMap jsKey={kakaoJsKey} type={houseType} maxPrice={maxPrice} onUsePrice={onUsePrice} onSdkError={() => setView('svg')} />
           </div>
         ) : (
         <>

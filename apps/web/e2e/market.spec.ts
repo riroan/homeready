@@ -477,3 +477,16 @@ test('실거래가: 같은 단지 매매가 없는 전세는 구 전세가율로
   await expect(page.getByText(/같은 단지 매매가가 없어 구 전세가율 55%로 어림한 매매가 /)).toBeVisible();
   await expect(page.locator('#price')).not.toHaveValue('90000');
 });
+
+test('카카오 지도를 못 불러오면 구별 색칠 지도로 바꾼다', async ({ page }) => {
+  await mockMarket(page);
+  await page.route('**/api/market/status', (r) => r.fulfill({ json: { available: true, kakaoJsKey: 'test' } }));
+  await page.route('https://dapi.kakao.com/**', (r) => r.abort());
+  await page.addInitScript(() => { if (!localStorage.getItem('homeready.calculator.v2')) localStorage.setItem('homeready.calculator.v2', '{}'); });
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  await expect(page.getByRole('group', { name: '지도 종류' }).getByRole('button', { name: '구별 색칠' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('지도를 불러오지 못했어요')).toBeHidden();
+});

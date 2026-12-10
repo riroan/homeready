@@ -103,7 +103,7 @@ function getItems(url: string) {
   return p;
 }
 
-export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean }) {
+export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false, onSdkError }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean; /** 카카오 SDK를 못 불러왔을 때 (도메인 미등록·차단 등) */ onSdkError?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KMap | null>(null);
   const overlays = useRef<KOverlay[]>([]);
@@ -117,6 +117,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const latest = useRef({ type, maxPrice });
   latest.current = { type, maxPrice };
   const refresh = useRef<() => void>(() => {});
+  const onSdkErrorRef = useRef(onSdkError);
+  onSdkErrorRef.current = onSdkError;
   const card = useRef<HTMLDivElement>(null);
   // 단지 이름 검색 (아파트만: 빌라는 단지 좌표가 없다)
   const [q, setQ] = useState('');
@@ -233,7 +235,11 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         k.maps.event.addListener(map, 'idle', () => refresh.current());
         refresh.current();
       },
-      () => alive && setState('error'),
+      () => {
+        if (!alive) return;
+        setState('error');
+        onSdkErrorRef.current?.();
+      },
     );
     return () => {
       alive = false;
