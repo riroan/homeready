@@ -371,7 +371,9 @@ const GUIDE: Array<[string, string]> = [
 export function GuideSection() {
   return (
     <section aria-labelledby="guide-h" className="rounded-2xl border border-line bg-panel p-5 print:hidden">
-      <h2 id="guide-h" className="text-lg font-bold">알아 두면 좋은 것</h2>
+      {/* 용어 사전처럼 접어 둔다 (도구 아래가 길어지지 않게) */}
+      <details>
+      <summary id="guide-h" className="flex min-h-11 cursor-pointer items-center text-lg font-bold">알아 두면 좋은 것 ({GUIDE.length}개)</summary>
       <div className="mt-2 grid gap-x-8 lg:grid-cols-2">
         {GUIDE.map(([q, a]) => (
           <details key={q} className="group border-b border-line">
@@ -383,6 +385,7 @@ export function GuideSection() {
           </details>
         ))}
       </div>
+      </details>
     </section>
   );
 }
