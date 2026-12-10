@@ -374,8 +374,8 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
           ['총이자', won(a.totalInterest)],
           ['첫 달 ÷ 월소득', `${monthlyIncome > 0 ? ((a.firstMonthly / monthlyIncome) * 100).toFixed(0) : 0}%`],
         ].map(([k, v]) => (
-          <div key={k} className="border-t-2 border-ink pt-1.5">
-            <b className="num block text-xl">{v}</b>
+          <div key={k} className="rounded-xl bg-stone/70 px-2.5 py-2.5 sm:px-3">
+            <b className="num block text-lg sm:text-xl">{v}</b>
             <span className="text-[13px] text-mute">{k}</span>
           </div>
         ))}

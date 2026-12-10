@@ -197,8 +197,8 @@ export function PrepayPanel({ input, result }: { input: PurchaseInput; result: P
               ['아낀 이자', won(x.baseTotalInterest - x.totalInterest)],
               ['중도상환수수료', won(x.fees)],
             ].map(([k, v]) => (
-              <div key={k} className="border-t-2 border-ink pt-1.5">
-                <b className="num block text-xl">{v}</b>
+              <div key={k} className="rounded-xl bg-stone/70 px-2.5 py-2.5 sm:px-3">
+                <b className="num block text-lg sm:text-xl">{v}</b>
                 <span className="text-[13px] text-mute">{k}</span>
               </div>
             ))}

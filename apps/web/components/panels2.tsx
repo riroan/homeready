@@ -31,8 +31,8 @@ const Check = ({ id, label, checked, onChange }: { id: string; label: string; ch
 );
 
 const Stat = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => (
-  <div className="border-t-2 border-ink pt-1.5">
-    <b className={`num block text-xl ${strong ? 'text-brick' : ''}`}>{v}</b>
+  <div className="rounded-xl bg-stone/70 px-2.5 py-2.5 sm:px-3">
+    <b className={`num block text-lg sm:text-xl ${strong ? 'text-brick' : ''}`}>{v}</b>
     <span className="text-[13px] text-mute">{k}</span>
   </div>
 );
