@@ -34,7 +34,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 실행 이미지는 ARM 서버용. 빌드는 amd64 에서 하고 마지막 단계만 arm64 로 만든다 (Dockerfile 참고)
+      # 웹은 ARM 서버, 새벽 배치 CronJob은 amd64 cron 노드에서 돈다. 빌드는 amd64 에서 한 번 하고 마지막 단계만 두 아키텍처로 만든다 (Dockerfile 참고)
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -53,7 +53,7 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
-          platforms: linux/arm64
+          platforms: linux/arm64,linux/amd64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.ref_name }}
           # 저장소 변수 SITE_URL (예: https://homeready.example.com). 없으면 빈 값
