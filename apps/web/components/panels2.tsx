@@ -139,7 +139,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           ) : (
             <>
               지금 조건으로는 받을 수 있는 정책대출이 없어요.
-              {!newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 정책대출 대신 위 일반 주담대 결과를 기준으로 보세요.'}
+              {household.single ? ' 아래에서 미혼 단독세대주 기준(나이·집값·면적)을 확인해 보세요.' : !newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 정책대출 대신 위 일반 주담대 결과를 기준으로 보세요.'}
             </>
           )}
         </p>
@@ -214,7 +214,13 @@ const euroRo = (w: string) => {
 };
 
 /** 받침이 없으면 '를', 있으면 '을' */
-export const eulReul = (w: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 === 0 ? '를' : '을');
+export const eulReul = (w: string) => {
+  // 끝의 괄호·공백은 빼고 본다. 숫자는 읽는 소리로 (2 → 이 → 를)
+  const t = w.replace(/[)\s]+$/, '');
+  const last = t.at(-1) ?? '';
+  if (/\d/.test(last)) return '2459'.includes(last) ? '를' : '을';
+  return (last.charCodeAt(0) - 0xac00) % 28 === 0 ? '를' : '을';
+};
 
 /* ───────── 갈아타기 (기존 집 매도) ───────── */
 export type SaleField = 'acquisitionCost' | 'holdYears' | 'resideYears';

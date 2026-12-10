@@ -18,7 +18,7 @@ import {
 } from '@homeready/engine';
 import { Help, LineChart, MoneyInput, NumberInput } from './ui';
 
-const RATE_TYPE_NAME = { variable: '변동형', mixed: '혼합형', periodic: '주기형', fixed: '고정형' } as const;
+export const RATE_TYPE_NAME = { variable: '변동형', mixed: '혼합형', periodic: '주기형', fixed: '고정형' } as const;
 
 /* ───────── 자산 준비 단계 ───────── */
 export function ReadinessStrip({ r, onGo, policyRelevant = true, maxPrice, onForward }: { r: Readiness; onGo: (tab: 'savings' | 'levers' | 'checklist' | 'policy') => void; /** 정책대출이 의미 있는 조건(무주택, 9억 이하)인지 */ policyRelevant?: boolean; /** '얼마짜리까지' 모드면 그 최대 매매가 (이 단계는 그 집값 기준이라 늘 살 수 있음으로 나온다) */ maxPrice?: number; onForward?: () => void }) {

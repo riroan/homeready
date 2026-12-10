@@ -487,6 +487,8 @@ test('돈 내는 일정: 갈아타기에서 먼저 사면 판 돈을 빼고 본�
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  // 팔고 사더라도 판 돈은 기존 집 잔금 때 들어오니 계약금은 따로 마련해야 한다
+  await expect(page.getByText(/기존 집 판 돈은 그 집 잔금 때 들어와요/).first()).toBeVisible();
   await page.getByLabel(/먼저 사고 나중에 팔기/).check();
   await expect(page.getByText('먼저 사면 판 돈이 아직 없어요.')).toBeVisible();
   // 계약금만이 아니라 잔금 단계의 큰 부족분도 보인다

@@ -1097,8 +1097,10 @@ export default function Calculator() {
                 const restore = () => {
                   setScenarios((l) => (l.some((x) => x.id === gone.id) || l.length >= 6 ? l : [...l.slice(0, i), gone, ...l.slice(i)]));
                   setToast('되돌렸어요.');
+                  // 알림 버튼이 사라지니 되살린 조건의 삭제 버튼으로 포커스를 옮긴다
+                  setTimeout(() => document.querySelector<HTMLElement>(`[data-remove="${gone.id}"]`)?.focus(), 50);
                 };
-                setToast(`"${gone.name}"${eulReul(gone.name.replace(/[^가-힣]+$/, '') || '조건')} 비교 목록에서 지웠어요.`, undefined, { label: '되돌리기', run: restore });
+                setToast(`"${gone.name}"${eulReul(gone.name)} 비교 목록에서 지웠어요.`, undefined, { label: '되돌리기', run: restore });
               }}
             />
           )}

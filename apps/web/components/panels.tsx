@@ -22,7 +22,7 @@ import {
   type RuleSet,
 } from '@homeready/engine';
 import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
-import { addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
+import { RATE_TYPE_NAME, addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
 // 보유세는 6월 1일 소유자에게 매긴다: 5월 중순~6월 1일 잔금이면 알려 준다
 // 몇 년 뒤 추정치는 100만 원 단위로
@@ -180,7 +180,9 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   const usableLate = leaseLate ? 0 : lateCash;
   // 잔금일에 쓸 수 있는 현금 (보증금을 잔금 뒤에 받으면 뺀다), 계약금·중도금 때 쓸 수 있는 현금
   const cashAtBalance = cash - (leaseLate ? lateCash : 0);
-  const cashEarly = cash - lateCash;
+  // 기존 집 판 돈도 그 집 잔금 때 들어오니 새 집 계약금·중도금에는 못 쓴다고 본다 (먼저 사면 이미 뺐다)
+  const saleLate = buyFirst ? 0 : saleCash;
+  const cashEarly = cash - lateCash - saleLate;
   const s = useMemo(
     () => purchaseSchedule(result, cashAtBalance, { depositPct, middlePct, middleDays: Math.round(balanceDays / 2), balanceDays }, usableLate),
     [result, cashAtBalance, depositPct, middlePct, balanceDays, usableLate],
@@ -289,6 +291,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
                   <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
                     여기까지 현금이 {won(need)} 모자라요.
                     {usableLate > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
+                    {saleLate > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 기존 집 판 돈은 그 집 잔금 때 들어와요. 기존 집 매수인에게 받는 계약금이나 다른 현금으로 내야 해요.'}
                   </p>
                 )}
               </li>
@@ -427,14 +430,27 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
 }
 
 /* ───────── 저축 로드맵 ───────── */
+const SAVINGS_TARGET_KEY = 'homeready.savingsTarget.v1';
 /** reverse: '얼마짜리까지 되나' 결과라 집값이 곧 지금 살 수 있는 값이다 → 목표 집값을 따로 받는다 */
 export function SavingsPanel({ input: base, rules, reverse = false }: { input: PurchaseInput; rules: RuleSet; reverse?: boolean }) {
   // 기본 목표: 지금 최대 매매가보다 30% 비싼 집 (1,000만 단위 올림)
   const defaultTarget = Math.max(1000, Math.ceil((base.price * 1.3) / 1000) * 1000);
   // 직접 바꾸기 전까지는 최대 매매가를 따라간다 (현금·소득을 바꿔도 목표가 뒤처지지 않게)
+  // 직접 넣은 목표는 저장해 탭을 옮기거나 새로고침해도 남긴다
   const [edited, setEdited] = useState<number | null>(null);
+  useEffect(() => {
+    const v = Number(localStorage.getItem(SAVINGS_TARGET_KEY));
+    if (Number.isFinite(v) && v > 0) setEdited(v);
+  }, []);
   const target = edited ?? defaultTarget;
-  const setTarget = (v: number) => setEdited(v);
+  const setTarget = (v: number) => {
+    setEdited(v);
+    try {
+      localStorage.setItem(SAVINGS_TARGET_KEY, String(v));
+    } catch {
+      /* 무시 */
+    }
+  };
   const input = reverse ? { ...base, price: target } : base;
   // 기본값: 세전 월소득의 30% (10만 단위)
   const [monthly, setMonthly] = useState(() => Math.max(50, Math.round((input.annualIncome / 12) * 0.3 / 10) * 10));
@@ -570,6 +586,11 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
     ['금리', (x) => `${x.s.input.ratePct}%`],
     ['만기', (x) => `${x.s.input.termYears}년`],
     ['기타 대출 연 원리금', (x) => won(x.s.input.otherAnnualDebt)],
+    ['금리 유형', (x) => RATE_TYPE_NAME[x.s.input.rateType]],
+    ['대출 기관', (x) => (x.s.input.lender === 'bank' ? '은행' : '2금융권')],
+    ['신용대출 잔액', (x) => won(x.s.input.creditBalance)],
+    ['전용 85㎡ 초과', (x) => (x.s.input.over85 ? '예' : '아니요')],
+    ['이사·수리비', (x) => won(x.s.input.movingCost ?? 0)],
   ];
   if (rows.length > 1) metrics.splice(2, 0, ...inputRows.filter(([, get]) => new Set(rows.map(get)).size > 1));
   return (
@@ -595,7 +616,7 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
         <p className="text-mute">조건을 바꿔 가며 저장하면 여기에 나란히 비교돼요.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] border-collapse text-sm">
+          <table className={`w-full border-collapse text-sm ${rows.length > 1 ? 'min-w-[480px]' : ''}`}>
             {rows.length > 1 && (
               <caption className="caption-bottom pt-2 text-left text-[13px] text-mute">
                 빨간 굵은 글씨는 조건 중 가장 유리한 값이에요.<span className="sm:hidden"> 옆으로 밀면 다른 조건도 보여요 →</span>
