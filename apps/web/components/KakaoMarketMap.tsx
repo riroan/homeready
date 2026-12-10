@@ -17,6 +17,7 @@ interface KMap {
   getBounds(): { getSouthWest(): KLatLng; getNorthEast(): KLatLng };
   setLevel(l: number, o?: { anchor?: KLatLng }): void;
   setCenter(c: KLatLng): void;
+  getCenter(): KLatLng;
   relayout(): void;
   addControl(c: object, pos: number): void;
 }
@@ -70,6 +71,16 @@ interface Item {
 export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ? 'dong' : 'complex');
 /** 처음 보여 주는 곳: 서울 전체 (구 단계) */
 const HOME = { lat: 37.54, lng: 127.0, level: 9 };
+/** 계산기에 다녀와도 보던 곳으로 돌아오게 (탭을 닫으면 잊는다) */
+const VIEW_KEY = 'homeready.map.view';
+function savedView(): typeof HOME {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null') as typeof HOME | null;
+    return v && [v.lat, v.lng, v.level].every(Number.isFinite) ? v : HOME;
+  } catch {
+    return HOME;
+  }
+}
 const short = (v: number) => (v >= 10_000 ? `${(v / 10_000).toFixed(v >= 100_000 ? 0 : 1)}억` : `${Math.round(v / 100) / 10}천`);
 
 const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean; updatedAt?: string | null }>>();
@@ -109,13 +120,18 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
     loadSdk(jsKey).then(
       (k) => {
         if (!alive || !box.current) return;
-        const map = new k.maps.Map(box.current, { center: new k.maps.LatLng(HOME.lat, HOME.lng), level: HOME.level });
+        const start = savedView();
+        const map = new k.maps.Map(box.current, { center: new k.maps.LatLng(start.lat, start.lng), level: start.level });
         // 휠·핀치 말고도 버튼으로 확대·축소할 수 있게
         map.addControl(new k.maps.ZoomControl(), k.maps.ControlPosition.RIGHT);
         mapRef.current = map;
         let seq = 0;
         refresh.current = () => {
           const zoom = map.getLevel();
+          const c = map.getCenter();
+          try {
+            sessionStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.getLat(), lng: c.getLng(), level: zoom }));
+          } catch {}
           const lv = levelFor(zoom);
           const b = map.getBounds();
           const sw = b.getSouthWest();

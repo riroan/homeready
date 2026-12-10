@@ -12,6 +12,7 @@ window.kakao = { maps: {
     this.getBounds = () => ({ getSouthWest: () => new window.kakao.maps.LatLng(37.4, 126.8), getNorthEast: () => new window.kakao.maps.LatLng(37.7, 127.2) });
     this.setLevel = (l) => { lv = l; ls.forEach((f) => setTimeout(f)); };
     this.setCenter = () => {}; this.relayout = () => {}; this.addControl = () => {};
+    this.getCenter = () => o.center;
   },
   CustomOverlay: function (o) { this.setMap = (m) => { if (m) m._layer.appendChild(o.content); else o.content.remove(); }; },
   event: { addListener(m, e, cb) { m._ls.push(cb); } },
@@ -82,4 +83,16 @@ test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 �
   await page.getByRole('navigation', { name: '화면' }).getByRole('link', { name: '시세 지도' }).click();
   await expect(page.getByText(/최대 매매가 \d[\d억,만 ]*원 안이면 초록색이에요/)).toBeVisible();
   await expect(page.getByText(/초록색은 중위 거래가가 내 최대 매매가 안인 곳이에요/)).toBeVisible();
+});
+
+test('시세 지도: 계산기에 다녀와도 보던 확대 단계로 돌아온다', async ({ page }) => {
+  await mockMap(page);
+  await page.goto('/map');
+  await page.getByRole('button', { name: /^강남구/ }).click();
+  await page.getByRole('button', { name: /^역삼동/ }).click();
+  await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
+  await page.getByRole('button', { name: '이 값으로 살 수 있나 보기' }).click();
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^가단지 최근 거래/ })).toBeVisible();
 });
