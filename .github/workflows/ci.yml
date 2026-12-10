@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # ubuntu-latest(26.04)에서는 playwright --with-deps가 폰트 패키지를 못 찾아 실패한다
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
