@@ -821,3 +821,11 @@ test('자금조달계획서: 대출과 예금으로 매매가를 맞추고, 넣�
   await page.locator('#plan-family').blur();
   await expect(page.getByText(/합계가 매매가보다 .+ 많아요/)).toBeVisible();
 });
+
+test('협상 포인트: 9억 집은 경계 바로 아래로 맞추면 부대비용이 줄어든다고 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('button', { name: '이 집 살 수 있나', exact: true }).click();
+  await page.locator('#price').fill('90000');
+  await page.locator('#price').blur();
+  await expect(page.getByText(/협상 포인트: .+ 낮춰 8억 9,999만 \(경계 바로 아래\)로 맞추면 .+ 줄어요/)).toBeVisible();
+});

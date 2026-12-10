@@ -14,6 +14,7 @@ import {
   leaseTiming,
   type RuleSet,
   maxAffordablePrice,
+  priceCliffs,
   readiness,
   PROVINCES,
   regionOf,
@@ -491,7 +492,7 @@ export default function Calculator() {
     budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽이에요.',
   };
 
-  const notes: Array<{ tone: 'ok' | 'bad'; text: string }> = [];
+  const notes: Array<{ tone: 'ok' | 'bad' | 'tip'; text: string }> = [];
   if (mode === 'forward') {
     notes.push(
       result.cashGap >= 0
@@ -508,6 +509,12 @@ export default function Calculator() {
   if (saleCash > 0) notes.push({ tone: 'ok', text: '기존 집 판 돈을 새 집 잔금 전에 받는다고 보고 계산했어요. 먼저 사고 나중에 팔면 잔금에 쓸 수 없어요.' });
   if (input.region === 'local' && input.termYears < rules.maxTermYears.local && result.binding === 'dsr') notes.push({ tone: 'ok', text: `지방 주담대는 만기 ${rules.maxTermYears.local}년까지 인정돼요. 만기를 늘리면 DSR 한도가 커져요.` });
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: `신용대출이 ${won(rules.creditLoan.stressThreshold)}을 넘어 신용대출에도 스트레스 금리 ${rules.creditLoan.stressRatePct}%를 더했어요.` });
+  // 조금만 깎으면 대출 한도·부대비용이 계단식으로 바뀌는 경계 (협상 포인트)
+  if (mode === 'forward' && input.price > 0)
+    for (const c of priceCliffs(input, rules).slice(0, 2)) {
+      const what = [c.loanJump > 1 && `대출 한도가 ${won(c.loanJump)} 늘고`, c.costJump > 1 && `취득세·중개보수 등이 ${won(c.costJump)} 줄어`].filter(Boolean).join(' ');
+      notes.push({ tone: 'tip', text: `협상 포인트: ${won(c.drop)} 낮춰 ${won(c.price)}${c.price % 10_000 === 9_999 ? ' (경계 바로 아래)' : ' 이하'}로 맞추면 ${what} 필요한 현금이 ${won(c.cashSaved)} 줄어요.` });
+    }
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
   /** 메신저로 보낼 때 링크 앞에 붙는 한 줄 요약 */
@@ -894,6 +901,13 @@ export default function Calculator() {
                 ))}
             </div>
           )}
+          {notes
+            .filter((n) => n.tone === 'tip')
+            .map((n) => (
+              <p key={n.text} className="mt-2 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">
+                {n.text}
+              </p>
+            ))}
           {notes.some((n) => n.tone === 'ok') && (
             <p className="mt-2 flex items-center gap-0.5 text-[13px] text-mute">
               계산에 반영한 조건 {notes.filter((n) => n.tone === 'ok').length}가지

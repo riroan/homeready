@@ -746,16 +746,16 @@ export function FundingPlanPanel({ input, result, saleCash, leaseDeposit }: { in
               <th colSpan={2} className="py-1.5 text-left text-[13px] text-mute">자기자금 {won(own)}</th>
             </tr>
             {row('금융기관 예금액', deposit, deposit > myDeposit ? `내 예금(${won(myDeposit)})보다 ${won(deposit - myDeposit)} 많아요. 다른 칸을 채우거나 대출을 늘려야 해요.` : '예금 잔액증명서')}
-            {v('stock') > 0 && row('주식·채권 매각대금', v('stock'))}
-            {v('gift') > 0 && row('증여·상속', v('gift'))}
-            {v('otherCash') > 0 && row('현금 등 그 밖의 자금', v('otherCash'))}
+            {v('stock') > 0 && row('주식·채권 매각대금', v('stock'), PLAN_FIELDS.find(([x]) => x === 'stock')![3])}
+            {v('gift') > 0 && row('증여·상속', v('gift'), PLAN_FIELDS.find(([x]) => x === 'gift')![3])}
+            {v('otherCash') > 0 && row('현금 등 그 밖의 자금', v('otherCash'), PLAN_FIELDS.find(([x]) => x === 'otherCash')![3])}
             {disposal > 0 && row('부동산 처분대금 등', disposal, '기존 집 판 돈·돌려받을 보증금. 매매계약서·임대차계약서')}
             <tr className="border-b-2 border-ink">
               <th colSpan={2} className="pt-3 pb-1.5 text-left text-[13px] text-mute">차입금 등 {won(borrowed)}</th>
             </tr>
             {row('주택담보대출', result.loan, '지금 계산한 대출')}
-            {v('credit') > 0 && row('신용대출', v('credit'))}
-            {v('otherLoan') > 0 && row('그 밖의 대출', v('otherLoan'))}
+            {v('credit') > 0 && row('신용대출', v('credit'), PLAN_FIELDS.find(([x]) => x === 'credit')![3])}
+            {v('otherLoan') > 0 && row('그 밖의 대출', v('otherLoan'), PLAN_FIELDS.find(([x]) => x === 'otherLoan')![3])}
             {v('family') > 0 && row('그 밖의 차입금', v('family'), '가족 간 차용은 차용증과 이자 지급 기록이 없으면 증여로 볼 수 있어요')}
             {row('합계', total, undefined, true)}
           </tbody>
