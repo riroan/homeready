@@ -87,7 +87,7 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
             value={loanRate}
             step={0.5}
             onChange={(v) => setLoanRate(Math.max(0, v))}
-            help={<Help term="가족 간 차용">세법상 적정이자율 {GIFT_2026.loan.appropriateRatePct}%와 실제 이자의 차이가 1년에 1천만 원 미만이면 증여로 보지 않아요. 차용증을 쓰고 이자를 실제로 계좌이체해야 인정받기 쉬워요.</Help>}
+            help={<Help term="가족 간 차용">세법상 적정이자율 {GIFT_2026.loan.appropriateRatePct}%와 실제 이자의 차이가 1년에 1,000만 원 미만이면 증여로 보지 않아요. 차용증을 쓰고 이자를 실제로 계좌이체해야 인정받기 쉬워요.</Help>}
           />
         )}
       </div>
@@ -117,7 +117,7 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
             <p className={`border-l-[3px] px-3 py-1.5 ${over ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`}>
               {over
                 ? `이자율 ${loanRate}%로 ${won(loanPart)}을 빌리면 1년 이자 차이가 ${won(l.gap)}이라 그만큼 매년 증여로 봐요. 이 이자율이면 ${won(loanInfo0.safeMax === Infinity ? loanPart : loanInfo0.safeMax)}까지가 안전해요.`
-                : `1년 이자 차이 ${won(l.gap)}이 1천만 원 미만이라 증여로 보지 않아요.${loanInfo0.safeMax !== Infinity ? ` 이 이자율이면 ${won(loanInfo0.safeMax)}까지 빌릴 수 있어요.` : ''} 차용증, 이자 이체 기록, 원금 상환 계획을 남겨 두세요.`}
+                : `1년 이자 차이 ${won(l.gap)}이 1,000만 원 미만이라 증여로 보지 않아요.${loanInfo0.safeMax !== Infinity ? ` 이 이자율이면 ${won(loanInfo0.safeMax)}까지 빌릴 수 있어요.` : ''} 차용증, 이자 이체 기록, 원금 상환 계획을 남겨 두세요.`}
             </p>
           )}
         </div>

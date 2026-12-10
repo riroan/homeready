@@ -251,7 +251,7 @@ export function saveDealDates(patch: { contract?: string; balanceDays?: number; 
 }
 export { addDays as addDealDays, fmt as fmtDealDate, isWeekend };
 
-export function ChecklistPanel({ input }: { input: PurchaseInput }) {
+export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput; /** 돌려받을 전·월세 보증금이 있는지 (없으면 보증금·이사 날짜 항목을 뺀다) */ renting?: boolean }) {
   const [contract, setContract] = useState('');
   const [balanceDays, setBalanceDays] = useState(DEFAULT_SCHEDULE.balanceDays);
   const [done, setDone] = useState<Record<string, boolean>>({});
@@ -293,7 +293,9 @@ export function ChecklistPanel({ input }: { input: PurchaseInput }) {
     { id: 'deposit', when: '계약일', day: 0, title: '계약금 송금, 계약서 작성', detail: '반드시 등기부상 소유자 명의 계좌로 보내요. 특약에 "대출 불가 시 계약 해제"와 하자 처리, 잔금일을 적어 둬요.' },
     { id: 'report', when: '계약 후 30일 안', day: 30, title: '거래 신고, 자금조달계획서', detail: '보통 중개사가 신고해요. 규제지역 주택과 비규제 6억 이상 주택은 자금조달계획서와 증빙을 내요.' },
     { id: 'loan', when: '잔금 한 달 전', day: B - 30, title: '대출 신청', detail: '보통 잔금 3~4주 전에 신청해요. 매매계약서, 소득 서류, 재직증명서를 준비해요.' },
-    { id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: '전세라면 집주인에게 미리 알려 잔금일에 보증금을 돌려받도록 해요.' },
+    ...(renting
+      ? [{ id: 'jeonse', when: '잔금 한 달 전', day: B - 30, title: '지금 사는 집 보증금·이사 날짜 맞추기', detail: '만기 2개월 전까지 집주인에게 나간다고 알리고, 잔금일에 보증금을 돌려받도록 날짜를 맞춰요. \'돈 내는 일정\'에 만기일을 넣으면 기한을 알려 줘요.' }]
+      : []),
     { id: 'balance', when: '잔금일', day: B, title: '잔금, 대출 실행, 소유권 이전 등기', detail: '법무사가 등기와 취득세 납부를 같이 처리하는 경우가 많아요. 관리비·공과금을 정산해요.' },
     { id: 'move', when: '잔금 후 14일 안', day: B + 14, title: '전입신고', detail: '이사 후 14일 안에 주민센터나 정부24에서 해요.' },
     { id: 'tax', when: '잔금 후 60일 안', day: B + 60, title: '취득세 신고·납부', detail: '등기 때 냈다면 끝이에요. 생애최초 감면을 받았다면 3년 안에 팔거나 임대하면 감면분을 추징당할 수 있어요. 전입 기한 등 세부 요건은 신고할 때 구청에서 확인하세요.' },

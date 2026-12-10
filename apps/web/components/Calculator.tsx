@@ -944,7 +944,7 @@ export default function Calculator() {
             />
           )}
           {activeTab === 'subscription' && <SubscriptionPanel />}
-          {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} />}
+          {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} renting={leaseDeposit > 0} />}
           {activeTab === 'savings' && (
             <>
               <SavingsPanel input={effectiveInput} rules={rules} />

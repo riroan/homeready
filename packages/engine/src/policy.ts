@@ -36,7 +36,13 @@ export interface PolicyCheck {
   ltvPct: number;
 }
 
-const won = (m: number) => (m >= 10_000 ? `${m / 10_000}억` : `${m.toLocaleString('ko-KR')}만`);
+/** 화면 표기와 같은 '5억 1,100만' 꼴 */
+const won = (m: number) => {
+  const eok = Math.floor(m / 10_000);
+  const man = Math.round(m % 10_000);
+  if (!eok) return `${man.toLocaleString('ko-KR')}만`;
+  return man ? `${eok}억 ${man.toLocaleString('ko-KR')}만` : `${eok}억`;
+};
 
 export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
   const firstTime = h.owner === 'firstTime';
