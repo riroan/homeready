@@ -40,7 +40,7 @@ export { giftTax, familyLoan, subscriptionScore, type GiftInput, type GiftResult
 export { refinance, type RefinanceInput, type RefinanceResult } from './refinance';
 export {
   LAWD_CODES, parseTradesXml, summarizeTrades, recentDealMonths, median, bandOf, AREA_BANDS, PYEONG_M2,
-  quantiles, shareAtOrBelow, districtOverview, groupByComplex, complexAreas, matchComplex,
+  quantiles, shareAtOrBelow, districtOverview, groupByComplex, complexAreas, basePrice, BASE_PRICE_WINDOW, matchComplex,
   parseRentsXml, summarizeJeonse, jeonseKey, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, type PriceHistogram, pairedChange, highJeonseUnits, type JeonseRiskUnit, searchComplexes, type ComplexHit, type AffordableUnit,
   type DistrictOverview, type Complex, type ComplexTrade, type Rent, type JeonseSummary,
   type Trade, type ParsedTrades, type MarketSummary, type AreaBand,

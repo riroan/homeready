@@ -261,6 +261,9 @@ test('실거래가: 월세 시세와 최근 전월세 거래', async ({ page }) 
   await page.getByRole('group', { name: '전월세 종류' }).getByRole('button', { name: '전세' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(4);
   await expect(list).not.toContainText('/120만');
+  // 갱신 계약은 표시한다 (5% 상한이라 시세보다 낮다)
+  await expect(list.getByRole('listitem').filter({ hasText: '전세단지3' })).toContainText('갱신');
+  await expect(list.getByRole('listitem').filter({ hasText: '전세단지1' })).not.toContainText('갱신');
   // 단지 찾기의 면적별 월세
   await page.getByRole('button', { name: /^푸른숲마을 연습동/ }).first().click();
   await expect(page.getByText(/^월세 .+\/110만$/)).toBeVisible();

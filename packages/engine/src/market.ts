@@ -56,6 +56,8 @@ const F = {
   day: ['dealDay', '일'],
   buildYear: ['buildYear', '건축년도'],
   cancel: ['cdealType', '해제여부'],
+  dealing: ['dealingGbn', '거래유형'],
+  contract: ['contractType', '계약구분'],
   deposit: ['deposit', '보증금액'],
   rent: ['monthlyRent', '월세금액'],
 };
@@ -67,9 +69,11 @@ export interface ParsedTrades {
   error?: string;
   totalCount: number;
   trades: Trade[];
+  /** 뺀 직거래 수 (가족 간 저가 거래가 시세를 끌어내리지 않게) */
+  direct?: number;
 }
 
-/** API 응답 XML → 거래 목록. 해제(취소)된 거래는 뺀다. */
+/** API 응답 XML → 거래 목록. 해제(취소)된 거래와 직거래는 뺀다. */
 /** 정상 응답 틀(<response>나 resultCode)이 없으면 오류로 본다 (점검 안내 HTML 등) */
 const notEnvelope = (xml: string) => !/<response[\s>]/.test(xml) && !/<resultCode>/.test(xml);
 
@@ -82,9 +86,15 @@ export function parseTradesXml(xml: string): ParsedTrades {
   if (gw) return { ok: false, error: gw, totalCount: 0, trades: [] };
 
   const trades: Trade[] = [];
+  let direct = 0;
   for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1]!;
     if (pick(it, F.cancel) === 'O') continue; // 해제된 거래
+    // 직거래는 가족 간 저가 거래가 섞여 시세를 왜곡한다 (중개거래만 쓴다)
+    if (pick(it, F.dealing) === '직거래') {
+      direct++;
+      continue;
+    }
     const price = Number(pick(it, F.amount).replace(/,/g, ''));
     const areaM2 = Number(pick(it, F.area));
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(areaM2) || areaM2 <= 0) continue;
@@ -99,7 +109,7 @@ export function parseTradesXml(xml: string): ParsedTrades {
       buildYear: Number(pick(it, F.buildYear)) || 0,
     });
   }
-  return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || trades.length, trades };
+  return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || trades.length, trades, direct };
 }
 
 /** 1평 = 3.3058㎡ */
@@ -287,7 +297,7 @@ export function districtOverview(code: string, trades: Trade[], rents?: Rent[] |
 
 function jeonseOverview(rents: Rent[], trades: Trade[]): NonNullable<DistrictOverview['jeonse']> {
   const j = summarizeJeonse(rents, trades, 0);
-  const deposits = rents.filter((r) => r.monthlyRent === 0).map((r) => r.deposit);
+  const deposits = rents.filter((r) => r.monthlyRent === 0 && !r.renewal).map((r) => r.deposit);
   return { count: j.count, median: Math.round(median(deposits)), bands: j.bands, ratio: j.ratio, pairs: j.pairs };
 }
 
@@ -318,8 +328,36 @@ export function groupByComplex(trades: Trade[]): Complex[] {
   return out.sort((a, b) => b.count - a.count || a.aptName.localeCompare(b.aptName, 'ko'));
 }
 
-/** 단지 안에서 전용면적(소수점 버림)별로 묶은 요약, 넓이 순 */
-export function complexAreas(c: Complex): Array<{ areaM2: number; count: number; median: number; last: ComplexTrade }> {
+/** 기준가: 최근 3개월부터 보고, 거래가 5건 미만이면 한 달씩 넓힌다 (최대 12개월) */
+export const BASE_PRICE_WINDOW = { startMonths: 3, maxMonths: 12, minSamples: 5 };
+
+/** today로부터 n개월 전 같은 날 (YYYY-MM-DD) */
+const monthsAgo = (today: Date, n: number) => {
+  const d = new Date(today.getFullYear(), today.getMonth() - n, today.getDate());
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * 기준가: 최근 거래부터 기간을 넓혀 가며 표본이 minSamples건 이상이 되는 가장 짧은 기간의 중앙값.
+ * 최대 기간까지 넓혀도 모자라면 thin = true (그 기간 안의 거래로 낸 값)
+ */
+export function basePrice(ts: ComplexTrade[], today = new Date(), w = BASE_PRICE_WINDOW): { median: number; samples: number; windowMonths: number; thin: boolean } {
+  let inWin: ComplexTrade[] = [];
+  for (let m = w.startMonths; m <= w.maxMonths; m++) {
+    const from = monthsAgo(today, m);
+    inWin = ts.filter((t) => t[0] >= from);
+    if (inWin.length >= w.minSamples) return { median: median(inWin.map((t) => t[3])), samples: inWin.length, windowMonths: m, thin: false };
+  }
+  // 받은 자료가 최대 기간보다 짧거나 그 안의 거래가 없으면 가진 거래 전부로
+  const use = inWin.length ? inWin : ts;
+  return { median: median(use.map((t) => t[3])), samples: use.length, windowMonths: w.maxMonths, thin: true };
+}
+
+/**
+ * 단지 안에서 전용면적(소수점 버림)별로 묶은 요약, 넓이 순.
+ * median은 기준가(basePrice: 최근 3개월부터, 표본 5건이 될 때까지 넓힌 기간), count는 받은 거래 전부
+ */
+export function complexAreas(c: Complex, today = new Date()): Array<{ areaM2: number; count: number; median: number; samples: number; windowMonths: number; thin: boolean; last: ComplexTrade }> {
   const by = new Map<number, ComplexTrade[]>();
   for (const t of c.trades) {
     const a = Math.floor(t[1]);
@@ -328,7 +366,7 @@ export function complexAreas(c: Complex): Array<{ areaM2: number; count: number;
   }
   return [...by.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([areaM2, ts]) => ({ areaM2, count: ts.length, median: median(ts.map((t) => t[3])), last: ts[0]! }));
+    .map(([areaM2, ts]) => ({ areaM2, count: ts.length, ...basePrice(ts, today), last: ts[0]! }));
 }
 
 /** 단지명 검색: 공백 무시, 부분 일치 */
@@ -352,6 +390,8 @@ export interface Rent {
   buildYear: number;
   /** 지번 (빌라는 같은 이름 건물이 많아 구분에 쓴다) */
   jibun?: string;
+  /** 갱신 계약 (5% 상한이 걸려 시세보다 낮다. 전세가율·중앙값에서 뺀다) */
+  renewal?: boolean;
 }
 
 /**
@@ -389,6 +429,7 @@ export function parseRentsXml(xml: string): { ok: boolean; error?: string; total
       date: dateOf(it),
       buildYear: Number(pick(it, F.buildYear)) || 0,
       ...(pick(it, F.jibun) ? { jibun: pick(it, F.jibun) } : {}),
+      ...(pick(it, F.contract) === '갱신' ? { renewal: true } : {}),
     });
   }
   return { ok: true, totalCount: Number(tag(xml, 'totalCount')) || rents.length, rents };
@@ -421,11 +462,15 @@ export interface JeonseSummary {
     /** 단지·면적별 (키는 byComplexArea와 같다) */
     byComplexArea: Record<string, { count: number; deposit: number; monthly: number }>;
   };
-  /** 최근 전월세 거래 (최신순, 월세는 monthlyRent > 0) */
+  /** 최근 전월세 거래 (최신순, 월세는 monthlyRent > 0, 갱신 계약 포함) */
   recent?: Rent[];
+  /** 통계에서 뺀 갱신 계약 수 */
+  renewals?: number;
 }
 
-export function summarizeJeonse(rents: Rent[], trades: Trade[], recentLimit = 30): JeonseSummary {
+export function summarizeJeonse(allRents: Rent[], trades: Trade[], recentLimit = 30): JeonseSummary {
+  // 통계는 신규 계약만 (갱신은 5% 상한으로 시세보다 낮다). 계약 구분이 없는 예전 자료는 신규로 본다
+  const rents = allRents.filter((r) => !r.renewal);
   const jeonse = rents.filter((r) => r.monthlyRent === 0);
   const bands = { small: [] as number[], mid: [] as number[], large: [] as number[] };
   const byKey = new Map<string, number[]>();
@@ -473,10 +518,11 @@ export function summarizeJeonse(rents: Rent[], trades: Trade[], recentLimit = 30
     bands: { small: wsum(wb.small), mid: wsum(wb.mid), large: wsum(wb.large) },
     byComplexArea: Object.fromEntries([...wk].map(([k, rs]) => [k, wsum(rs)])),
   };
-  const recent = [...rents].sort((a, b) => b.date.localeCompare(a.date) || b.deposit - a.deposit).slice(0, recentLimit);
+  const recent = [...allRents].sort((a, b) => b.date.localeCompare(a.date) || b.deposit - a.deposit).slice(0, recentLimit);
   return {
     wolse,
     recent,
+    renewals: allRents.length - rents.length,
     conversionPct: conv.length ? Math.round(median(conv) * 10) / 10 : 0,
     conversionPairs: conv.length,
     count: jeonse.length,

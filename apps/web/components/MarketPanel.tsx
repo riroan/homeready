@@ -5,6 +5,7 @@ import {
   AREA_BANDS,
   LAWD_CODES,
   affordableUnits,
+  BASE_PRICE_WINDOW,
   complexAreas,
   matchComplex,
   vsComplexMedian,
@@ -264,7 +265,7 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-0.5 text-sm font-bold">
           최근 전월세 거래
-          <Help term="전월세 거래">국토교통부 전월세 신고 자료예요. 갱신 계약도 들어 있어 시세보다 낮은 거래가 섞여 있을 수 있어요.</Help>
+          <Help term="전월세 거래">국토교통부 전월세 신고 자료예요. &apos;갱신&apos; 표시는 5% 상한이 걸린 갱신 계약이라 시세보다 낮을 수 있어요. 전세 중앙값·전세가율·전환율은 신규 계약만으로 계산해요.</Help>
         </p>
         <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="전월세 종류">
           {([['all', '전체'], ['jeonse', '전세'], ['wolse', '월세']] as const).map(([k, label]) => (
@@ -302,6 +303,7 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
               </p>
               <p className="text-[13px] text-mute [font-variant-numeric:tabular-nums] sm:col-start-1 sm:row-start-2">
                 {r.date.slice(2).replace(/-/g, '.')} · 전용 {m2(r.areaM2)} · {r.floor}층 · {r.dong}
+                {r.renewal && <span className="ml-1.5 rounded bg-line/60 px-1.5 py-0.5 text-[12px] font-bold text-ink">갱신</span>}
               </p>
               {onUse && (
                 <button
@@ -1312,7 +1314,9 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
             <thead>
               <tr className="text-left text-[12px] text-mute">
                 <th className="py-1 font-normal">전용</th>
-                <th className="py-1 text-right font-normal">매매 중앙값</th>
+                <th className="py-1 text-right font-normal">
+                  <span className="inline-flex items-center gap-0.5">매매가<Help term="매매가 (중앙값)">최근 3개월 거래의 중앙값이에요. 5건이 안 되면 5건이 될 때까지 한 달씩 넓혀 보고(최대 12개월), 그래도 모자라면 &apos;거래 적음&apos;으로 표시해요. 직거래와 해제된 거래는 빼요.</Help></span>
+                </th>
                 <th className="hidden py-1 text-right font-normal sm:table-cell">최근</th>
                 <th className="py-1"><span className="sr-only">계산</span></th>
               </tr>
@@ -1322,7 +1326,14 @@ function ComplexFinder({ unit = '단지', complexes, jeonse, maxPrice, onUsePric
                 const [date, areaM2, floor, price] = a.last;
                 return (
                   <tr key={a.areaM2}>
-                    <td className="num py-2">{a.areaM2}㎡ <span className="block text-[12px] text-mute sm:inline">{a.count}건</span></td>
+                    <td className="num py-2">
+                      {a.areaM2}㎡ <span className="block text-[12px] text-mute sm:inline">{a.count}건</span>
+                      {a.thin ? (
+                        <span className="block whitespace-normal text-[12px] font-bold text-warn">거래 적음</span>
+                      ) : (
+                        a.windowMonths > BASE_PRICE_WINDOW.startMonths && <span className="block whitespace-normal text-[12px] text-mute">최근 {a.windowMonths}개월</span>
+                      )}
+                    </td>
                     <td className="num py-2 pl-2 text-right">
                       <b className={a.median > maxPrice ? 'text-mute' : ''}>{won(a.median)}</b>
                       {(() => {

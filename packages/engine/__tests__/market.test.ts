@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, highJeonseUnits, searchComplexes, complexAreas, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
+import { LAWD_CODES, PYEONG_M2, REGULATED_AREAS, affordableUnits, vsComplexMedian, isPeriodHigh, withLotInName, priceHistogram, pairedChange, highJeonseUnits, searchComplexes, complexAreas, basePrice, jeonseKey, parseRentsXml, summarizeJeonse, districtOverview, groupByComplex, matchComplex, parseTradesXml, quantiles, recentDealMonths, shareAtOrBelow, summarizeTrades } from '../src';
 
 const xml = readFileSync(join(__dirname, 'fixtures/apt-trade.xml'), 'utf8');
 
@@ -270,4 +270,44 @@ test('연립다세대(빌라) 응답도 같은 모양으로 읽는다', () => {
   expect(p.trades).toEqual([{ aptName: '행복빌라', dong: '상계동', jibun: '12', areaM2: 49.5, floor: 3, price: 25_000, date: '2026-10-05', buildYear: 2012 }]);
   const r = parseRentsXml(xml.replace('<dealAmount>25,000</dealAmount>', '<deposit>15,000</deposit><monthlyRent>0</monthlyRent>'));
   expect(r.rents[0]).toMatchObject({ aptName: '행복빌라', deposit: 15_000, monthlyRent: 0 });
+});
+
+describe('시세 정확도 (직거래·갱신 계약·기준가 기간)', () => {
+  const item = (extra: string, amount = '80,000') =>
+    `<item><aptNm>가</aptNm><umdNm>동</umdNm><jibun>1</jibun><excluUseAr>84.9</excluUseAr><floor>3</floor><dealAmount>${amount}</dealAmount><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>1</dealDay><buildYear>2000</buildYear>${extra}</item>`;
+  test('직거래는 빼고 센다', () => {
+    const r = parseTradesXml(`<response><header><resultCode>000</resultCode></header><body><items>${item('<dealingGbn>중개거래</dealingGbn>')}${item('<dealingGbn>직거래</dealingGbn>', '40,000')}${item('')}</items><totalCount>3</totalCount></body></response>`);
+    expect(r.trades.map((t) => t.price)).toEqual([80_000, 80_000]);
+    expect(r.direct).toBe(1);
+  });
+
+  const rent = (deposit: number, type: string, area = '84.9') =>
+    `<item><aptNm>가</aptNm><umdNm>동</umdNm><excluUseAr>${area}</excluUseAr><floor>3</floor><deposit>${deposit.toLocaleString('en')}</deposit><monthlyRent>0</monthlyRent><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>1</dealDay><buildYear>2000</buildYear>${type ? `<contractType>${type}</contractType>` : ''}</item>`;
+  test('갱신 계약은 전세 중앙값·전세가율에서 빼고 최근 목록에는 표시한다', () => {
+    const rents = parseRentsXml(`<response><header><resultCode>000</resultCode></header><body><items>${rent(50_000, '신규')}${rent(52_000, '')}${rent(30_000, '갱신')}</items></body></response>`).rents;
+    expect(rents.filter((r) => r.renewal)).toHaveLength(1);
+    const trades = parseTradesXml(`<response><header><resultCode>000</resultCode></header><body><items>${item('', '100,000')}</items></body></response>`).trades;
+    const j = summarizeJeonse(rents, trades);
+    expect(j.count).toBe(2);
+    expect(j.bands.mid.median).toBe(51_000);
+    expect(j.ratio).toBeCloseTo(0.51);
+    expect(j.renewals).toBe(1);
+    expect(j.recent).toHaveLength(3);
+    expect(districtOverview('11350', trades, rents).jeonse?.median).toBe(51_000);
+  });
+
+  test('기준가: 3개월에 5건이 안 되면 넓히고, 12개월로도 모자라면 거래 적음', () => {
+    const today = new Date(2026, 11, 10);
+    const t = (date: string, price: number): [string, number, number, number] => [date, 84.9, 5, price];
+    // 최근 3개월 2건, 4~5개월 전 3건 → 5개월로 넓혀 5건
+    const ts = [t('2026-12-01', 100_000), t('2026-10-01', 98_000), t('2026-08-01', 90_000), t('2026-07-20', 91_000), t('2026-07-15', 92_000), t('2025-01-01', 50_000)];
+    expect(basePrice(ts, today)).toEqual({ median: 92_000, samples: 5, windowMonths: 5, thin: false });
+    // 최근 3개월에 5건 이상이면 3개월
+    const busy = [0, 1, 2, 3, 4].map((i) => t(`2026-11-0${i + 1}`, 100_000 + i * 1_000)).concat([t('2026-01-01', 1)]);
+    expect(basePrice(busy, today)).toMatchObject({ median: 102_000, samples: 5, windowMonths: 3, thin: false });
+    // 12개월에도 2건뿐
+    expect(basePrice([t('2026-11-01', 80_000), t('2026-02-01', 70_000)], today)).toEqual({ median: 75_000, samples: 2, windowMonths: 12, thin: true });
+    // 12개월 안에 거래가 없으면 받은 거래 전부로
+    expect(basePrice([t('2024-01-01', 60_000)], today)).toMatchObject({ median: 60_000, samples: 1, thin: true });
+  });
 });
