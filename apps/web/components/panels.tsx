@@ -186,6 +186,9 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
     [result, cashAtBalance, depositPct, middlePct, balanceDays, usableLate],
   );
   const dateOf = (d: number) => (contract ? fmtDealDate(addDealDays(contract, d)) : '');
+  // 단계마다 그때까지 쓴 현금이 그때 가진 현금을 넘는 만큼 (첫 단계만 보면 뒤의 큰 부족분을 놓친다)
+  const needAt = (st: (typeof s.steps)[number]) => Math.max(0, st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cashEarly : cashAtBalance));
+  const maxNeed = Math.max(0, ...s.steps.map(needAt));
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
@@ -248,7 +251,8 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
         )}
         <ol className="relative grid gap-0 border-l-2 border-ink pl-5">
           {s.steps.map((st) => {
-            const short = s.firstShortfall === st.id;
+            const need = needAt(st);
+            const short = need > 0 || s.firstShortfall === st.id;
             return (
               <li key={st.id} className="relative pb-5 last:pb-0">
                 <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ${short ? 'bg-brick' : 'bg-ink'}`} />
@@ -282,16 +286,21 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
                 {st.id === 'balance' && usableLate > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(usableLate)}을 보태요.</p>}
                 {short && (
                   <p className="mt-1 border-l-[3px] border-brick bg-brick-soft px-3 py-1 text-sm">
-                    여기서 현금이 {won(Math.max(0, st.cashUsedToDate - (st.id === 'deposit' || st.id === 'middle' ? cashEarly : cashAtBalance)))} 모자라요.
+                    여기까지 현금이 {won(need)} 모자라요.
                     {usableLate > 0 && (st.id === 'deposit' || st.id === 'middle') && ' 보증금은 잔금일에야 돌려받으니 이 돈은 다른 현금으로 내야 해요.'}
-                    {buyFirst && ' 먼저 사면 판 돈이 아직 없으니 기존 집 잔금일을 새 집 잔금 전으로 맞추거나 따로 마련해야 해요.'}
                   </p>
                 )}
               </li>
             );
           })}
         </ol>
-        {!s.firstShortfall && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(cashAtBalance - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
+        {maxNeed > 0 && (
+          <p className="mt-4 border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm" role="note">
+            <b>이 일정대로면 현금이 최대 {won(maxNeed)} 모자라요.</b>{' '}
+            {buyFirst ? '먼저 사면 판 돈이 아직 없어요. 기존 집을 새 집 잔금 전에 팔거나(잔금일 맞추기) 그만큼 브리지(일시) 대출을 따로 알아봐야 해요.' : '계약금 비율·잔금일을 바꾸거나 매매가를 낮춰 보세요.'}
+          </p>
+        )}
+        {!s.firstShortfall && maxNeed === 0 && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(cashAtBalance - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
       </div>
     </div>
   );

@@ -150,15 +150,21 @@ type SubState = {
 // 예시 값으로 채우지 않는다: 비워 두고 꼭 넣게 한다 (배우자 통장만 선택)
 const SUB_EMPTY: SubState = { age: null, married: false, marriedYears: null, dependents: null, account: null, spouseAccount: null, soldBefore: false, homelessYears: null };
 
-export function SubscriptionPanel() {
+/** knownAge: 정책대출 탭에서 이미 넣은 만 나이 (청약 나이가 비어 있으면 채워 둔다) */
+export function SubscriptionPanel({ knownAge }: { knownAge?: number | null } = {}) {
   const [v, setV] = useState<SubState>(SUB_EMPTY);
   useEffect(() => {
+    let next = SUB_EMPTY;
     try {
       const raw = localStorage.getItem(SUB_KEY);
-      if (raw) setV({ ...SUB_EMPTY, ...(JSON.parse(raw) as Partial<SubState>) });
+      if (raw) next = { ...SUB_EMPTY, ...(JSON.parse(raw) as Partial<SubState>) };
     } catch {
       /* 무시 */
     }
+    if (next.age === null && knownAge) next = { ...next, age: knownAge };
+    setV(next);
+    // 처음 열 때 한 번만 채운다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const set = <K extends keyof SubState>(k: K, x: SubState[K]) => {
     const next = { ...v, [k]: x };

@@ -22,7 +22,7 @@ const OWNER_CHOICES: Array<[OwnerStatus, string]> = [
   ['oneHomeDispose', '1채 있음, 팔고 갈아타기'],
 ];
 
-/** 첫 방문: 네 가지만 물어보고 "얼마짜리까지 되나"로 바로 보여 준다 */
+/** 첫 방문: 몇 가지만 물어보고 "얼마짜리까지 되나"로 바로 보여 준다 */
 export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) => void; onSkip: () => void }) {
   const [province, setProvince] = useState<Province>('seoul');
   const [district, setDistrict] = useState('');
@@ -47,7 +47,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
   const districts = districtsOf(province);
   return (
     <section aria-labelledby="qs-h" className="rounded-2xl border-2 border-ink bg-panel p-5">
-      <h2 id="qs-h" className="text-xl font-extrabold">처음이면 네 가지만 알려 주세요</h2>
+      <h2 id="qs-h" className="text-xl font-extrabold">처음이면 몇 가지만 알려 주세요</h2>
       <p className="mt-1 text-[15px] text-mute">얼마짜리 집까지 살 수 있는지 바로 계산해요.</p>
       <form
         // 금액이 증감 단위(500만 등)에 안 맞아도 제출되게

@@ -284,8 +284,9 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         </p>
         )}
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
-          <Stat k="양도차익" v={won(result.gain)} />
-          <Stat k="양도세 (지방세 포함)" v={won(result.totalTax)} strong={result.totalTax > 0} />
+          {/* 취득가가 없으면 차익을, 하나라도 비었으면 세금을 모른다: 0만 대신 '계산 전' */}
+          <Stat k="양도차익" v={isMissing('acquisitionCost') ? '계산 전' : won(Math.max(0, sale.salePrice - sale.acquisitionCost - result.sellBrokerage))} />
+          <Stat k="양도세 (지방세 포함)" v={missing.length > 0 ? '계산 전' : won(result.totalTax)} strong={missing.length === 0 && result.totalTax > 0} />
           <Stat k="매도 중개보수" v={won(result.sellBrokerage)} />
           <Stat k="대출 상환" v={won(sale.loanBalance)} />
         </div>

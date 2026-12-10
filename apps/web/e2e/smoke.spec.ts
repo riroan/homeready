@@ -21,11 +21,11 @@ test('첫 방문: 네 가지 입력 후 최대 매매가', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
-  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '처음이면 몇 가지만 알려 주세요' })).toBeVisible();
   await page.locator('#qs-cash').fill('30000');
   await page.locator('#qs-income').fill('8000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
-  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: '처음이면 몇 가지만 알려 주세요' })).toBeHidden();
   await expect(page.getByText('살 수 있는 최대 매매가', { exact: true })).toBeVisible();
   await expect(page.locator('#cash')).toHaveValue('30000');
   // 집값은 묻지 않았으니 '이 집 살 수 있나'로 바꾸면 예시 9억 대신 빈칸으로 채우라고 한다 (새로고침해도 그대로)
@@ -315,8 +315,8 @@ test('돈 내는 일정: 전세 만기가 잔금일보다 늦으면 보증금을
   await expect(page.locator('#lease-end')).toHaveValue('2027-03-31');
   await expect(page.getByRole('button', { name: /보증금은 3\/31\(수\)에 돌려받아/ })).toBeVisible();
   // 모자라는 돈은 보증금을 뺀 현금 기준이라 음수가 나오지 않는다
-  await expect(page.getByText(/여기서 현금이 \d/).first()).toBeVisible();
-  await expect(page.getByText(/여기서 현금이 -/)).toHaveCount(0);
+  await expect(page.getByText(/여기까지 현금이 \d/).first()).toBeVisible();
+  await expect(page.getByText(/여기까지 현금이 -/)).toHaveCount(0);
   await expect(page.getByText('이날 돌려받는 보증금 3억을 보태요.')).toHaveCount(0);
   await page.locator('#lease-end').fill('2027-02-19');
   await expect(page.getByText('잔금일과 보증금 받는 날이 같아요.')).toBeVisible();
@@ -406,7 +406,7 @@ test('돌려받을 전세 보증금은 잔금에 보태고 계약금에는 못 �
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
   await expect(page.getByText('이날 돌려받는 보증금 6억을 보태요.')).toBeVisible();
-  await expect(page.getByText('여기서 현금이 4,000만 모자라요. 보증금은 잔금일에야')).toBeVisible();
+  await expect(page.getByText('여기까지 현금이 4,000만 모자라요. 보증금은 잔금일에야')).toBeVisible();
 });
 
 test('정책대출: 미혼 단독세대주는 만 30세 전이면 디딤돌이 안 된다', async ({ page }) => {
@@ -488,7 +488,13 @@ test('돈 내는 일정: 갈아타기에서 먼저 사면 판 돈을 빼고 본�
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
   await page.getByLabel(/먼저 사고 나중에 팔기/).check();
-  await expect(page.getByText('먼저 사면 판 돈이 아직 없으니')).toBeVisible();
+  await expect(page.getByText('먼저 사면 판 돈이 아직 없어요.')).toBeVisible();
+  // 계약금만이 아니라 잔금 단계의 큰 부족분도 보인다
+  const summary = page.getByText(/이 일정대로면 현금이 최대 .+ 모자라요/);
+  await expect(summary).toBeVisible();
+  const big = await summary.textContent();
+  expect(big).toMatch(/[0-9]억/);
+  await expect(page.getByText('모든 단계를 지금 현금으로 낼 수 있어요')).toHaveCount(0);
 });
 
 test('첫 방문: 단위에 안 맞는 금액(4,200만)도 제출된다', async ({ page }) => {
@@ -510,7 +516,7 @@ test('첫 방문: 금액은 비어 있고, 안 채우면 제출하지 않고 첫
   await expect(page.getByRole('alert').filter({ hasText: '표시한 칸을 채워 주세요' })).toContainText('2칸 남았어요');
   await expect(page.locator('#qs-cash')).toBeFocused();
   await expect(page.getByText('필수 항목이에요. 값을 넣어 주세요.')).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '처음이면 몇 가지만 알려 주세요' })).toBeVisible();
   await page.locator('#qs-cash').fill('10000');
   await page.locator('#qs-income').fill('5000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
@@ -569,13 +575,13 @@ test('첫 방문: 아무것도 안 하고 새로고침하면 빠른 시작이 �
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await page.reload();
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
-  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '처음이면 몇 가지만 알려 주세요' })).toBeVisible();
 });
 
 test('첫 방문: 깨진 공유 링크여도 빠른 시작이 보인다', async ({ page }) => {
   await page.goto('/#s=broken');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
-  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '처음이면 몇 가지만 알려 주세요' })).toBeVisible();
 });
 
 test('키보드: Ctrl+Z로 되돌리고 포커스는 누른 버튼으로', async ({ page }) => {

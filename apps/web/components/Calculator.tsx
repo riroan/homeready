@@ -341,6 +341,12 @@ export default function Calculator() {
     const t = setTimeout(() => setToast(''), undoState || toastAction ? 7000 : 2600);
     return () => clearTimeout(t);
   }, [toast, undoState, toastAction, toastHold]);
+  // 매도 안내 알림은 빈 칸을 다 채우면 더 띄워 둘 이유가 없다
+  const SALE_TOAST = '기존 집 판 돈을 더해 최대 매매가를 계산했어요.';
+  useEffect(() => {
+    if (toast.startsWith(SALE_TOAST) && !(state.sale?.missing?.length)) setToast('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.sale?.missing?.length, toast]);
   const undo = () => {
     if (!undoState) return;
     setState(undoState);
@@ -528,9 +534,9 @@ export default function Calculator() {
             // 결과가 바로 화면에 보이니 알림은 다음 할 일이 있을 때(기존 집 매도)만 띄운다
             if (v.sale)
               setToast(
-                '기존 집 판 돈을 더해 최대 매매가를 계산했어요. 양도세는 \'기존 집 팔기\'에서 취득가·보유 기간을 넣으면 정확해져요.',
+                SALE_TOAST + ' 양도세는 \'기존 집 팔기\'에서 취득가·보유 기간을 넣으면 정확해져요.',
                 undefined,
-                { label: '기존 집 팔기', run: () => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+                { label: '기존 집 팔기', run: () => { setToast(''); setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
               );
             window.scrollTo({ top: 0, behavior: 'smooth' });
             resultRef.current?.focus({ preventScroll: true });
@@ -891,7 +897,7 @@ export default function Calculator() {
               {scenarios.length >= 6 ? '비교 목록이 꽉 찼어요 (6개)' : '비교에 추가'}
             </button>
             <button type="button" onClick={() => { toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); toolsRef.current?.focus({ preventScroll: true }); }} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
-              도구 {TABS.length}가지 보기 <span aria-hidden>↓</span>
+              도구 {visibleTabs.length}가지 보기 <span aria-hidden>↓</span>
             </button>
             <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink">
               인쇄·PDF 저장
@@ -1046,7 +1052,7 @@ export default function Calculator() {
               }}
             />
           )}
-          {activeTab === 'subscription' && <SubscriptionPanel />}
+          {activeTab === 'subscription' && <SubscriptionPanel knownAge={state.household.age} />}
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} renting={leaseDeposit > 0} />}
           {activeTab === 'savings' && (
             <>
