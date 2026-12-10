@@ -168,7 +168,7 @@ export function SubscriptionPanel() {
   const s = useMemo(
     () =>
       subscriptionScore({
-        age,
+        age: Math.max(19, age),
         married,
         marriedYears,
         dependents,
@@ -191,7 +191,7 @@ export function SubscriptionPanel() {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(x) => set('age', Math.max(19, Math.round(x)))} />
+        <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(x) => set('age', Math.max(0, Math.round(x)))} />
         <Check id="sub-married" label="기혼" checked={married} onChange={(x) => set('married', x)} />
         {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" value={marriedYears} step={1} onChange={(x) => set('marriedYears', Math.max(0, Math.round(x)))} />}
         <Check id="sub-sold" label="예전에 집을 가졌다가 판 적이 있어요" checked={soldBefore} onChange={(x) => set('soldBefore', x)} />

@@ -106,7 +106,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
         {!newlywed && <Check id="single" label="미혼 1인 가구 (단독세대주)" checked={Boolean(household.single)} onChange={(v) => set({ single: v })} />}
         {!newlywed && household.single && (
           <div className="mb-1 pl-8">
-            <NumberInput id="single-age" label="만 나이" unit="세" value={household.age ?? 30} step={1} onChange={(v) => set({ age: Math.max(19, Math.round(v)) })} />
+            <NumberInput id="single-age" label="만 나이" unit="세" value={household.age ?? 30} step={1} onChange={(v) => set({ age: Math.max(0, Math.round(v)) })} />
           </div>
         )}
         <div className="mt-2">

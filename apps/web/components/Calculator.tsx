@@ -735,7 +735,7 @@ export default function Calculator() {
         </section>
       </div>
 
-      <ReadinessStrip r={ready} policyRelevant={policyAny} maxPrice={mode === 'reverse' ? result.price : undefined} onForward={() => { setState((s) => ({ ...s, mode: 'forward' })); setTimeout(() => { const el = document.getElementById('price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 0); }} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      <ReadinessStrip r={ready} policyRelevant={policyAny} maxPrice={mode === 'reverse' && result.price > 0 ? result.price : undefined} onForward={() => { setState((s) => ({ ...s, mode: 'forward' })); setTimeout(() => { const el = document.getElementById('price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 0); }} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
 
       {/* 계획 도구 */}
       <section ref={toolsRef} tabIndex={-1} aria-label="도구" className={`${panel} scroll-mt-4 focus:outline-none`}>

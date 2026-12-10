@@ -64,7 +64,7 @@ export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
 
     if (p.noHomeOnly && !noHome) reasons.push('무주택 가구만 신청할 수 있어요');
     if (p.requiresNewborn && !h.newborn) reasons.push('2년 안에 출산(입양)한 가구만 신청할 수 있어요');
-    if (h.householdIncome > incomeLimit) reasons.push(`부부합산 소득이 ${won(incomeLimit)}원을 넘어요`);
+    if (h.householdIncome > incomeLimit) reasons.push(`${h.singleAge !== undefined && !h.newlywed ? '소득이' : '부부합산 소득이'} ${won(incomeLimit)}원을 넘어요`);
     if (h.price > priceLimit) reasons.push(`집값이 ${won(priceLimit)}원을 넘어요`);
     if (maxArea !== undefined && h.areaM2 !== undefined && h.areaM2 > maxArea) reasons.push(`전용 ${maxArea}㎡ 이하만 가능해요`);
     if (p.netAssetLimit !== undefined && h.netAssets > p.netAssetLimit) reasons.push(`순자산이 ${won(p.netAssetLimit)}원을 넘어요`);
