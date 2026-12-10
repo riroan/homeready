@@ -1515,9 +1515,6 @@ function ComplexDots({ complex, maxPrice }: { complex: Complex; maxPrice: number
           {maxPrice > min && maxPrice < max && (
             <g>
               <line x1={pad.l} x2={w - pad.r} y1={y(maxPrice)} y2={y(maxPrice)} stroke="var(--color-ok)" strokeWidth={1.5} strokeDasharray="5 4" />
-              <text x={pad.l} y={y(maxPrice) - 4} fontSize={12} fill="var(--color-ok)" style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4 }}>
-                내 최대 {won(maxPrice)}
-              </text>
             </g>
           )}
           {pts.map((t, i) => (
@@ -1531,6 +1528,12 @@ function ComplexDots({ complex, maxPrice }: { complex: Complex; maxPrice: number
               strokeWidth={2}
             />
           ))}
+          {/* '내 최대' 글자는 점 위에 그려 가려지지 않게 한다 */}
+          {maxPrice > min && maxPrice < max && (
+            <text x={pad.l} y={y(maxPrice) - 4} fontSize={12} fill="var(--color-ok)" pointerEvents="none" style={{ paintOrder: 'stroke', stroke: 'var(--color-panel)', strokeWidth: 4 }}>
+              내 최대 {won(maxPrice)}
+            </text>
+          )}
           {/* 점보다 넓은 손가락 영역 */}
           {pts.map((t, i) => (
             <circle
