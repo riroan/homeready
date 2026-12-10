@@ -287,7 +287,15 @@ export default function Calculator() {
     setPrevInput(next.input);
     try {
       const raw = localStorage.getItem(SCENARIO_KEY);
-      if (raw) setScenarios((JSON.parse(raw) as Scenario[]).map((sc) => ({ ...sc, input: { ...sc.input, owner: toSupportedOwner(sc.input.owner) } })));
+      const list = JSON.parse(raw ?? '[]') as unknown;
+      // 가져온 파일로 들어온 비교 목록도 숫자 칸을 검증한다
+      if (Array.isArray(list))
+        setScenarios(
+          list
+            .filter((sc): sc is Scenario => typeof sc === 'object' && sc !== null && typeof (sc as Scenario).input === 'object' && (sc as Scenario).input !== null)
+            .slice(0, 6)
+            .map((sc) => ({ ...sc, name: String(sc.name ?? ''), input: { ...cleanNumbers({ ...DEFAULT_STATE.input, ...sc.input }, DEFAULT_STATE.input), owner: toSupportedOwner(sc.input.owner) } })),
+        );
     } catch {
       /* 무시 */
     }
