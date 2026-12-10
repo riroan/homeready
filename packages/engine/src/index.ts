@@ -26,6 +26,7 @@ export { findLevers, type Lever } from './levers';
 export { leaseTiming, type LeaseTiming } from './lease';
 export { LEASE_RULES, type LeaseRules } from './rules/lease';
 export { DEAL_RULES } from './rules/deal';
+export { COST_RULES, type FeeTier } from './rules/costs';
 export { purchaseSchedule, DEFAULT_SCHEDULE, type ScheduleOptions, type ScheduleStep, type PurchaseSchedule } from './schedule';
 export { amortize, type RepaymentMethod, type Amortization, type AmortizationYear } from './amortization';
 export { savingsPlan, type SavingsPlanInput, type SavingsPlan, type SavingsPoint } from './savings';

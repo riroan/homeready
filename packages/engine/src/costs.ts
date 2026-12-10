@@ -1,4 +1,5 @@
 import type { CostBreakdown, OwnerStatus, Region, RuleSet } from './types';
+import { COST_RULES, feeFromTiers } from './rules/costs';
 
 /** 매수 후 보유 주택 수. 처분조건부 1주택은 일시적 2주택으로 1주택 세율을 적용한다. */
 export function homesAfterPurchase(owner: OwnerStatus): 1 | 2 | 3 {
@@ -9,8 +10,9 @@ export function homesAfterPurchase(owner: OwnerStatus): 1 | 2 | 3 {
 
 /** 1주택 기본 취득세율 (%). 6억 이하 1%, 9억 초과 3%, 그 사이는 (가액(억) × 2/3 − 3)% */
 export function basicAcquisitionRatePct(price: number): number {
-  if (price <= 60_000) return 1;
-  if (price > 90_000) return 3;
+  const a = COST_RULES.acquisition;
+  if (price <= a.flatUpTo) return a.flatPct;
+  if (price > a.topOver) return a.topPct;
   const pct = ((price / 10_000) * 2) / 3 - 3;
   return Math.round(pct * 100) / 100;
 }
@@ -28,13 +30,13 @@ export function acquisitionTax(
   const regulated = opts.region === 'regulated';
   let ratePct: number;
   if (homes === 1 || (homes === 2 && !regulated)) ratePct = basicAcquisitionRatePct(price);
-  else if (homes === 2) ratePct = 8;
-  else ratePct = regulated ? 12 : 8;
+  else if (homes === 2) ratePct = COST_RULES.acquisition.heavyPct;
+  else ratePct = regulated ? COST_RULES.acquisition.heaviestPct : COST_RULES.acquisition.heavyPct;
 
-  const heavy = ratePct >= 8;
+  const heavy = ratePct >= COST_RULES.acquisition.heavyPct;
   const base = (price * ratePct) / 100;
   const localEducation = (price * (heavy ? 0.4 : ratePct * 0.1)) / 100;
-  const ruralPct = opts.over85 ? (heavy ? (ratePct === 8 ? 0.6 : 1.0) : 0.2) : 0;
+  const ruralPct = opts.over85 ? (heavy ? (ratePct === COST_RULES.acquisition.heavyPct ? 0.6 : 1.0) : 0.2) : 0;
   const ruralSpecial = (price * ruralPct) / 100;
 
   let relief = 0;
@@ -48,16 +50,8 @@ export function acquisitionTax(
 
 /** 주택 매매 중개보수 상한 (부가세 포함 여부 선택) */
 export function brokerageFee(price: number, includeVat = true): number {
-  let pct: number;
-  let cap = Infinity;
-  if (price < 5_000) { pct = 0.6; cap = 25; }
-  else if (price < 20_000) { pct = 0.5; cap = 80; }
-  else if (price < 90_000) pct = 0.4;
-  else if (price < 120_000) pct = 0.5;
-  else if (price < 150_000) pct = 0.6;
-  else pct = 0.7;
-  const fee = Math.min((price * pct) / 100, cap);
-  return includeVat ? fee * 1.1 : fee;
+  const fee = feeFromTiers(price, COST_RULES.saleBrokerage);
+  return includeVat ? fee * (1 + COST_RULES.vatPct / 100) : fee;
 }
 
 /**
@@ -68,16 +62,8 @@ export function leaseBrokerageFee(deposit: number, monthlyRent = 0, includeVat =
   let amount = deposit + monthlyRent * 100;
   if (amount < 5_000) amount = deposit + monthlyRent * 70;
   if (amount <= 0) return 0;
-  let pct: number;
-  let cap = Infinity;
-  if (amount < 5_000) { pct = 0.5; cap = 20; }
-  else if (amount < 10_000) { pct = 0.4; cap = 30; }
-  else if (amount < 60_000) pct = 0.3;
-  else if (amount < 120_000) pct = 0.4;
-  else if (amount < 150_000) pct = 0.5;
-  else pct = 0.6;
-  const fee = Math.min((amount * pct) / 100, cap);
-  return includeVat ? fee * 1.1 : fee;
+  const fee = feeFromTiers(amount, COST_RULES.leaseBrokerage);
+  return includeVat ? fee * (1 + COST_RULES.vatPct / 100) : fee;
 }
 
 /**
@@ -85,9 +71,7 @@ export function leaseBrokerageFee(deposit: number, monthlyRent = 0, includeVat =
  * 계약서마다 붙으며 매수인이 자기 몫 1부를 낸다고 본다.
  */
 export function stampDuty(price: number): number {
-  if (price <= 10_000) return 0;
-  if (price <= 100_000) return 15;
-  return 35;
+  return COST_RULES.stampDuty.find(([upTo]) => upTo === null || price <= upTo)![1];
 }
 
 /** 인지세 + 법무사 보수·등기 수수료·국민주택채권 할인 등 추정 (매매가의 0.2% + 35만원) */

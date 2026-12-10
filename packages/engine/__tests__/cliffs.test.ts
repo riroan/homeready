@@ -1,4 +1,4 @@
-import { getRuleSetById, priceCliffs, type PurchaseInput } from '../src';
+import { COST_RULES, basicAcquisitionRatePct, brokerageFee, getRuleSetById, priceCliffs, stampDuty, type PurchaseInput } from '../src';
 
 const rules = getRuleSetById('2026H2');
 const rich: PurchaseInput = {
@@ -42,5 +42,22 @@ describe('매매가 경계 (priceCliffs)', () => {
   });
   test('매매가가 정확히 경계면 깎을 필요가 없다', () => {
     expect(priceCliffs({ ...rich, price: 150_000 }, rules).some((x) => x.price === 150_000)).toBe(false);
+  });
+});
+
+describe('부대비용 규칙 (COST_RULES)', () => {
+  test('매매 중개보수: 9억부터 요율이 0.4%에서 0.5%로 오른다 (미만 경계)', () => {
+    expect(brokerageFee(89_999, false)).toBeCloseTo(89_999 * 0.004, 4);
+    expect(brokerageFee(90_000, false)).toBeCloseTo(450, 4);
+  });
+  test('5천만 미만은 한도 25만', () => {
+    expect(brokerageFee(4_999, false)).toBeCloseTo(25, 4);
+  });
+  test('인지세: 1억 이하 0, 10억 이하 15만, 넘으면 35만', () => {
+    expect([stampDuty(10_000), stampDuty(10_001), stampDuty(100_000), stampDuty(100_001)]).toEqual([0, 15, 15, 35]);
+  });
+  test('취득세 1주택: 6억 이하 1%, 9억 초과 3%', () => {
+    expect(basicAcquisitionRatePct(COST_RULES.acquisition.flatUpTo)).toBe(1);
+    expect(basicAcquisitionRatePct(COST_RULES.acquisition.topOver + 1)).toBe(3);
   });
 });
