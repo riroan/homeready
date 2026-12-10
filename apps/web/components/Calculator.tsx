@@ -907,10 +907,17 @@ export default function Calculator() {
           </div>
 
           <h2 className="mt-5 text-base font-bold">집값을 치르는 돈</h2>
-          <div className="my-2 flex h-7 overflow-hidden rounded-md" aria-hidden>
-            <div className="bg-brick transition-[flex-grow] duration-300" style={{ flexGrow: result.loan }} />
-            <div className="bg-ink transition-[flex-grow] duration-300" style={{ flexGrow: ownCash }} />
-            <div className="bg-ink/35 transition-[flex-grow] duration-300" style={{ flexGrow: result.costs.total }} />
+          <div className="my-2 flex h-7 overflow-hidden rounded-md text-[12px] font-bold text-white" aria-hidden>
+            {([[result.loan, 'bg-brick'], [ownCash, 'bg-ink text-panel'], [result.costs.total, 'bg-ink/35']] as const).map(([v, bg]) => {
+              const sum = result.loan + ownCash + result.costs.total;
+              const pct = sum > 0 ? (v / sum) * 100 : 0;
+              return (
+                <div key={bg} className={`${bg} grid place-items-center transition-[flex-grow] duration-300`} style={{ flexGrow: v }}>
+                  {/* 좁은 조각에는 숫자를 넣지 않는다 */}
+                  {pct >= 12 && `${Math.round(pct)}%`}
+                </div>
+              );
+            })}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
