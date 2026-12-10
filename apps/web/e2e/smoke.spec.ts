@@ -324,6 +324,7 @@ test('정책대출: 미혼 단독세대주는 만 30세 전이면 디딤돌이 �
   await page.getByLabel('미혼 1인 가구 (단독세대주)').check();
   await page.locator('#single-age').fill('29');
   await expect(page.getByText('미혼 단독세대주는 만 30세부터 신청할 수 있어요')).toBeVisible();
+  await expect(page.getByText(/집값 3억원? 이하 · 전용 60㎡ 이하/)).toBeVisible();
   await page.getByLabel('혼인 7년 이내 신혼부부').check();
   await expect(page.locator('#single-age')).toHaveCount(0);
   await expect(page.getByText('미혼 단독세대주는 만 30세부터 신청할 수 있어요')).toHaveCount(0);

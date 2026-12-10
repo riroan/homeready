@@ -29,6 +29,8 @@ export interface PolicyCheck {
   /** 적용한 소득 상한 */
   incomeLimit: number;
   priceLimit: number;
+  /** 적용한 전용면적 상한 (㎡, 없으면 제한 없음) */
+  maxAreaM2?: number;
   /** 대출 가능액 = min(상품 한도, 매매가 × LTV), 자격이 없으면 0 */
   amount: number;
   ltvPct: number;
@@ -69,6 +71,6 @@ export function checkPolicyLoans(h: HouseholdInput): PolicyCheck[] {
 
     const eligible = reasons.length === 0;
     const amount = eligible ? Math.floor(Math.min(cap, (h.price * ltvPct) / 100) / 100) * 100 : 0;
-    return { product: p, eligible, reasons, incomeLimit, priceLimit, amount, ltvPct };
+    return { product: p, eligible, reasons, incomeLimit, priceLimit, maxAreaM2: maxArea, amount, ltvPct };
   });
 }

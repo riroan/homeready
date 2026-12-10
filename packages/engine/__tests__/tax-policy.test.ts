@@ -128,6 +128,7 @@ describe('정책대출 자격', () => {
     const ok = byId(checkPolicyLoans({ ...base, singleAge: 30 }), 'didimdol');
     expect(ok.eligible).toBe(true);
     expect(ok.amount).toBe(15_000);
+    expect(ok.maxAreaM2).toBe(60);
     const pricey = byId(checkPolicyLoans({ ...base, price: 40_000, singleAge: 32 }), 'didimdol');
     expect(pricey.priceLimit).toBe(30_000);
     expect(pricey.eligible).toBe(false);

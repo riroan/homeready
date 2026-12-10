@@ -147,7 +147,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
                 </span>
               </div>
               <p className="mt-1 text-[13px] text-mute">
-                소득 {won(c.incomeLimit)} 이하 · 집값 {won(c.priceLimit)} 이하 · LTV {c.ltvPct}% · {c.product.rateNote}
+                소득 {won(c.incomeLimit)} 이하 · 집값 {won(c.priceLimit)} 이하{c.maxAreaM2 !== undefined && ` · 전용 ${c.maxAreaM2}㎡ 이하`} · LTV {c.ltvPct}% · {c.product.rateNote}
               </p>
               {c.reasons.length > 0 && (
                 <ul className="mt-1.5 list-disc pl-5 text-sm">
