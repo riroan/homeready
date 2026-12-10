@@ -745,4 +745,11 @@ test('임장 노트: 본 집을 추가해 항목을 표시하고, 부르는 값�
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
   await page.getByRole('tab', { name: '임장 노트' }).click();
   await expect(page.getByText(/7억 · 좋음 1 · 아쉬움 1/)).toBeVisible();
+  // 두 번째 집을 추가하면 나란히 비교할 수 있다
+  await page.locator('#visit-name').fill('햇살마을 301동');
+  await page.getByRole('button', { name: '노트 추가' }).click();
+  await page.getByText('본 집 나란히 비교').click();
+  const table = page.locator('table').filter({ hasText: '햇살마을 301동' });
+  await expect(table.getByRole('row', { name: /채광·방향/ })).toContainText('좋음');
+  await expect(table.getByRole('row', { name: /누수·곰팡이/ })).toContainText('아쉬움');
 });

@@ -396,6 +396,55 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
         </ul>
       )}
       {visits.length >= 10 && <p className="mt-2 text-sm text-mute">노트는 10개까지 둘 수 있어요.</p>}
+      {visits.length >= 2 && (
+        <details className="mt-4">
+          <summary className="flex min-h-11 cursor-pointer items-center font-bold">본 집 나란히 비교</summary>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b-2 border-ink text-left">
+                  <th className="py-1.5 pr-3 text-[13px] font-bold text-mute">항목</th>
+                  {visits.map((v) => (
+                    <th key={v.id} className="py-1.5 pr-3 align-bottom font-bold">{v.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b border-line">
+                  <td className="py-1.5 pr-3 text-mute">부르는 값</td>
+                  {visits.map((v) => (
+                    <td key={v.id} className="num py-1.5 pr-3">{v.price ? won(v.price) : '—'}</td>
+                  ))}
+                </tr>
+                <tr className="border-b border-line">
+                  <td className="py-1.5 pr-3 text-mute">좋음 / 아쉬움</td>
+                  {visits.map((v) => {
+                    const sc = score(v);
+                    return (
+                      <td key={v.id} className="num py-1.5 pr-3 font-bold">
+                        <span className="text-ok">{sc.good}</span> / <span className="text-brick">{sc.bad}</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+                {VISIT_ITEMS.flatMap(([, items]) => items).map(([k, label]) => (
+                  <tr key={k} className="border-b border-line">
+                    <td className="py-1.5 pr-3 text-mute">{label.replace(/ \(.*\)$/, '')}</td>
+                    {visits.map((v) => {
+                      const m = v.marks[k];
+                      return (
+                        <td key={v.id} className={`py-1.5 pr-3 ${m === 1 ? 'font-bold text-ok' : m === -1 ? 'font-bold text-brick' : m === 0 ? '' : 'text-mute'}`}>
+                          {m === 1 ? '좋음' : m === -1 ? '아쉬움' : m === 0 ? '보통' : '—'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
