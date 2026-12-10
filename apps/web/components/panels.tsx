@@ -538,12 +538,22 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
     ['최대 대출', (x) => <span className={x.r.loan === bestLoan && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.loan)}</span>],
     ['결정 요인', (x) => (x.r.loan <= 0 ? '대출 불가' : LIMIT_NAME[x.r.binding])],
     ['필요한 현금', (x) => <span className={x.r.cashNeeded === bestCash && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.cashNeeded)}</span>],
-    ['보유 현금', (x) => won(x.s.input.cash)],
+    // 판 돈·돌려받을 보증금까지 더한 값이라 입력칸의 '보유 현금'과 다를 수 있다
+    ['현금 합계', (x) => won(x.s.input.cash)],
     ['현금 여유·부족', (x) => (x.r.cashGap >= 0 ? `+${won(x.r.cashGap)}` : `−${won(-x.r.cashGap)}`)],
     ['월 상환액', (x) => won(x.r.monthlyPayment)],
     ['준비 단계', (x) => { const rd = readiness(x.s.input, x.r); return `${rd.stage}/5 ${rd.title}`; }],
     ['취득세 등 부대비용', (x) => won(x.r.costs.total)],
   ];
+  // 조건끼리 다른 입력값은 줄로 보여 준다 (이름이 같아도 왜 결과가 다른지 보이게)
+  const inputRows: Array<[string, (x: (typeof rows)[number]) => string]> = [
+    ['연소득', (x) => won(x.s.input.annualIncome)],
+    ['금리', (x) => `${x.s.input.ratePct}%`],
+    ['만기', (x) => `${x.s.input.termYears}년`],
+    ['기타 대출 연 원리금', (x) => won(x.s.input.otherAnnualDebt)],
+  ];
+  if (rows.length > 1)
+    for (const [label, get] of inputRows) if (new Set(rows.map(get)).size > 1) metrics.splice(2, 0, [label, get]);
   return (
     <div>
       <form
@@ -581,7 +591,21 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
                     <span className="block font-bold">{s.name}</span>
                     <span className="mt-1 flex gap-2 text-[13px] font-normal">
                       <button type="button" onClick={() => onLoad(s)} className="min-h-8 underline">불러오기</button>
-                      <button type="button" onClick={() => onRemove(s.id)} className="min-h-8 text-mute underline">삭제</button>
+                      <button
+                        type="button"
+                        data-remove={s.id}
+                        aria-label={`${s.name} 삭제`}
+                        onClick={() => {
+                          // 지운 뒤 포커스가 사라지지 않게 옆 조건의 삭제 버튼(없으면 이름 칸)으로 옮긴다
+                          const i = scenarios.findIndex((x) => x.id === s.id);
+                          const next = scenarios[i + 1] ?? scenarios[i - 1];
+                          onRemove(s.id);
+                          requestAnimationFrame(() => (document.querySelector<HTMLElement>(next ? `[data-remove="${next.id}"]` : '#scName'))?.focus());
+                        }}
+                        className="min-h-8 text-mute underline"
+                      >
+                        삭제
+                      </button>
                     </span>
                   </th>
                 ))}

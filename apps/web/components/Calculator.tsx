@@ -504,7 +504,17 @@ export default function Calculator() {
 
   const saveScenario = (name: string) =>
     setScenarios((list) =>
-      list.length >= 6 ? list : [...list, { id: `${Date.now()}`, name, input: effectiveInput, scenario2027, place, province, district, leaseDeposit }],
+      list.length >= 6
+        ? list
+        : [
+            ...list,
+            {
+              id: `${Date.now()}`,
+              // 같은 이름이 있으면 번호를 붙여 표에서 구분되게 한다
+              name: list.some((x) => x.name === name) ? `${name} (${list.filter((x) => x.name === name || x.name.startsWith(`${name} (`)).length + 1})` : name,
+              input: effectiveInput, scenario2027, place, province, district, leaseDeposit,
+            },
+          ],
     );
 
   return (
@@ -1072,7 +1082,12 @@ export default function Calculator() {
                 setState((st) => ({ ...st, sale: { ...st.sale, include: false }, leaseDeposit: s.leaseDeposit ?? 0, input: { ...s.input, cash: s.input.cash - (s.leaseDeposit ?? 0), owner: toSupportedOwner(s.input.owner) }, scenario2027: s.scenario2027, province: s.province, district: s.district, mode: 'forward' }));
                 setToast(`"${s.name}" 조건을 불러왔어요.`, state);
               }}
-              onRemove={(id) => setScenarios((l) => l.filter((x) => x.id !== id))}
+              onRemove={(id) => {
+                const prev = scenarios;
+                const gone = prev.find((x) => x.id === id);
+                setScenarios(prev.filter((x) => x.id !== id));
+                setToast(`"${gone?.name ?? '조건'}"을 비교 목록에서 지웠어요.`, undefined, { label: '되돌리기', run: () => { setScenarios(prev); setToast('되돌렸어요.'); } });
+              }}
             />
           )}
           </PanelBoundary>

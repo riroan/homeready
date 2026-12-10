@@ -646,3 +646,24 @@ test('전월세 vs 매수: 사기에 현금이 모자라거나 전세대출이 �
   await expect(page.getByText(/지금 현금으로는 이 집\(9억\)을 사기에 .+ 모자라요/)).toBeVisible();
   await expect(page.getByText(/전세대출은 보통 보증금의 80%까지라/)).toBeVisible();
 });
+
+test('조건 비교: 같은 이름은 번호로 구분, 다른 입력은 줄로, 삭제는 되돌릴 수 있다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '조건 비교' }).click();
+  await page.locator('form').filter({ has: page.locator('#scName') }).getByRole('button', { name: '비교에 추가' }).click();
+  await page.locator('#rate').fill('5');
+  await page.locator('#rate').blur();
+  await page.locator('form').filter({ has: page.locator('#scName') }).getByRole('button', { name: '비교에 추가' }).click();
+  const table = page.locator('table').filter({ hasText: '현금 합계' });
+  await expect(table.locator('th').filter({ hasText: /\(2\)/ })).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: '금리', exact: true })).toBeVisible();
+  await expect(table.getByRole('cell', { name: '연소득', exact: true })).toHaveCount(0);
+  const del = table.getByRole('button', { name: /삭제$/ });
+  await del.first().click();
+  await expect(del).toHaveCount(1);
+  // 포커스는 남은 조건의 삭제 버튼으로
+  await expect(del.first()).toBeFocused();
+  await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
+  await expect(del).toHaveCount(2);
+});
