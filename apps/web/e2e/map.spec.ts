@@ -34,12 +34,14 @@ async function mockMap(page: Page, { villa = false } = {}) {
     const items =
       level === 'gu' ? [{ id: '11680', name: '강남구', lat: 37.5, lng: 127.05, deals: 300, medianPrice: 250000, perPyeong: 8000 }]
       : level === 'dong' ? [{ id: '11680:역삼동', name: '역삼동', lat: 37.5, lng: 127.04, deals: 50, medianPrice: 200000, perPyeong: 7000 }]
-      : [{ id: 'c1', name: '가단지', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700, dong: '역삼동' }];
+      : [{ id: 'c1', lawd: '11680', jibun: '1', name: '가단지', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700, dong: '역삼동' }];
     return r.fulfill({ json: { level, items, ...(level === 'gu' ? { updatedAt: '2026-12-09T19:30:00Z' } : {}) } });
   });
+  await page.route('**/api/market/complex-trades?**', (r) =>
+    r.fulfill({ json: { trades: [{ date: '2026-11-07', price: 95000, areaM2: 84.9, floor: 12 }, { date: '2026-09-20', price: 91000, areaM2: 59.9, floor: 3 }] } }));
   await page.route('**/api/market/complexes?**', (r) => {
     const q = new URL(r.request().url()).searchParams.get('q') ?? '';
-    const all = [{ id: 'c1', name: '가단지', gu: '강남구', dong: '역삼동', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700 }];
+    const all = [{ id: 'c1', lawd: '11680', jibun: '1', name: '가단지', gu: '강남구', dong: '역삼동', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700 }];
     return r.fulfill({ json: { items: all.filter((x) => x.name.includes(q)) } });
   });
 }
@@ -131,6 +133,8 @@ test('시세 지도: 단지 이름으로 찾으면 그 단지로 가서 카드�
   await box.fill('가단');
   await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /가단지 강남구 역삼동/ }).click();
   await expect(page.getByRole('dialog', { name: '가단지 최근 거래' })).toBeVisible();
+  await page.getByText('최근 거래 2건').click();
+  await expect(page.getByRole('list', { name: '최근 거래' }).getByText('26-09-20 · 59.9㎡ · 3층')).toBeVisible();
   await expect(page.getByRole('link', { name: '카카오맵에서 주변 보기' })).toHaveAttribute('href', 'https://map.kakao.com/link/map/%EA%B0%80%EB%8B%A8%EC%A7%80,37.5,127.04');
   await expect(box).toHaveValue('');
   // 빌라에서는 단지 검색을 숨긴다 (빌라는 단지 좌표가 없다)

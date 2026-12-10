@@ -66,6 +66,8 @@ interface Item {
   lastArea?: number | null;
   lastDate?: string | null;
   dong?: string;
+  lawd?: string;
+  jibun?: string;
   /** 단지 검색 결과에만: 구 이름 */
   gu?: string;
 }
@@ -122,6 +124,17 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const onSdkErrorRef = useRef(onSdkError);
   onSdkErrorRef.current = onSdkError;
   const card = useRef<HTMLDivElement>(null);
+  // 고른 단지의 최근 거래 (카드에 최근 순으로)
+  const [deals, setDeals] = useState<Array<{ date: string; price: number; areaM2: number; floor: number }>>([]);
+  useEffect(() => {
+    setDeals([]);
+    if (!picked?.lawd || !picked.jibun || !picked.dong) return;
+    const ctl = new AbortController();
+    fetch(`/api/market/complex-trades?${new URLSearchParams({ lawd: picked.lawd, dong: picked.dong, jibun: picked.jibun, name: picked.name })}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { trades: typeof deals }) => setDeals(d.trades), () => {});
+    return () => ctl.abort();
+  }, [picked]);
   // 단지 이름 검색 (아파트만: 빌라는 단지 좌표가 없다)
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Item[] | null>(null);
@@ -371,6 +384,19 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                   이 값으로 살 수 있나 보기
                 </button>
               </>
+            )}
+            {deals.length > 1 && (
+              <details className="mt-1 text-sm">
+                <summary className="flex min-h-9 cursor-pointer items-center text-mute">최근 거래 {deals.length}건</summary>
+                <ul className="num max-h-36 overflow-y-auto" aria-label="최근 거래">
+                  {deals.map((d, i) => (
+                    <li key={i} className="flex justify-between gap-3 py-0.5">
+                      <span className="text-mute">{d.date.slice(2)} · {d.areaM2}㎡ · {d.floor}층</span>
+                      <b className={maxPrice > 0 && d.price <= maxPrice ? 'text-ok' : ''}>{won(d.price)}</b>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
             <a
               href={`https://map.kakao.com/link/map/${encodeURIComponent(picked.name)},${picked.lat},${picked.lng}`}

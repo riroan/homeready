@@ -158,7 +158,7 @@ kubectl -n homeready rollout restart deployment/homeready
 - 배치는 MySQL 이름 잠금으로 한 곳에서만 돈다.
 - 쿠버네티스에서는 CronJob `homeready-ingest`(`deploy/k8s/cronjob.yaml`)가 cron 전용 노드(`workload=cronjob`)에서 `node ingest.cjs` 로 돌리고, 웹 파드는 `INGEST_DISABLED=1` 로 배치를 돌리지 않는다. 바로 한 번 돌리려면 `kubectl -n homeready create job ingest-now --from=cronjob/homeready-ingest`.
 - `INGEST_DISABLED` 가 없으면(로컬 등) 웹 서버가 직접 새벽에 돌리고, 뜰 때 마지막 배치가 26시간 넘게 지났으면 1분 뒤 한 번 돈다.
-- 지도 API(`/api/market/map`)와 지도 단지 검색(`/api/market/complexes`)은 DB만 읽고 10분 캐시를 붙인다. 화면 좌표를 0.01도로 맞춰 같은 동네 요청이 캐시를 같이 쓴다.
+- 지도 API(`/api/market/map`)와 지도 단지 검색(`/api/market/complexes`), 단지 카드의 최근 거래(`/api/market/complex-trades`)는 DB만 읽고 10분 캐시를 붙인다. 화면 좌표를 0.01도로 맞춰 같은 동네 요청이 캐시를 같이 쓴다.
 
 기존 MySQL에 DB와 계정 만들기
 
