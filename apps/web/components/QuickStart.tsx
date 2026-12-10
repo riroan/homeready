@@ -128,7 +128,7 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
         </div>
         <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} onClear={() => setIncome(null)} required showMissing={tried} placeholder="예: 6000 (6천만)" steps={[500, 1_000]} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button type="submit" className="min-h-12 rounded-lg bg-brick px-6 text-[16px] font-bold text-white">
+          <button type="submit" className="min-h-12 rounded-lg bg-brick px-6 text-[16px] font-bold text-stone">
             얼마까지 되는지 보기
           </button>
           {tried && missing.length > 0 && (
