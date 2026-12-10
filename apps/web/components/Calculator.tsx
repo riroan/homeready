@@ -432,7 +432,7 @@ export default function Calculator() {
               ...s,
               leaseDeposit: v.leaseDeposit,
               // 갈아타기: 시세와 남은 대출만 받고, 취득가는 모르니 시세로 두어 양도차익 0(비과세)으로 시작한다
-              sale: v.sale ? { ...s.sale, salePrice: v.sale.salePrice, acquisitionCost: v.sale.salePrice, loanBalance: v.sale.loanBalance, include: true } : s.sale,
+              sale: v.sale ? { ...s.sale, salePrice: v.sale.salePrice, acquisitionCost: v.sale.salePrice, loanBalance: v.sale.loanBalance, include: true, missing: ['acquisitionCost', 'holdYears', 'resideYears'] } : s.sale,
               mode: 'reverse',
               province: v.province,
               district: v.district,
@@ -537,6 +537,7 @@ export default function Calculator() {
             {saleCash > 0 && (
               <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
                 + 기존 집 팔고 남는 돈 {won(saleCash)}원{leaseDeposit > 0 ? '' : `, 합계 ${won(input.cash)}원으로 계산 중`}
+                {sale.missing?.length ? ' (양도세는 아직 반영 전)' : ''}
               </button>
             )}
           </div>

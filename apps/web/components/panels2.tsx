@@ -210,11 +210,20 @@ const euroRo = (w: string) => {
   return jong === 0 || jong === 8 ? '로' : '으로';
 };
 
+/** 받침이 없으면 '를', 있으면 '을' */
+const eulReul = (w: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 === 0 ? '를' : '을');
+
 /* ───────── 갈아타기 (기존 집 매도) ───────── */
+export type SaleField = 'acquisitionCost' | 'holdYears' | 'resideYears';
 export interface SaleState extends SaleInput {
   /** 매도 순자금을 보유 현금에 더할지 */
   include: boolean;
+  /** 아직 넣지 않은 칸 (빠른 시작에서 묻지 않은 값). 넣기 전에는 양도세가 없다고 가정해 계산한다 */
+  missing?: SaleField[];
 }
+const SALE_FIELD_NAME: Record<SaleField, string> = { acquisitionCost: '취득가', holdYears: '보유 기간', resideYears: '거주 기간' };
+/** 넣지 않은 매도 칸 이름 (없으면 빈 배열) */
+export const saleMissingNames = (s: SaleState) => (s.missing ?? []).map((k) => SALE_FIELD_NAME[k]);
 
 export const DEFAULT_SALE: SaleState = {
   salePrice: 60_000,
@@ -227,7 +236,11 @@ export const DEFAULT_SALE: SaleState = {
 };
 
 export function SalePanel({ sale, result, onChange }: { sale: SaleState; result: SaleResult; onChange: (s: SaleState) => void }) {
-  const set = <K extends keyof SaleState>(k: K, v: SaleState[K]) => onChange({ ...sale, [k]: v });
+  // 값을 넣으면 그 칸은 '넣지 않음'에서 뺀다
+  const set = <K extends keyof SaleState>(k: K, v: SaleState[K]) => onChange({ ...sale, [k]: v, missing: sale.missing?.filter((m) => m !== k) });
+  const missing = sale.missing ?? [];
+  const isMissing = (k: SaleField) => missing.includes(k);
+  const clear = (k: SaleField) => () => onChange({ ...sale, missing: [...missing.filter((m) => m !== k), k] });
   const cg = TAX_2026.capitalGains;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -236,14 +249,17 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         <MoneyInput
           id="acq"
           label="취득가 + 필요경비"
-          value={sale.acquisitionCost}
+          value={isMissing('acquisitionCost') ? null : sale.acquisitionCost}
           onChange={(v) => set('acquisitionCost', v)}
+          onClear={clear('acquisitionCost')}
+          required
+          showMissing={missing.length > 0}
           help={<Help term="필요경비">살 때 낸 취득세, 중개보수, 법무비와 새시·확장 같은 공사비예요. 도배·장판 같은 수리비는 빠져요.</Help>}
         />
         <MoneyInput id="loanBal" label="기존 집 대출 잔액" value={sale.loanBalance} onChange={(v) => set('loanBalance', v)} />
         <div className="grid grid-cols-2 gap-3">
-          <NumberInput id="hold" label="보유 기간" unit="년" value={sale.holdYears} step={0.5} onChange={(v) => set('holdYears', v)} />
-          <NumberInput id="reside" label="거주 기간" unit="년" value={sale.resideYears} step={0.5} onChange={(v) => set('resideYears', Math.min(v, sale.holdYears))} />
+          <NumberInput id="hold" label="보유 기간" unit="년" value={isMissing('holdYears') ? null : sale.holdYears} step={0.5} onChange={(v) => set('holdYears', v)} onClear={clear('holdYears')} required showMissing={missing.length > 0} />
+          <NumberInput id="reside" label="거주 기간" unit="년" value={isMissing('resideYears') ? null : sale.resideYears} step={0.5} onChange={(v) => set('resideYears', isMissing('holdYears') ? v : Math.min(v, sale.holdYears))} onClear={clear('resideYears')} required showMissing={missing.length > 0} />
         </div>
         <Check id="adj" label="살 때 조정대상지역이었음" checked={sale.adjustedAtPurchase} onChange={(v) => set('adjustedAtPurchase', v)} />
       </div>
@@ -251,6 +267,11 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
         <p className="flex items-center gap-0.5 text-sm text-mute">팔고 손에 쥐는 돈<Help term="매도 계산 기준">처분조건부 대출은 새 집 잔금 후 정해진 기한(보통 6개월) 안에 기존 집을 팔아야 해요. 기존 집 잔금이 새 집 잔금보다 늦으면 그 사이 돈이 비니 일정을 맞추세요.
           세금은 2026년 현행 세법 기준 추정이며, 정부가 장기보유특별공제를 거주 중심으로 바꾸는 개편을 추진 중이라 바뀔 수 있어요.</Help></p>
         <p className="num text-[clamp(30px,4vw,44px)] font-extrabold leading-tight">{won(result.netProceeds)}원</p>
+        {missing.length > 0 ? (
+        <p className="mt-2 border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm" role="note">
+          <b>{saleMissingNames(sale).join(', ')}</b>{eulReul(SALE_FIELD_NAME[missing.at(-1)!])} 넣으면 양도세를 계산해요. 지금은 양도세가 없다고 보고 계산한 금액이에요.
+        </p>
+        ) : (
         <p className={`mt-2 border-l-[3px] px-3 py-1.5 text-sm ${result.totalTax === 0 ? 'border-ok bg-ok/10' : 'border-brick bg-brick-soft'}`}>
           {result.exempt
             ? `1세대 1주택 비과세예요. 양도가액 ${won(cg.exemptPriceLimit)} 이하라 양도세가 없어요.`
@@ -260,6 +281,7 @@ export function SalePanel({ sale, result, onChange }: { sale: SaleState; result:
                 ? `${won(cg.exemptPriceLimit)}을 넘는 부분만 과세돼요. 장기보유특별공제 ${result.ltdPct}%를 반영해 양도세 ${won(result.totalTax)}이에요.`
                 : '양도차익이 없어 양도세가 없어요.'}
         </p>
+        )}
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.5em,1fr))] gap-3">
           <Stat k="양도차익" v={won(result.gain)} />
           <Stat k="양도세 (지방세 포함)" v={won(result.totalTax)} strong={result.totalTax > 0} />
