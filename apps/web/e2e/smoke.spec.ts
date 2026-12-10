@@ -583,3 +583,13 @@ test('키보드: Ctrl+Z로 되돌리고 포커스는 누른 버튼으로', async
   await expect(page.locator('#cash')).toHaveValue('12345');
   await expect(reset).toBeFocused();
 });
+
+test('보유 비용: 2027년 기준이면 비거주라도 공시 14억 이하 1주택은 종부세가 없다고 알린다', async ({ page }) => {
+  await openWithExample(page);
+  // 시세 19억 → 추정 공시가격 약 13억 1,100만 (12억 공제는 넘지만 14억 기준선 아래)
+  await page.locator('#price').fill('190000');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '보유 비용' }).click();
+  await page.getByLabel(/2027년 바뀌는 종부세로 보기/).check();
+  await expect(page.getByText('공시가격 14억 이하 1주택이라 거주 여부와 관계없이 종부세가 없어요.')).toBeVisible();
+});

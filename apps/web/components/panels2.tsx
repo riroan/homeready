@@ -378,6 +378,10 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         )}
         <Check id="h-2027" label="2027년 바뀌는 종부세로 보기 (세부 기준 확정 전 추정)" checked={y2027} onChange={setY2027} />
         {y2027 && <Check id="h-res" label="실거주 (종부세 공제 14억)" checked={resident} onChange={setResident} />}
+        {y2027 && t.comprehensive.base === 0 && t.assessed > (taxRules.comprehensive.deduction) && (
+          // 비거주도 공시 14억 이하는 비과세라, 공제(12억)를 넘어도 종부세가 0인 이유를 알린다
+          <p className="text-[13px] text-ok">공시가격 {won(taxRules.comprehensive.taxThreshold ?? 0)} 이하 1주택이라 거주 여부와 관계없이 종부세가 없어요.</p>
+        )}
         {Math.abs(other.total - t.total) >= 1 && (
           <p className="text-[13px] text-mute">
             {y2027 ? '2026년 기준' : '2027년 기준(실거주)'}이면 1년 {won(other.total)} ({other.total > t.total ? '+' : '−'}
