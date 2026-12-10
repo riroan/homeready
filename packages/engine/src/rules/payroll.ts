@@ -10,8 +10,8 @@ export const PAYROLL_2026 = {
   label: '2026년 4대보험·근로소득세 기준',
   /** 근로자 부담 요율 */
   pensionPct: 4.75,
-  /** 국민연금 기준소득월액 상한 (2025.7~2026.6, 만원) */
-  pensionMonthlyCap: 637,
+  /** 국민연금 기준소득월액 상한 (2026.7~2027.6, 만원) */
+  pensionMonthlyCap: 659,
   healthPct: 3.595,
   /** 장기요양보험: 건강보험료의 % */
   longTermCareOfHealthPct: 13.14,

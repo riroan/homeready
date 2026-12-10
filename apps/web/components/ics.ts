@@ -14,6 +14,27 @@ const nextDay = (iso: string) => {
   return `${t.getUTCFullYear()}${String(t.getUTCMonth() + 1).padStart(2, '0')}${String(t.getUTCDate()).padStart(2, '0')}`;
 };
 
+/** RFC 5545: 한 줄은 75바이트까지, 넘으면 줄을 바꾸고 공백 한 칸으로 잇는다 (한글 글자 중간에서 자르지 않는다) */
+export function foldLine(line: string): string {
+  const enc = new TextEncoder();
+  const out: string[] = [];
+  let cur = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const n = enc.encode(ch).length;
+    const limit = out.length === 0 ? 75 : 74;
+    if (bytes + n > limit) {
+      out.push(cur);
+      cur = '';
+      bytes = 0;
+    }
+    cur += ch;
+    bytes += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+
 export function buildIcs(events: DayEvent[], now = new Date()): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//homeready//schedule//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
@@ -36,7 +57,7 @@ export function buildIcs(events: DayEvent[], now = new Date()): string {
     );
   });
   lines.push('END:VCALENDAR');
-  return lines.join('\r\n') + '\r\n';
+  return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
 export function downloadIcs(name: string, events: DayEvent[]) {

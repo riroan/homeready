@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  DEAL_RULES,
   amortize,
   calcPurchase,
   equityPath,
@@ -324,9 +325,11 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
             onClick={() => {
               const ev: DayEvent[] = s.steps.map((st) => ({
                 date: isoDate(addDealDays(contract, st.day)),
-                title: `${st.id === 'tax' ? '취득세 납부 기한' : st.label} ${won(st.amount)}`,
+                title: `${st.label} ${won(st.amount)}`,
                 description: `내 현금 ${won(st.fromCash)}${st.fromLoan > 0 ? ` + 대출 ${won(st.fromLoan)}` : ''}. ${st.note}`,
               }));
+              // 취득세는 보통 잔금일에 법무사가 내지만, 직접 낸다면 이날까지
+              ev.push({ date: isoDate(addDealDays(contract, balanceDays + DEAL_RULES.acquisitionTaxDays)), title: '취득세 신고·납부 기한', description: `잔금일부터 ${DEAL_RULES.acquisitionTaxDays}일 안에 신고·납부해야 해요. 등기 때 이미 냈다면 끝이에요.` });
               if (lease && !lease.implicitEnd && lease.daysToNotice >= 0) ev.push({ date: lease.noticeBy, title: '집주인에게 나간다고 알리기 (통지 기한)', description: `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 알려야 묵시적 갱신을 막을 수 있어요.` });
               downloadIcs('homeready-schedule.ics', ev);
             }}

@@ -64,8 +64,10 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
   const takeHome = saved.takeHome ?? Math.round(est.net);
   const living = saved.living ?? null;
   const taxYear = useMemo(() => holdingTax(result.price).total, [result.price]);
-  // 다른 대출은 DSR 심사와 같은 방식(신용대출은 정해진 기간에 나눠 갚는다고 봄)으로 월 상환을 어림한다
-  const otherDebt = useMemo(() => existingAnnualDebt(input, rules).annual / 12, [input, rules]);
+  // 실제로 매달 나가는 돈: 신용대출은 이자만 낸다고 보고(만기일시·마이너스통장), 그 밖의 대출은 넣은 연 원리금 그대로
+  const otherDebt = (input.otherAnnualDebt + (input.creditBalance * input.creditRatePct) / 100) / 12;
+  // DSR 심사는 신용대출 원금도 나눠 갚는다고 보니 더 크다 (안내에만 쓴다)
+  const dsrOther = useMemo(() => existingAnnualDebt(input, rules).annual / 12, [input, rules]);
   const b = postPurchaseBudget({ takeHome, mortgage: result.monthlyPayment, otherDebt, holdingTaxYear: taxYear, maintenance: mgmt, living: living ?? 0 });
   const beforeLiving = b.left + (living ?? 0);
   const parts: Array<[string, number, string]> = [
@@ -81,7 +83,7 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
   const leftWith = (o: { mortgage?: number; takeHome?: number }) =>
     postPurchaseBudget({ takeHome: o.takeHome ?? takeHome, mortgage: o.mortgage ?? result.monthlyPayment, otherDebt, holdingTaxYear: taxYear, maintenance: mgmt, living: living ?? 0 }).left;
   const shocks: Array<[string, number, string]> = [
-    ['금리가 2%p 오르면', leftWith({ mortgage: annualPayment(result.loan, input.ratePct + 2, result.termYears) / 12 }), '변동·혼합형이라 금리가 다시 정해질 때'],
+    ['금리가 2%p 오르면', leftWith({ mortgage: annualPayment(result.loan, input.ratePct + 2, result.termYears) / 12 }), '변동·혼합형 금리가 다시 정해질 때'],
     ['수입이 30% 줄면', leftWith({ takeHome: takeHome * 0.7 }), '이직·육아휴직·맞벌이 중 한 명 쉬기'],
     ['둘 다 겹치면', leftWith({ mortgage: annualPayment(result.loan, input.ratePct + 2, result.termYears) / 12, takeHome: takeHome * 0.7 }), ''],
   ];
@@ -97,12 +99,13 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
             id="take-home"
             label="월 실수령액"
             value={takeHome}
-            onChange={(v) => save({ takeHome: v })}
+            key={saved.takeHome ? 'own' : 'est'}
+            onChange={(v) => save({ takeHome: v > 0 ? v : null })}
             onClear={() => save({ takeHome: null })}
             steps={[10, 50]}
             help={
               <Help term="실수령액 어림">
-                세전 연소득 {won(input.annualIncome)}을 12로 나눈 월급에서 국민연금 {PAYROLL_2026.pensionPct}%, 건강보험 {PAYROLL_2026.healthPct}%(장기요양 포함), 고용보험 {PAYROLL_2026.employmentPct}%, 근로소득세·지방소득세를 뺀 대략값이에요. 식대 같은 비과세 수당과 부양가족 공제는 넣지 않아 실제 월급명세서보다 조금 적게 나올 수 있어요. 맞벌이면 두 사람 실수령액을 더해 넣으세요.
+                세전 연소득 {won(input.annualIncome)}을 12로 나눈 월급에서 국민연금 {PAYROLL_2026.pensionPct}%, 건강보험 {PAYROLL_2026.healthPct}%와 장기요양(건강보험료의 {PAYROLL_2026.longTermCareOfHealthPct}%), 고용보험 {PAYROLL_2026.employmentPct}%, 근로소득세·지방소득세를 뺀 대략값이에요. 식대 같은 비과세 수당과 부양가족 공제는 넣지 않아 실제 월급명세서보다 조금 적게 나올 수 있어요. 맞벌이면 두 사람 실수령액을 더해 넣으세요.
               </Help>
             }
           />
@@ -179,25 +182,28 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
             <h3 className="text-base font-bold">나빠지면 버틸 수 있나</h3>
             <ul className="mt-2 grid gap-1 text-sm">
               {shocks.map(([k, v, why]) => (
-                <li key={k} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5">
-                  <span>
+                <li key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line py-1.5">
+                  <span className="min-w-[10em] flex-1">
                     {k}
                     {why && <span className="block text-[13px] text-mute">{why}</span>}
                   </span>
-                  <span className={`num shrink-0 font-bold ${v < 0 ? 'text-brick' : ''}`}>{v < 0 ? `매달 ${won(-v)} 모자람` : `${won(v)} 남음`}</span>
+                  <span className={`num ml-auto font-bold ${v < 0 ? 'text-brick' : ''}`}>{v < 0 ? `매달 ${won(-v)} 모자람` : `${won(v)} 남음`}</span>
                 </li>
               ))}
-              <li className="flex items-baseline justify-between gap-3 py-1.5">
-                <span>
+              <li className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
+                <span className="min-w-[10em] flex-1">
                   집값이 20% 내리면
                   <span className="block text-[13px] text-mute">팔지 않으면 손실이 아니지만, 갈아타거나 급히 팔 때 내 몫이 줄어요</span>
                 </span>
-                <span className={`num shrink-0 font-bold ${equityDrop < 0 ? 'text-brick' : ''}`}>
+                <span className={`num ml-auto font-bold ${equityDrop < 0 ? 'text-brick' : ''}`}>
                   내 몫 {won(equityNow)} → {equityDrop < 0 ? `−${won(-equityDrop)}` : won(equityDrop)}
                 </span>
               </li>
             </ul>
           </div>
+        )}
+        {input.creditBalance > 0 && (
+          <p className="mt-3 text-[13px] text-mute">다른 대출은 신용대출 이자만 낸다고 봤어요. 대출 심사(DSR)에서는 원금도 나눠 갚는다고 보아 매달 {won(dsrOther)}으로 계산해요.</p>
         )}
         <p className="mt-3 text-[13px] text-mute">보유세는 1년치를 12로 나눴어요. 재산세는 7월·9월, 종부세는 12월에 한꺼번에 나가요.</p>
       </div>
@@ -289,7 +295,9 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
         onSubmit={(e) => {
           e.preventDefault();
           if (visits.length >= 10) return;
-          const v: Visit = { id: `${Date.now()}`, name: name.trim() || `집 ${visits.length + 1}`, price: null, memo: '', marks: {} };
+          let auto = visits.length + 1;
+          while (visits.some((x) => x.name === `집 ${auto}`)) auto++;
+          const v: Visit = { id: `${Date.now()}`, name: name.trim() || `집 ${auto}`, price: null, memo: '', marks: {} };
           save([...visits, v]);
           setOpen(v.id);
           setName('');
@@ -386,6 +394,8 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
                         if (!window.confirm(`'${v.name}' 노트를 지울까요?`)) return;
                         save(visits.filter((x) => x.id !== v.id));
                         setOpen(null);
+                        // 지운 노트의 버튼이 사라지니 이름 칸으로 포커스를 옮긴다
+                        requestAnimationFrame(() => document.getElementById('visit-name')?.focus());
                       }}
                       className="justify-self-start text-sm text-mute underline"
                     >
@@ -406,7 +416,7 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
             <table className="w-full min-w-[420px] border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-ink text-left">
-                  <th className="py-1.5 pr-3 text-[13px] font-bold text-mute">항목</th>
+                  <th className="sticky left-0 bg-panel py-1.5 pr-3 text-[13px] font-bold text-mute">항목</th>
                   {visits.map((v) => (
                     <th key={v.id} className="py-1.5 pr-3 align-bottom font-bold">{v.name}</th>
                   ))}
@@ -414,13 +424,13 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
               </thead>
               <tbody>
                 <tr className="border-b border-line">
-                  <td className="py-1.5 pr-3 text-mute">부르는 값</td>
+                  <td className="sticky left-0 bg-panel py-1.5 pr-3 text-mute">부르는 값</td>
                   {visits.map((v) => (
                     <td key={v.id} className="num py-1.5 pr-3">{v.price ? won(v.price) : '—'}</td>
                   ))}
                 </tr>
                 <tr className="border-b border-line">
-                  <td className="py-1.5 pr-3 text-mute">좋음 / 아쉬움</td>
+                  <td className="sticky left-0 bg-panel py-1.5 pr-3 text-mute">좋음 / 아쉬움</td>
                   {visits.map((v) => {
                     const sc = score(v);
                     return (
@@ -432,7 +442,7 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
                 </tr>
                 {VISIT_ITEMS.flatMap(([, items]) => items).map(([k, label]) => (
                   <tr key={k} className="border-b border-line">
-                    <td className="py-1.5 pr-3 text-mute">{label.replace(/ \(.*\)$/, '')}</td>
+                    <td className="sticky left-0 bg-panel py-1.5 pr-3 text-mute">{label.replace(/ \(.*\)$/, '')}</td>
                     {visits.map((v) => {
                       const m = v.marks[k];
                       return (
@@ -460,10 +470,10 @@ export const GLOSSARY: Array<[string, string, string?]> = [
   ['LTV (주택담보인정비율)', '집값에서 대출이 차지할 수 있는 비율이에요. 규제지역인지, 생애최초인지에 따라 달라지고, 이 앱은 지역과 주택 수에 맞는 비율로 한도를 계산해요.', '담보 비율'],
   ['DSR (총부채원리금상환비율)', `1년 동안 갚는 모든 대출의 원금과 이자를 연소득으로 나눈 비율이에요. 은행은 ${dsr.bank}%, 2금융권은 ${dsr.nonBank}%를 넘을 수 없어요. 신용대출·자동차 할부도 함께 들어가요.`, '원리금 소득 비율'],
   ['스트레스 DSR', '앞으로 금리가 오를 수 있다고 보고, DSR을 계산할 때만 실제 금리에 가상의 금리를 더해 심사해요. 실제로 내는 이자는 그대로예요.', '가산 금리'],
-  ['생애최초', '본인과 세대원 모두 집을 가진 적이 없는 경우예요. 대출 비율(LTV)을 더 받고 취득세도 감면받을 수 있어요.', '첫 집'],
+  ['생애최초', '집을 가진 적이 없는 경우예요. 대출(LTV 우대)은 본인과 세대원 모두, 취득세 감면은 본인과 배우자가 집을 가진 적이 없어야 해요.', '첫 집'],
   ['처분조건부 1주택', '지금 집을 정해진 기한 안에 팔겠다고 약정하고 새 집 대출을 받는 경우예요. 기한을 넘기면 대출을 갚아야 할 수 있어요.', '갈아타기 일시적 2주택'],
   ['가계약금', '정식 계약서를 쓰기 전에 집을 잡아 두려고 보내는 돈이에요. 어떤 조건으로 보낸 건지 문자로 남겨 두지 않으면 돌려받기 어려울 수 있어요.'],
-  ['계약금', '보통 매매가의 10%예요. 계약 후 중도금 전까지는 매수인은 계약금을 포기하고, 매도인은 두 배를 돌려주고 계약을 해제할 수 있어요.', '해약금'],
+  ['계약금', '보통 매매가의 10%예요. 어느 한쪽이 중도금을 내는 등 계약 이행을 시작하기 전까지는 매수인은 계약금을 포기하고, 매도인은 두 배를 돌려주고 계약을 해제할 수 있어요.', '해약금'],
   ['중도금', '계약금과 잔금 사이에 내는 돈이에요. 중도금을 내면 어느 한쪽이 마음대로 계약을 해제하기 어려워져요.'],
   ['잔금', '남은 돈을 모두 내고 집 열쇠를 받는 날이에요. 이날 주담대가 나오고 소유권 이전 등기를 신청해요.'],
   ['소유권 이전 등기', '집 주인이 나로 바뀌었다고 등기부에 올리는 절차예요. 보통 잔금일에 법무사가 바로 신청해요.', '등기 이전'],
@@ -472,7 +482,7 @@ export const GLOSSARY: Array<[string, string, string?]> = [
   ['근저당', '집을 담보로 잡은 빚이에요. 매도인의 근저당은 잔금 때 갚고 말소한다는 특약을 계약서에 넣으세요.', '저당 담보'],
   ['건축물대장', '건물의 용도와 면적을 적은 서류예요. 위반건축물로 올라 있으면 대출이 안 나오거나 이행강제금을 낼 수 있어요.'],
   ['공시가격', '정부가 매년 정하는 집값이에요. 시세보다 낮고, 재산세·종부세를 매기는 기준이 돼요.', '공동주택가격'],
-  ['재산세', '매년 6월 1일 집 주인에게 매기는 세금이에요. 7월과 9월에 나눠 내요.'],
+  ['재산세', '매년 6월 1일 집 주인에게 매기는 세금이에요. 7월과 9월에 나눠 내고, 1년치가 20만 원 이하면 7월에 한 번에 내요.'],
   ['종합부동산세', '공시가격이 기준을 넘는 집에 붙는 세금이에요. 1세대 1주택은 공제가 커서 대부분 내지 않고, 내면 12월에 내요.', '종부세'],
   ['1세대 1주택 비과세', `한 집만 가진 세대가 ${cg.minHoldYears}년 이상 보유한 뒤 팔면 양도세가 없어요(취득 당시 조정대상지역이면 ${cg.minResideYearsIfAdjusted}년 거주도 필요). 양도가액이 ${won(cg.exemptPriceLimit)}을 넘으면 넘는 부분에만 세금이 붙어요.`, '양도세'],
   ['장기보유특별공제', '오래 보유하고 거주한 집을 팔 때 양도차익에서 일정 비율을 빼 주는 제도예요. 1주택은 보유·거주 기간이 길수록 공제가 커져요.', '장특공'],

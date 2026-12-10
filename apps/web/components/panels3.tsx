@@ -309,7 +309,7 @@ export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput
       : []),
     { id: 'balance', when: '잔금일', day: B, title: '잔금, 대출 실행, 소유권 이전 등기', detail: '법무사가 등기와 취득세 납부를 같이 처리하는 경우가 많아요. 관리비·공과금을 정산해요.' },
     { id: 'move', when: '잔금 후 14일 안', day: B + 14, title: '전입신고', detail: '이사 후 14일 안에 주민센터나 정부24에서 해요.' },
-    { id: 'tax', when: '잔금 후 60일 안', day: B + 60, title: '취득세 신고·납부', detail: '등기 때 냈다면 끝이에요. 생애최초 감면을 받았다면 3년 안에 팔거나 임대하면 감면분을 추징당할 수 있어요. 전입 기한 등 세부 요건은 신고할 때 구청에서 확인하세요.' },
+    { id: 'tax', when: `잔금 후 ${DEAL_RULES.acquisitionTaxDays}일 안`, day: B + DEAL_RULES.acquisitionTaxDays, title: '취득세 신고·납부', detail: '등기 때 냈다면 끝이에요. 생애최초 감면을 받았다면 3년 안에 팔거나 임대하면 감면분을 추징당할 수 있어요. 전입 기한 등 세부 요건은 신고할 때 구청에서 확인하세요.' },
     ...(input.owner === 'firstTime' && input.region !== 'local'
       ? [{ id: 'firstMove', when: '잔금 후 6개월 안', day: B + 182, title: '생애최초 대출 전입 의무', detail: '수도권·규제지역 생애최초 LTV 우대를 받았다면 6개월 안에 전입해야 해요.' }]
       : []),

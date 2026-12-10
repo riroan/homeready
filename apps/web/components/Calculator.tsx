@@ -1088,7 +1088,8 @@ export default function Calculator() {
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} renting={leaseDeposit > 0} />}
           {activeTab === 'visits' && (
             <VisitNotesPanel
-              maxPrice={mode === 'reverse' ? result.price : undefined}
+              // 이 집 모드에서도 지금 조건으로 살 수 있는 최대 매매가와 비교한다
+              maxPrice={mode === 'reverse' ? result.price : (() => { const { price: _p, ...rest } = input; return maxAffordablePrice(rest, rules).price; })()}
               onUsePrice={(price, name) => {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price } }));
                 setToast(`${name} ${won(price)}짜리 집을 살 수 있는지 계산했어요.`, state, showResult);
