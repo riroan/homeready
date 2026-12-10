@@ -49,7 +49,8 @@ export interface Household {
 }
 export const DEFAULT_HOUSEHOLD: Household = { newlywed: false, newborn: false, dualIncome: false, netAssets: null };
 /** 정책대출 심사에 넘길 단독세대주 나이 (신혼이면 해당 없음) */
-export const singleAgeOf = (h: Household) => (h.single && !h.newlywed ? (h.age ?? 30) : undefined);
+/** 나이를 아직 안 넣었으면 0으로 본다 (만 30세 조건에 걸려 '해당 안 됨'으로 나온다) */
+export const singleAgeOf = (h: Household) => (h.single && !h.newlywed ? (h.age ?? 0) : undefined);
 
 export function PolicyPanel({ input, result, household, onHousehold, onTryPrice }: {
   input: PurchaseInput;
@@ -106,7 +107,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
         {!newlywed && <Check id="single" label="미혼 1인 가구 (단독세대주)" checked={Boolean(household.single)} onChange={(v) => set({ single: v })} />}
         {!newlywed && household.single && (
           <div className="mb-1 pl-8">
-            <NumberInput id="single-age" label="만 나이" unit="세" value={household.age ?? 30} step={1} onChange={(v) => set({ age: Math.max(0, Math.round(v)) })} />
+            <NumberInput id="single-age" label="만 나이" unit="세" value={household.age ?? null} step={1} required showMissing onChange={(v) => set({ age: Math.round(v) })} onClear={() => set({ age: undefined })} />
           </div>
         )}
         <div className="mt-2">
@@ -271,7 +272,8 @@ const HOLDING_KEY = 'homeready.holding.v1';
 export function HoldingPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
   const [ratio, setRatio] = useState(TAX_2026.assessedRatioPct);
   const [mgmt, setMgmt] = useState(25);
-  const [age, setAgeRaw] = useState(40);
+  // 나이는 예시로 채우지 않는다 (비어 있으면 고령자 공제 없이 계산하고 칸을 채우라고 알린다)
+  const [age, setAgeRaw] = useState<number | null>(null);
   const [hold, setHoldRaw] = useState(0);
   // 나이·보유 기간은 기기에 저장하고, 없으면 청약 가점에 넣은 나이를 쓴다
   useEffect(() => {
@@ -285,7 +287,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
       /* 무시 */
     }
   }, []);
-  const save = (patch: { age?: number; hold?: number }) => {
+  const save = (patch: { age?: number | null; hold?: number }) => {
     try {
       const prev = JSON.parse(localStorage.getItem(HOLDING_KEY) ?? '{}') as object;
       localStorage.setItem(HOLDING_KEY, JSON.stringify({ ...prev, ...patch }));
@@ -293,14 +295,14 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
       /* 무시 */
     }
   };
-  const setAge = (v: number) => { setAgeRaw(v); save({ age: v }); };
+  const setAge = (v: number | null) => { setAgeRaw(v); save({ age: v }); };
   const setHold = (v: number) => { setHoldRaw(v); save({ hold: v }); };
   // 2027년이 되면 2027년 기준을 기본으로 (보유세는 6월 1일 소유자에게 매기므로 지금 사면 첫 보유세는 2027년분)
   const [y2027, setY2027] = useState(() => new Date().getFullYear() >= 2027);
   const [resident, setResident] = useState(true);
   const taxRules = y2027 ? TAX_2027_PROVISIONAL : TAX_2026;
-  const t = useMemo(() => holdingTax(result.price, ratio, taxRules, { age, holdYears: hold, resident }), [result.price, ratio, taxRules, age, hold, resident]);
-  const other = useMemo(() => holdingTax(result.price, ratio, y2027 ? TAX_2026 : TAX_2027_PROVISIONAL, { age, holdYears: hold, resident: true }), [result.price, ratio, y2027, age, hold]);
+  const t = useMemo(() => holdingTax(result.price, ratio, taxRules, { age: age ?? 0, holdYears: hold, resident }), [result.price, ratio, taxRules, age, hold, resident]);
+  const other = useMemo(() => holdingTax(result.price, ratio, y2027 ? TAX_2026 : TAX_2027_PROVISIONAL, { age: age ?? 0, holdYears: hold, resident: true }), [result.price, ratio, y2027, age, hold]);
   const monthlyTax = t.total / 12;
   const monthlyTotal = result.monthlyPayment + monthlyTax + mgmt;
   const monthlyIncome = input.annualIncome / 12;
@@ -331,7 +333,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         <MoneyInput id="mgmt" label="월 관리비" value={mgmt} onChange={setMgmt} steps={[5, 10]} />
         {t.comprehensive.gross > 0 && (
           <div className="grid grid-cols-2 gap-3">
-            <NumberInput id="h-age" label="만 나이" unit="세" value={age} step={1} onChange={(v) => setAge(Math.max(0, Math.round(v)))} />
+            <NumberInput id="h-age" label="만 나이" unit="세" value={age} step={1} required showMissing onChange={(v) => setAge(Math.round(v))} onClear={() => setAge(null)} />
             <NumberInput
               id="h-hold"
               label="보유 기간"

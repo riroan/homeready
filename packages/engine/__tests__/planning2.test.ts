@@ -81,7 +81,7 @@ describe('중도상환', () => {
   });
 });
 
-import { affordableByRegion, equityPath, maxAffordablePrice } from '../src';
+import { affordableByCash, affordableByRegion, cashLevels, equityPath, maxAffordablePrice } from '../src';
 
 describe('지역별 최대 매매가', () => {
   test('지역마다 maxAffordablePrice와 같고, 지방은 총액 한도가 없음', () => {
@@ -90,6 +90,21 @@ describe('지역별 최대 매매가', () => {
     expect(xs.map((x) => x.region)).toEqual(['regulated', 'metro', 'local']);
     for (const x of xs) expect(x.price).toBe(maxAffordablePrice({ ...rest, region: x.region }, rules).price);
     expect(xs[2]!.binding).not.toBe('cap');
+  });
+});
+
+describe('보유 현금별 최대 매매가', () => {
+  test('현금 단계: 지금 현금을 넣고 앞뒤로 같은 간격, 0 이하는 뺀다', () => {
+    expect(cashLevels(35_000)).toEqual([20_000, 30_000, 35_000, 40_000, 50_000, 60_000, 70_000]);
+    expect(cashLevels(6_000)).toEqual([5_000, 6_000, 10_000, 15_000, 20_000]);
+    expect(cashLevels(0)).toEqual([0, 5_000, 10_000, 15_000]);
+  });
+  test('단계마다 maxAffordablePrice와 같고, 현금이 늘면 최대 매매가도 줄지 않는다', () => {
+    const { price: _p, ...rest } = seoul;
+    const xs = affordableByCash(rest, rules);
+    expect(xs.filter((x) => x.current).map((x) => x.cash)).toEqual([35_000]);
+    for (const x of xs) expect(x.price).toBe(maxAffordablePrice({ ...rest, cash: x.cash }, rules).price);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]!.price).toBeGreaterThanOrEqual(xs[i - 1]!.price);
   });
 });
 

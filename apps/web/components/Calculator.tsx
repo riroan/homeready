@@ -27,7 +27,7 @@ import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel,
 import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
-import { ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
+import { CashLadder, ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf } from './panels2';
 
 type Mode = 'forward' | 'reverse';
@@ -46,6 +46,10 @@ interface State {
   /** 잔금일에 돌려받을 지금 집 전세 보증금 */
   leaseDeposit: number;
 }
+
+/** 비우면 계산하지 않는 필수 칸 */
+type ReqField = 'price' | 'cash' | 'annualIncome' | 'ratePct';
+const REQ_NAME: Record<ReqField, string> = { price: '매매가', cash: '보유 현금', annualIncome: '연소득', ratePct: '주담대 금리' };
 
 const DEFAULT_STATE: State = {
   leaseDeposit: 0,
@@ -147,6 +151,10 @@ function placeName(p: Province, d: string) {
 
 export default function Calculator() {
   const [state, setState] = useState<State>(DEFAULT_STATE);
+  // 비운 필수 칸: 비울 때의 값을 적어 둔다. 값이 그대로면 아직 빈칸 (예시값 되돌리기·불러오기로 값이 바뀌면 풀린다)
+  const [blank, setBlank] = useState<Partial<Record<ReqField, number>>>({});
+  // 예시값으로 되돌리면 입력 칸을 새로 그려 빈칸 표시를 지운다
+  const [formKey, setFormKey] = useState(0);
   const [loaded, setLoaded] = useState(false);
   // 서버에서는 빠른 시작을 그려 두고, 돌아온 사람은 <head>의 스크립트가 그리기 전에 숨긴다 (늦게 끼어들어 화면이 밀리지 않게)
   const [firstVisit, setFirstVisit] = useState(true);
@@ -296,6 +304,9 @@ export default function Calculator() {
     return maxAffordablePrice(rest, rules).price;
   }, [input, mode, rules, result.price]);
   const ready = readiness(effectiveInput, result);
+  const missingFields = (Object.keys(blank) as ReqField[]).filter((k) => blank[k] === state.input[k] && (k !== 'price' || mode === 'forward'));
+  const blocked = missingFields.length > 0;
+  const req = (k: ReqField) => ({ required: true, onClear: () => setBlank((b) => ({ ...b, [k]: state.input[k] })) });
   // 지금 조건으로 받을 수 있는 정책대출이 하나라도 있으면 준비 단계에서 정책대출로 안내한다
   const policyAny = checkPolicyLoans({
     owner: input.owner,
@@ -310,8 +321,10 @@ export default function Calculator() {
     singleAge: singleAgeOf(state.household),
   }).some((c) => c.eligible);
 
-  const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) =>
+  const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) => {
+    if (key in blank) setBlank(({ [key as ReqField]: _drop, ...rest }) => rest);
     setState((s) => ({ ...s, input: { ...s.input, [key]: value } }));
+  };
   const patch = (p: Partial<PurchaseInput>) => setState((s) => ({ ...s, input: { ...s.input, ...p } }));
   const setPlace = (p: Province, d?: string) =>
     setState((s) => {
@@ -412,7 +425,7 @@ export default function Calculator() {
       )}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* 입력 */}
-        <section className={`${panel} grid grid-cols-1 content-start gap-x-3.5 gap-y-3 sm:grid-cols-2`}>
+        <section key={formKey} className={`${panel} grid grid-cols-1 content-start gap-x-3.5 gap-y-3 sm:grid-cols-2`}>
           <div className="sm:col-span-2">
             <span className="mb-1 block text-sm text-mute">계산 방식</span>
             <div className="flex gap-1.5">
@@ -472,7 +485,7 @@ export default function Calculator() {
           />
           {mode === 'forward' && (
             <div>
-              <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} />
+              <MoneyInput id="price" label="매매가" value={input.price} onChange={(v) => set('price', v)} {...req('price')} />
               <PriceHint
                 district={district}
                 onPick={(price, over85) => {
@@ -483,7 +496,7 @@ export default function Calculator() {
             </div>
           )}
           <div>
-            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 지금 사는 집의 전세 보증금은 아래 칸에 따로 넣으세요.</Help>} />
+            <MoneyInput id="cash" label="보유 현금" value={rawInput.cash} onChange={(v) => set('cash', v)} {...req('cash')} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 지금 사는 집의 전세 보증금은 아래 칸에 따로 넣으세요.</Help>} />
             {saleCash > 0 && (
               <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
                 + 기존 집 팔고 남는 돈 {won(saleCash)}원{leaseDeposit > 0 ? '' : `, 합계 ${won(input.cash)}원으로 계산 중`}
@@ -509,10 +522,11 @@ export default function Calculator() {
             label="연소득 (세전)"
             value={input.annualIncome}
             onChange={(v) => set('annualIncome', v)}
+            {...req('annualIncome')}
             steps={[100, 1_000]}
             help={<Help term="DSR">모든 대출의 1년 원리금 ÷ 연소득. 은행은 40%까지 허용해요. 부부가 공동 차주면 합산 소득을 쓸 수 있어요.</Help>}
           />
-          <NumberInput id="rate" label="주담대 금리" unit="%" value={input.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} />
+          <NumberInput id="rate" label="주담대 금리" unit="%" value={input.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
           <Select
             id="term"
             label="만기"
@@ -563,7 +577,7 @@ export default function Calculator() {
             </label>
           )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <button type="button" onClick={() => { setState(DEFAULT_STATE); setToast('예시값으로 되돌렸어요.', state); }} className="min-h-11 rounded-lg border border-line px-4 hover:border-ink print:hidden">
+            <button type="button" onClick={() => { setState(DEFAULT_STATE); if (Object.keys(blank).length) { setBlank({}); setFormKey((k) => k + 1); } setToast('예시값으로 되돌렸어요.', state); }} className="min-h-11 rounded-lg border border-line px-4 hover:border-ink print:hidden">
               예시값으로 되돌리기
             </button>
           </div>
@@ -587,7 +601,23 @@ export default function Calculator() {
         {/* 결과: 모바일에서는 위로, 넓은 화면에서는 오른쪽에 붙어 따라온다. 키보드 순서는 입력 → 결과 */}
         <section ref={resultRef} tabIndex={-1} aria-label="계산 결과" className={`${panel} focus:outline-none order-first lg:order-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto print:static print:max-h-none print:overflow-visible`}>
           {/* 결과 전체를 다시 읽지 않도록 짧은 요약만 알린다 */}
-          <p role="status" className="sr-only">{loaded ? `${mode === 'reverse' ? '최대 매매가' : '최대 주담대'} ${won(mode === 'reverse' ? result.price : result.loan)}원` : ''}</p>
+          <p role="status" className="sr-only">{!loaded ? '' : blocked ? `필수 항목을 채우면 계산해요: ${missingFields.map((k) => REQ_NAME[k]).join(', ')}` : `${mode === 'reverse' ? '최대 매매가' : '최대 주담대'} ${won(mode === 'reverse' ? result.price : result.loan)}원`}</p>
+          {blocked ? (
+            <div className="py-6">
+              <h2 className="text-sm font-normal text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</h2>
+              <p className="mt-2 text-[17px] font-bold">필수 항목을 채우면 계산해요.</p>
+              <ul className="mt-2 grid gap-1 text-[15px]">
+                {missingFields.map((k) => (
+                  <li key={k}>
+                    <button type="button" onClick={() => document.getElementById(k === 'annualIncome' ? 'income' : k === 'ratePct' ? 'rate' : k)?.focus()} className="min-h-11 text-brick underline underline-offset-2">
+                      {REQ_NAME[k]} 넣기
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+          <>
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div>
               <h2 className="text-sm font-normal text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</h2>
@@ -732,10 +762,22 @@ export default function Calculator() {
               인쇄·PDF 저장
             </button>
           </div>
+          </>
+          )}
         </section>
       </div>
 
+      {!blocked && (
+      <>
+      <CashLadder
+        input={input}
+        rules={rules}
+        extraNote={saleCash + leaseDeposit > 0 ? `보유 현금에 ${[leaseDeposit > 0 && `돌려받을 보증금 ${won(leaseDeposit)}`, saleCash > 0 && `기존 집 판 돈 ${won(saleCash)}`].filter(Boolean).join(', ')}을 더한 금액이에요.` : undefined}
+      />
+
       <ReadinessStrip r={ready} policyRelevant={policyAny} maxPrice={mode === 'reverse' && result.price > 0 ? result.price : undefined} onForward={() => { setState((s) => ({ ...s, mode: 'forward' })); setTimeout(() => { const el = document.getElementById('price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 0); }} onGo={(t) => { setTab(t); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      </>
+      )}
 
       {/* 계획 도구 */}
       <section ref={toolsRef} tabIndex={-1} aria-label="도구" className={`${panel} scroll-mt-4 focus:outline-none`}>
@@ -878,7 +920,7 @@ export default function Calculator() {
 
       <GuideSection />
 
-      {!resultVisible && !firstVisit && (
+      {!resultVisible && !firstVisit && !blocked && (
         <button
           type="button"
           onClick={() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}

@@ -136,20 +136,25 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
 
 /* ───────── 청약 가점 ───────── */
 const SUB_KEY = 'homeready.subscription.v1';
-type SubState = { age: number; married: boolean; marriedYears: number; dependents: number; account: number; spouseAccount: number; soldBefore: boolean; homelessYears: number };
-const SUB_EXAMPLE: SubState = { age: 35, married: true, marriedYears: 3, dependents: 2, account: 7, spouseAccount: 0, soldBefore: false, homelessYears: 0 };
+type SubState = {
+  age: number | null;
+  married: boolean;
+  marriedYears: number | null;
+  dependents: number | null;
+  account: number | null;
+  spouseAccount: number | null;
+  soldBefore: boolean;
+  homelessYears: number | null;
+};
+// 예시 값으로 채우지 않는다: 비워 두고 꼭 넣게 한다 (배우자 통장만 선택)
+const SUB_EMPTY: SubState = { age: null, married: false, marriedYears: null, dependents: null, account: null, spouseAccount: null, soldBefore: false, homelessYears: null };
 
 export function SubscriptionPanel() {
-  const [v, setV] = useState<SubState>(SUB_EXAMPLE);
-  // 사용자가 한 번이라도 바꿨는지 (아니면 예시 값이라고 알린다)
-  const [mine, setMine] = useState(false);
+  const [v, setV] = useState<SubState>(SUB_EMPTY);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SUB_KEY);
-      if (raw) {
-        setV({ ...SUB_EXAMPLE, ...(JSON.parse(raw) as Partial<SubState>) });
-        setMine(true);
-      }
+      if (raw) setV({ ...SUB_EMPTY, ...(JSON.parse(raw) as Partial<SubState>) });
     } catch {
       /* 무시 */
     }
@@ -157,7 +162,6 @@ export function SubscriptionPanel() {
   const set = <K extends keyof SubState>(k: K, x: SubState[K]) => {
     const next = { ...v, [k]: x };
     setV(next);
-    setMine(true);
     try {
       localStorage.setItem(SUB_KEY, JSON.stringify(next));
     } catch {
@@ -165,44 +169,65 @@ export function SubscriptionPanel() {
     }
   };
   const { age, married, marriedYears, dependents, account, spouseAccount, soldBefore, homelessYears } = v;
+  // 비어 있는 필수 칸 (이름)
+  const missing = [
+    age === null && '만 나이',
+    married && marriedYears === null && '혼인 기간',
+    soldBefore && homelessYears === null && '판 뒤 무주택 기간',
+    dependents === null && '부양가족 수',
+    account === null && '청약통장 가입 기간',
+  ].filter((x): x is string => Boolean(x));
   const s = useMemo(
     () =>
-      subscriptionScore({
-        age: Math.max(19, age),
-        married,
-        marriedYears,
-        dependents,
-        accountYears: account,
-        spouseAccountYears: spouseAccount,
-        homelessYears: soldBefore ? homelessYears : undefined,
-      }),
-    [age, married, marriedYears, dependents, account, spouseAccount, soldBefore, homelessYears],
+      missing.length
+        ? null
+        : subscriptionScore({
+            // 청약은 만 19세부터
+            age: Math.max(19, age ?? 0),
+            married,
+            marriedYears: marriedYears ?? 0,
+            dependents: dependents ?? 0,
+            accountYears: account ?? 0,
+            spouseAccountYears: spouseAccount ?? 0,
+            homelessYears: soldBefore ? (homelessYears ?? 0) : undefined,
+          }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [missing.length, age, married, marriedYears, dependents, account, spouseAccount, soldBefore, homelessYears],
   );
-  const parts: Array<[string, number, number, string]> = [
-    ['무주택 기간', s.homeless, 32, 'bg-brick'],
-    ['부양가족', s.dependents, 35, 'bg-ink'],
-    ['청약통장', s.account + s.spouseBonus, 17, 'bg-ink/45'],
-  ];
+  const parts: Array<[string, number, number, string]> = s
+    ? [
+        ['무주택 기간', s.homeless, 32, 'bg-brick'],
+        ['부양가족', s.dependents, 35, 'bg-ink'],
+        ['청약통장', s.account + s.spouseBonus, 17, 'bg-ink/45'],
+      ]
+    : [];
   const tips: string[] = [];
-  if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정, ${soldBefore ? '집을 판 날부터' : '미혼이면 만 30세부터'} 세어요).`);
-  if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 올라요.');
-  if (s.total < 40) tips.push('지금 점수로는 가점제 당첨이 어려워요. 추첨제 물량이나 생애최초·신혼부부 특별공급(소득·자산 기준과 추첨)을 함께 노려 보세요.');
-  if (married && spouseAccount === 0) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해져요.');
+  if (s) {
+    if (s.homeless < 32) tips.push(`무주택 기간 점수는 1년마다 2점씩 올라요 (지금 ${s.homelessYearsCounted.toFixed(0)}년 인정, ${soldBefore ? '집을 판 날부터' : '미혼이면 만 30세부터'} 세어요).`);
+    if (s.account + s.spouseBonus < 17) tips.push('청약통장은 해지하지 말고 유지하세요. 1년마다 1점씩 올라요.');
+    if (s.total < 40) tips.push('지금 점수로는 가점제 당첨이 어려워요. 추첨제 물량이나 생애최초·신혼부부 특별공급(소득·자산 기준과 추첨)을 함께 노려 보세요.');
+    if (married && !spouseAccount) tips.push('배우자 청약통장 기간도 절반(최대 3점)까지 더해져요.');
+  }
+  const num = (k: 'age' | 'marriedYears' | 'dependents' | 'account' | 'spouseAccount' | 'homelessYears', round: boolean) => ({
+    value: v[k],
+    onChange: (x: number) => set(k, round ? Math.round(x) : x),
+    onClear: () => set(k, null),
+  });
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
-        <NumberInput id="sub-age" label="만 나이" unit="세" value={age} step={1} onChange={(x) => set('age', Math.max(0, Math.round(x)))} />
+        <NumberInput id="sub-age" label="만 나이" unit="세" step={1} required {...num('age', true)} />
         <Check id="sub-married" label="기혼" checked={married} onChange={(x) => set('married', x)} />
-        {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" value={marriedYears} step={1} onChange={(x) => set('marriedYears', Math.max(0, Math.round(x)))} />}
+        {married && <NumberInput id="sub-my" label="혼인 기간" unit="년" step={1} required {...num('marriedYears', true)} />}
         <Check id="sub-sold" label="예전에 집을 가졌다가 판 적이 있어요" checked={soldBefore} onChange={(x) => set('soldBefore', x)} />
         {soldBefore && (
           <NumberInput
             id="sub-hy"
             label="판 뒤 무주택으로 지낸 기간"
             unit="년"
-            value={homelessYears}
             step={1}
-            onChange={(x) => set('homelessYears', Math.max(0, x))}
+            required
+            {...num('homelessYears', false)}
             help={<Help term="판 뒤 무주택 기간">무주택 기간은 마지막 집을 판 날부터 다시 세요. 만 30세(또는 혼인) 전부터 센 기간은 인정되지 않아요.</Help>}
           />
         )}
@@ -210,46 +235,50 @@ export function SubscriptionPanel() {
           id="sub-dep"
           label="부양가족 수 (본인 제외)"
           unit="명"
-          value={dependents}
           step={1}
-          onChange={(x) => set('dependents', Math.max(0, Math.round(x)))}
+          required
+          placeholder="없으면 0"
+          {...num('dependents', true)}
           help={<Help term="부양가족">배우자, 자녀, 3년 이상 같은 주민등록에 올라 있는 부모님 등이 해당해요.</Help>}
         />
-        <NumberInput id="sub-acc" label="청약통장 가입 기간" unit="년" value={account} step={1} onChange={(x) => set('account', Math.max(0, x))} />
-        {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간" unit="년" value={spouseAccount} step={1} onChange={(x) => set('spouseAccount', Math.max(0, x))} />}
+        <NumberInput id="sub-acc" label="청약통장 가입 기간" unit="년" step={1} required placeholder="없으면 0" {...num('account', false)} />
+        {married && <NumberInput id="sub-sacc" label="배우자 청약통장 기간 (선택)" unit="년" step={1} placeholder="없으면 비워 두세요" {...num('spouseAccount', false)} />}
       </div>
       <div>
-        {!mine && (
-          <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[13px]" role="note">
-            예시 값(만 35세, 결혼 3년, 부양가족 2명, 통장 7년)으로 계산했어요. 내 나이·가족·통장 기간으로 바꿔 보세요.
-          </p>
-        )}
         <p className="flex items-center gap-0.5 text-sm text-mute">민영주택 청약 가점<Help term="청약 가점 기준">무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 세며, 집을 판 적이 있으면 판 날부터 다시 세어요. 신혼부부·생애최초·신생아 특별공급은 가점이 아니라 소득·자산 기준과 추첨으로 뽑아요. 실제 점수는 청약홈에서 확인하세요.</Help></p>
-        <p className="text-[clamp(36px,5vw,56px)] font-extrabold leading-none">
-          <span className="num">{s.total}</span>
-          <span className="ml-1 text-[0.4em] font-bold text-mute">/ 84점</span>
-        </p>
-        <div className="mt-4 grid gap-2.5">
-          {parts.map(([k, v, max, c]) => (
-            <div key={k} className="grid grid-cols-[6em_minmax(0,1fr)_4.5em] items-center gap-3 text-sm">
-              <span>{k}</span>
-              <div className="h-5 overflow-hidden rounded bg-line/60">
-                <div className={`h-full rounded ${c}`} style={{ width: `${(v / max) * 100}%` }} />
-              </div>
-              <span className="num text-right">
-                {v}/{max}
-              </span>
+        {!s ? (
+          <p className="mt-2 rounded-lg bg-stone px-3 py-3 text-[15px]" role="status">
+            * 표시한 칸을 채우면 가점을 계산해요. 남은 칸: <b>{missing.join(', ')}</b>
+          </p>
+        ) : (
+          <>
+            <p className="text-[clamp(36px,5vw,56px)] font-extrabold leading-none">
+              <span className="num">{s.total}</span>
+              <span className="ml-1 text-[0.4em] font-bold text-mute">/ 84점</span>
+            </p>
+            <div className="mt-4 grid gap-2.5">
+              {parts.map(([k, x, max, c]) => (
+                <div key={k} className="grid grid-cols-[6em_minmax(0,1fr)_4.5em] items-center gap-3 text-sm">
+                  <span>{k}</span>
+                  <div className="h-5 overflow-hidden rounded bg-line/60">
+                    <div className={`h-full rounded ${c}`} style={{ width: `${(x / max) * 100}%` }} />
+                  </div>
+                  <span className="num text-right">
+                    {x}/{max}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        {tips.length > 0 && (
-          <ul className="mt-4 grid gap-1.5 text-sm">
-            {tips.map((t) => (
-              <li key={t} className="border-l-[3px] border-line px-3 py-1">
-                {t}
-              </li>
-            ))}
-          </ul>
+            {tips.length > 0 && (
+              <ul className="mt-4 grid gap-1.5 text-sm">
+                {tips.map((t) => (
+                  <li key={t} className="border-l-[3px] border-line px-3 py-1">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
     </div>

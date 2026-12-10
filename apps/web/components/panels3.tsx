@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  affordableByCash,
   affordableByRegion,
   DEFAULT_SCHEDULE,
   formatManwon as won,
@@ -504,4 +505,49 @@ function monthsBetween(a: string, b: string) {
   const [ay, am] = a.split('-').map(Number);
   const [by, bm] = b.split('-').map(Number);
   return (by! - ay!) * 12 + (bm! - am!);
+}
+
+/* ───────── 보유 현금별 최대 매매가 ───────── */
+export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; rules: RuleSet; /** 보유 현금에 더한 돈 설명 (보증금·집 판 돈) */ extraNote?: string }) {
+  const rows = useMemo(() => {
+    const { price: _p, ...rest } = input;
+    return affordableByCash(rest, rules);
+  }, [input, rules]);
+  return (
+    <section aria-label="보유 현금별로 살 수 있는 집값" className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
+      <h2 className="flex items-center gap-0.5 text-base font-bold">
+        보유 현금별로 살 수 있는 집값
+        <Help term="보유 현금별 집값">소득·금리·만기·지역은 지금 조건 그대로 두고 보유 현금만 바꿔, 대출 한도(LTV·총액 한도·DSR)와 세금·중개보수를 모두 따진 최대 매매가예요.</Help>
+      </h2>
+      {extraNote && <p className="mt-0.5 text-[13px] text-mute">{extraNote}</p>}
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[19rem] text-sm">
+          <caption className="sr-only">보유 현금, 최대 매매가, 대출, 월 상환, 한도를 정한 규칙</caption>
+          <thead>
+            <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
+              <th scope="col" className="py-1 font-normal">보유 현금</th>
+              <th scope="col" className="py-1 text-right font-normal">최대 매매가</th>
+              <th scope="col" className="py-1 text-right font-normal">대출</th>
+              <th scope="col" className="hidden py-1 text-right font-normal sm:table-cell">월 상환</th>
+              <th scope="col" className="py-1 pl-2 text-right font-normal">한도</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.cash} className={r.current ? 'bg-brick-soft font-bold' : ''} aria-current={r.current ? 'true' : undefined}>
+                <th scope="row" className="num py-2 pl-1 text-left font-[inherit]">
+                  {won(r.cash)}
+                  {r.current && <span className="ml-1 text-[12px] text-brick">지금</span>}
+                </th>
+                <td className="num py-2 text-right">{r.price > 0 ? won(r.price) : '—'}</td>
+                <td className="num py-2 text-right">{r.loan > 0 ? won(r.loan) : '—'}</td>
+                <td className="num hidden py-2 text-right sm:table-cell">{r.monthlyPayment > 0 ? won(r.monthlyPayment) : '—'}</td>
+                <td className="py-2 pl-2 pr-1 text-right text-[13px]">{r.loan > 0 ? BIND_NAME[r.binding] : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }

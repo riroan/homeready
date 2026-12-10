@@ -33,7 +33,7 @@ export { rentVsBuy, rentFromConversion, type RentVsBuyInput, type RentVsBuyResul
 export { readiness, READINESS_STAGES, type Readiness, type ReadinessCheck, type ReadinessStage, type ReadinessOptions } from './readiness';
 export { rateShock, RATE_RESET_YEARS, type RateShock, type RateShockRow } from './rateShock';
 export { prepay, type PrepayInput, type PrepayResult } from './prepay';
-export { affordableByRegion, equityPath, type RegionAffordability, type EquityPoint } from './regionCompare';
+export { affordableByRegion, affordableByCash, cashLevels, equityPath, type RegionAffordability, type CashAffordability, type EquityPoint } from './regionCompare';
 export { GIFT_2026, type GiftRules } from './rules/gift';
 export { SUBSCRIPTION_SCORE } from './rules/subscription';
 export { giftTax, familyLoan, subscriptionScore, type GiftInput, type GiftResult, type FamilyLoanResult, type SubscriptionInput, type SubscriptionScore } from './family';

@@ -27,12 +27,23 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
   const [province, setProvince] = useState<Province>('seoul');
   const [district, setDistrict] = useState('');
   const [owner, setOwner] = useState<OwnerStatus>('firstTime');
-  const [cash, setCash] = useState(20_000);
-  const [income, setIncome] = useState(6_000);
+  // 금액은 예시로 채우지 않고 비워 두고 꼭 넣게 한다
+  const [cash, setCash] = useState<number | null>(null);
+  const [income, setIncome] = useState<number | null>(null);
   const [renting, setRenting] = useState(false);
-  const [lease, setLease] = useState(0);
-  const [salePrice, setSalePrice] = useState(60_000);
-  const [saleLoan, setSaleLoan] = useState(10_000);
+  const [lease, setLease] = useState<number | null>(null);
+  const [salePrice, setSalePrice] = useState<number | null>(null);
+  const [saleLoan, setSaleLoan] = useState<number | null>(null);
+  const [tried, setTried] = useState(false);
+  const dispose = owner === 'oneHomeDispose';
+  // 비어 있는 필수 칸 (화면 순서)
+  const missing = [
+    cash === null && 'qs-cash',
+    dispose && salePrice === null && 'qs-sale',
+    dispose && saleLoan === null && 'qs-saleLoan',
+    !dispose && renting && lease === null && 'qs-lease',
+    income === null && 'qs-income',
+  ].filter((x): x is string => Boolean(x));
   const districts = districtsOf(province);
   return (
     <section aria-labelledby="qs-h" className="rounded-2xl border-2 border-ink bg-panel p-5">
@@ -44,7 +55,20 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
         className="mt-4 grid gap-3.5 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
-          onDone({ province, district, owner, cash, annualIncome: income, leaseDeposit: renting && owner !== 'oneHomeDispose' ? Math.max(0, lease) : 0, sale: owner === 'oneHomeDispose' ? { salePrice: Math.max(0, salePrice), loanBalance: Math.max(0, saleLoan) } : undefined });
+          if (missing.length) {
+            setTried(true);
+            document.getElementById(missing[0]!)?.focus();
+            return;
+          }
+          onDone({
+            province,
+            district,
+            owner,
+            cash: cash ?? 0,
+            annualIncome: income ?? 0,
+            leaseDeposit: renting && !dispose ? Math.max(0, lease ?? 0) : 0,
+            sale: dispose ? { salePrice: Math.max(0, salePrice ?? 0), loanBalance: Math.max(0, saleLoan ?? 0) } : undefined,
+          });
         }}
       >
         <Select
@@ -80,13 +104,13 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
         </fieldset>
         <div className="grid content-start gap-2">
           <div>
-            <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} />
+            <MoneyInput id="qs-cash" label="③ 쓸 수 있는 현금" value={cash} onChange={setCash} onClear={() => setCash(null)} required showMissing={tried} placeholder="예: 20000 (2억)" />
             <p className="mt-1 text-[13px] text-mute">예금·적금·주식처럼 바로 쓸 돈만 넣으세요. {owner === 'oneHomeDispose' ? '기존 집 판 돈' : '돌려받을 보증금'}은 아래에서 따로 넣어요.</p>
           </div>
           {owner === 'oneHomeDispose' ? (
             <div className="grid grid-cols-2 gap-2">
-              <MoneyInput id="qs-sale" label="기존 집 시세" value={salePrice} onChange={setSalePrice} steps={[5_000]} />
-              <MoneyInput id="qs-saleLoan" label="기존 집 남은 대출" value={saleLoan} onChange={setSaleLoan} steps={[1_000]} />
+              <MoneyInput id="qs-sale" label="기존 집 시세" value={salePrice} onChange={setSalePrice} onClear={() => setSalePrice(null)} required showMissing={tried} steps={[5_000]} />
+              <MoneyInput id="qs-saleLoan" label="기존 집 남은 대출" value={saleLoan} onChange={setSaleLoan} onClear={() => setSaleLoan(null)} required showMissing={tried} placeholder="없으면 0" steps={[1_000]} />
             </div>
           ) : (
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
@@ -96,16 +120,21 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           )}
           {renting && owner !== 'oneHomeDispose' && (
             <div>
-              <MoneyInput id="qs-lease" label="돌려받을 보증금" value={lease} onChange={setLease} />
+              <MoneyInput id="qs-lease" label="돌려받을 보증금" value={lease} onChange={setLease} onClear={() => setLease(null)} required showMissing={tried} />
               <p className="mt-1 text-[13px] text-mute">전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</p>
             </div>
           )}
         </div>
-        <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} steps={[500, 1_000]} />
+        <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} onClear={() => setIncome(null)} required showMissing={tried} placeholder="예: 6000 (6천만)" steps={[500, 1_000]} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button type="submit" className="min-h-12 rounded-lg bg-brick px-6 text-[16px] font-bold text-white">
             얼마까지 되는지 보기
           </button>
+          {tried && missing.length > 0 && (
+            <p role="alert" className="w-full text-[14px] font-bold text-brick sm:order-last">
+              * 표시한 칸을 채워 주세요 ({missing.length}칸 남았어요).
+            </p>
+          )}
           <button type="button" onClick={onSkip} className="min-h-12 px-2 text-[15px] text-mute underline">
             예시로 둘러보기
           </button>

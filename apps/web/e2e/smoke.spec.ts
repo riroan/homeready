@@ -195,6 +195,8 @@ test('빠른 시작은 서울 구를 몰래 고르지 않는다', async ({ page 
   await page.goto('/');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.locator('#qs-dist')).toContainText('아직 몰라요');
+  await page.locator('#qs-cash').fill('20000');
+  await page.locator('#qs-income').fill('6000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.locator('#district')).toContainText('아직 몰라요');
   await expect(page.getByText('규제지역', { exact: true }).first()).toBeVisible();
@@ -211,25 +213,42 @@ test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 
   await expect(page.locator('#price')).toBeFocused();
 });
 
-test('청약 가점: 예시 값임을 알리고, 바꾼 값은 다시 열어도 남는다', async ({ page }) => {
+test('청약 가점: 예시 값 없이 비워 두고, 필수 칸을 채우면 계산하고 다시 열어도 남는다', async ({ page }) => {
   await openWithExample(page);
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
   await page.getByRole('tab', { name: '청약 가점' }).click();
-  const note = page.getByRole('note').filter({ hasText: '예시 값' });
-  await expect(note).toBeVisible();
+  await expect(page.locator('#sub-age')).toHaveValue('');
+  const pending = page.getByRole('status').filter({ hasText: '표시한 칸을 채우면 가점을 계산해요' });
+  await expect(pending).toContainText('만 나이, 부양가족 수, 청약통장 가입 기간');
+  await page.locator('#sub-age').fill('29');
   await page.locator('#sub-dep').fill('0');
-  await expect(note).toHaveCount(0);
+  await page.locator('#sub-acc').fill('5');
+  await expect(pending).toHaveCount(0);
+  await expect(page.getByText('/ 84점')).toBeVisible();
+  // 나이를 지우면 19 같은 값으로 채우지 않고 빈칸으로 둔다
+  await page.locator('#sub-age').fill('');
+  await page.locator('#sub-dep').focus();
+  await expect(page.locator('#sub-age')).toHaveValue('');
+  await expect(page.getByText('필수 항목이에요. 값을 넣어 주세요.')).toBeVisible();
+  await expect(pending).toContainText('만 나이');
+  await page.locator('#sub-age').fill('3');
+  await expect(page.locator('#sub-age')).toHaveValue('3');
+  await page.locator('#sub-age').fill('31');
   await page.reload();
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
   await page.getByRole('tab', { name: '청약 가점' }).click();
+  await expect(page.locator('#sub-age')).toHaveValue('31');
   await expect(page.locator('#sub-dep')).toHaveValue('0');
-  await expect(note).toHaveCount(0);
+  await expect(pending).toHaveCount(0);
 });
 
 test('청약 가점: 집을 판 적이 있으면 판 뒤 무주택 기간만 센다', async ({ page }) => {
   await openWithExample(page);
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
   await page.getByRole('tab', { name: '청약 가점' }).click();
+  await page.locator('#sub-age').fill('35');
+  await page.locator('#sub-dep').fill('0');
+  await page.locator('#sub-acc').fill('3');
   await expect(page.locator('#sub-hy')).toHaveCount(0);
   await page.getByLabel('예전에 집을 가졌다가 판 적이 있어요').check();
   await page.locator('#sub-hy').fill('1');
@@ -348,6 +367,7 @@ test('첫 방문: 전세 사는 중이면 보증금도 넣어 계산', async ({ 
   await page.locator('#qs-cash').fill('10000');
   await page.getByLabel('지금 전세·월세로 살고 있어요').check();
   await page.locator('#qs-lease').fill('25000');
+  await page.locator('#qs-income').fill('6000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.locator('#leaseDeposit')).toHaveValue('25000');
   await expect(page.getByText('합계 3억 5,000만원으로 계산 중')).toBeVisible();
@@ -361,6 +381,7 @@ test('첫 방문: 갈아타기면 기존 집 시세와 남은 대출을 묻고 �
   await page.locator('#qs-cash').fill('10000');
   await page.locator('#qs-sale').fill('120000');
   await page.locator('#qs-saleLoan').fill('10000');
+  await page.locator('#qs-income').fill('6000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.getByText('기존 집 판 돈을 더해 최대 매매가를 계산했어요')).toBeVisible();
   await expect(page.getByText('+ 기존 집 팔고 남는 돈')).toBeVisible();
@@ -374,6 +395,7 @@ test('돈 내는 일정: 갈아타기에서 먼저 사면 판 돈을 빼고 본�
   await page.locator('#qs-cash').fill('10000');
   await page.locator('#qs-sale').fill('120000');
   await page.locator('#qs-saleLoan').fill('10000');
+  await page.locator('#qs-income').fill('6000');
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
@@ -389,6 +411,46 @@ test('첫 방문: 단위에 안 맞는 금액(4,200만)도 제출된다', async 
   await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
   await expect(page.locator('#income')).toHaveValue('4200');
   await expect(page.locator('#cash')).toHaveValue('6500');
+});
+
+test('첫 방문: 금액은 비어 있고, 안 채우면 제출하지 않고 첫 빈칸으로 간다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await expect(page.locator('#qs-cash')).toHaveValue('');
+  await expect(page.locator('#qs-income')).toHaveValue('');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: '표시한 칸을 채워 주세요' })).toContainText('2칸 남았어요');
+  await expect(page.locator('#qs-cash')).toBeFocused();
+  await expect(page.getByText('필수 항목이에요. 값을 넣어 주세요.')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeVisible();
+  await page.locator('#qs-cash').fill('10000');
+  await page.locator('#qs-income').fill('5000');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.locator('#cash')).toHaveValue('10000');
+});
+
+test('계산기: 필수 칸을 비우면 0으로 계산하지 않고 채우라고 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#income').fill('');
+  await page.locator('#cash').focus();
+  await expect(page.locator('#income')).toHaveValue('');
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '연소득 넣기' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '보유 현금별로 살 수 있는 집값' })).toHaveCount(0);
+  await page.getByRole('button', { name: '연소득 넣기' }).click();
+  await expect(page.locator('#income')).toBeFocused();
+  await page.keyboard.type('7000');
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '보유 현금별로 살 수 있는 집값' })).toBeVisible();
+});
+
+test('보유 현금별 집값: 지금 현금 줄을 표시하고 현금이 늘면 집값도 는다', async ({ page }) => {
+  await openWithExample(page);
+  const box = page.getByRole('region', { name: '보유 현금별로 살 수 있는 집값' });
+  const now = box.locator('tr[aria-current="true"]');
+  await expect(now).toContainText('3억 5,000만');
+  await expect(now).toContainText('지금');
+  await expect(box.locator('tbody tr')).toHaveCount(7);
 });
 
 test('첫 방문: 아무것도 안 하고 새로고침하면 빠른 시작이 다시 나온다', async ({ page }) => {

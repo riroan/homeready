@@ -79,22 +79,85 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
   );
 }
 
-/** 만원 단위 금액 입력. 아래에 억 단위로 읽어 주고 빠른 증감 버튼을 둔다. */
+/**
+ * 숫자 입력 칸의 글자 상태. 입력하는 동안은 친 글자를 그대로 보여 주고(부모가 값을 고쳐도 덮어쓰지 않는다),
+ * 칸을 비우면 onClear(있으면)를 부르고 빈칸으로 둔다. 포커스가 없을 때 값이 바뀌면 그 값을 보여 준다.
+ */
+function useNumberField(value: number | null, onChange: (v: number) => void, onClear: (() => void) | undefined, required: boolean | undefined, showMissing: boolean | undefined) {
+  const [text, setText] = useState<string | null>(value === null ? '' : null);
+  // 한 번 들렀다 나간 칸만 '필수' 안내를 띄운다 (처음 열자마자 빨갛게 하지 않게)
+  const [touched, setTouched] = useState(false);
+  const focused = useRef(false);
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    // 바깥(버튼·예시값 되돌리기 등)에서 바뀐 값은 바로 보여 준다
+    if (!focused.current) setText(value === null ? '' : null);
+  }
+  const shown = text ?? (value === null ? '' : String(value));
+  const empty = shown.trim() === '';
+  return {
+    shown,
+    missing: Boolean(required) && empty && (touched || Boolean(showMissing)),
+    onChange: (t: string) => {
+      setText(t);
+      if (t.trim() === '') {
+        if (onClear) onClear();
+        else if (!required) onChange(0);
+        return;
+      }
+      const n = parseFloat(t);
+      if (Number.isFinite(n)) onChange(Math.max(0, n));
+    },
+    onFocus: () => {
+      focused.current = true;
+    },
+    onBlur: () => {
+      focused.current = false;
+      setTouched(true);
+      // 빈칸은 빈칸으로 두고, 숫자면 부모가 정한 값(고친 값)을 보여 준다
+      setText((t) => (t !== null && t.trim() === '' ? '' : null));
+    },
+    /** 버튼으로 바꿀 때 */
+    reset: () => setText(null),
+  };
+}
+
+const MissingNote = ({ id }: { id: string }) => (
+  <p id={id} className="mt-1 text-[13px] font-bold text-brick">
+    필수 항목이에요. 값을 넣어 주세요.
+  </p>
+);
+
+/** 만원 단위 금액 입력. 아래에 억 단위로 읽어 주고 빠른 증감 버튼을 둔다. value가 null이면 빈칸 */
 export function MoneyInput(props: {
   id: string;
   label: string;
-  value: number;
+  value: number | null;
   onChange: (v: number) => void;
+  /** 칸을 비웠을 때 (없고 required가 아니면 0으로 본다) */
+  onClear?: () => void;
+  required?: boolean;
+  /** 제출을 시도했으면 true: 들르지 않은 빈 칸에도 '필수' 안내 */
+  showMissing?: boolean;
+  placeholder?: string;
   steps?: number[];
   help?: React.ReactNode;
 }) {
   const steps = props.steps ?? [1_000, 10_000];
+  const f = useNumberField(props.value, props.onChange, props.onClear, props.required, props.showMissing);
+  const errId = `${props.id}-missing`;
   return (
     <div>
       <div className={labelCls}>
-        <label htmlFor={props.id}>{props.label}</label>
+        <label htmlFor={props.id}>
+          {props.label}
+          {props.required && <span className="ml-0.5 text-brick" aria-hidden>*</span>}
+        </label>
         {props.help}
-        <span className="num ml-auto text-[13px] font-bold text-ink" aria-live="polite">{formatManwon(props.value)}원</span>
+        {props.value !== null && !f.missing && (
+          <span className="num ml-auto text-[13px] font-bold text-ink" aria-live="polite">{formatManwon(props.value)}원</span>
+        )}
       </div>
       <div className="relative">
         <input
@@ -103,12 +166,19 @@ export function MoneyInput(props: {
           inputMode="numeric"
           min={0}
           step={steps[0]}
-          value={props.value}
-          onChange={(e) => props.onChange(Math.max(0, parseFloat(e.target.value) || 0))}
-          className={`${field} pr-12`}
+          value={f.shown}
+          required={props.required}
+          aria-invalid={f.missing || undefined}
+          aria-describedby={f.missing ? errId : undefined}
+          placeholder={props.placeholder}
+          onChange={(e) => f.onChange(e.target.value)}
+          onFocus={f.onFocus}
+          onBlur={f.onBlur}
+          className={`${field} pr-12 ${f.missing ? 'ring-2 ring-brick' : ''}`}
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">만원</span>
       </div>
+      {f.missing && <MissingNote id={errId} />}
       <div className="mt-1 flex flex-wrap justify-end gap-1 print:hidden">
         {[
           { d: -steps[0]!, t: `−${formatManwon(steps[0]!)}` },
@@ -118,7 +188,10 @@ export function MoneyInput(props: {
           <button
             key={b.t}
             type="button"
-            onClick={() => props.onChange(Math.max(0, props.value + b.d))}
+            onClick={() => {
+              f.reset();
+              props.onChange(Math.max(0, (props.value ?? 0) + b.d));
+            }}
             className="min-h-10 min-w-10 rounded-md border border-line px-2.5 text-[13px] text-mute hover:border-ink hover:text-ink"
             aria-label={`${props.label} ${b.t}`}
           >
@@ -130,19 +203,30 @@ export function MoneyInput(props: {
   );
 }
 
+/** 숫자 입력. value가 null이면 빈칸 */
 export function NumberInput(props: {
   id: string;
   label: string;
   unit: string;
-  value: number;
+  value: number | null;
   step: number;
   onChange: (v: number) => void;
+  onClear?: () => void;
+  required?: boolean;
+  /** 제출을 시도했으면 true: 들르지 않은 빈 칸에도 '필수' 안내 */
+  showMissing?: boolean;
+  placeholder?: string;
   help?: React.ReactNode;
 }) {
+  const f = useNumberField(props.value, props.onChange, props.onClear, props.required, props.showMissing);
+  const errId = `${props.id}-missing`;
   return (
     <div>
       <div className={labelCls}>
-        <label htmlFor={props.id}>{props.label}</label>
+        <label htmlFor={props.id}>
+          {props.label}
+          {props.required && <span className="ml-0.5 text-brick" aria-hidden>*</span>}
+        </label>
         {props.help}
       </div>
       <div className="relative">
@@ -152,12 +236,19 @@ export function NumberInput(props: {
           inputMode="decimal"
           min={0}
           step={props.step}
-          value={props.value}
-          onChange={(e) => props.onChange(Math.max(0, parseFloat(e.target.value) || 0))}
-          className={`${field} pr-12`}
+          value={f.shown}
+          required={props.required}
+          aria-invalid={f.missing || undefined}
+          aria-describedby={f.missing ? errId : undefined}
+          placeholder={props.placeholder}
+          onChange={(e) => f.onChange(e.target.value)}
+          onFocus={f.onFocus}
+          onBlur={f.onBlur}
+          className={`${field} pr-12 ${f.missing ? 'ring-2 ring-brick' : ''}`}
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">{props.unit}</span>
       </div>
+      {f.missing && <MissingNote id={errId} />}
     </div>
   );
 }
