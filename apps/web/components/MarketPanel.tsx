@@ -408,7 +408,7 @@ function SearchAll({ houseType, maxPrice, onOpen }: { houseType: HouseType; maxP
                   <span className="line-clamp-2 text-[15px] font-bold">{h.aptName}</span>
                   <span className={`num text-right text-[15px] font-bold ${h.median > maxPrice ? 'text-mute' : ''}`}>{won(h.median)}</span>
                   <span className="text-[13px] text-mute">{nameOf(h.code)} {h.dong}</span>
-                  <span className="num text-right text-[12px] text-mute">전용 {h.areaM2}㎡ · {h.count}건</span>
+                  <span className="num text-right text-[12px] text-mute">전용 {h.areaM2}{'\u2060'}㎡ · {h.count}건</span>
                 </button>
               </li>
             ))}
@@ -449,7 +449,7 @@ function JeonseRisk({ complexes, byComplexArea, unit, onOpen }: {
             >
               <span className="line-clamp-2 text-[15px] font-bold">{u.complex.aptName}</span>
               <span className={`num text-right text-[15px] font-bold ${u.ratio >= 0.9 ? 'text-brick' : 'text-warn'}`}>{pct(u.ratio)}</span>
-              <span className="text-[13px] text-mute [font-variant-numeric:tabular-nums]">{u.complex.dong} · 전용 {u.areaM2}㎡</span>
+              <span className="text-[13px] text-mute [font-variant-numeric:tabular-nums]">{u.complex.dong} · 전용 {u.areaM2}{'\u2060'}㎡</span>
               <span className="num text-right text-[12px] text-mute">전세 {won(u.jeonse)} / 매매 {won(u.sale)}</span>
             </button>
           </li>
@@ -554,7 +554,8 @@ const eunNeun = (w: string) => {
 const asOfLabel = (iso: string) =>
   new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}㎡`;
+// 숫자와 ㎡ 사이에서 줄이 바뀌지 않게 낱말 이음(U+2060)을 넣는다
+const m2 = (a: number) => `${a.toFixed(a < 100 ? 1 : 0)}\u2060㎡`;
 
 /** 이 가격·면적으로 사면: 남거나 모자라는 현금(+면 남음), 월 상환액, 기본 조건으로 되는 정책대출 이름 */
 export type Evaluate = (price: number, areaM2: number) => { cashGap: number; monthly: number; policy: string[] };
@@ -678,7 +679,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const binOf = (v: number) => cuts.filter((c) => v >= c).length;
   const fillVar = colorBy === 'share' ? 'var(--color-ok)' : colorBy === 'perPyeong' ? 'var(--color-brick)' : 'var(--color-warn)';
   /** 칸 색과 진하기. 가격 변화는 내림(파랑)·보합(회색)·오름(빨강) */
-  const paint = (bin: number): [string, number] => (colorBy === 'change' ? CHANGE_PAINT[bin]! : [fillVar, 0.14 + bin * 0.17]);
+  const paint = (bin: number): [string, number] => (colorBy === 'change' ? CHANGE_PAINT[bin]! : [fillVar, 0.24 + bin * 0.17]);
   const fmt = (v: number) => (colorBy === 'change' ? signedPct(v) : colorBy === 'share' || colorBy === 'jeonseRatio' ? pct(v) : won(v));
   const legend = cuts.length
     ? colorBy === 'change'
@@ -785,7 +786,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           </p>
         )}
 
-        <div className="mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div>
         <svg
           viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
@@ -1404,7 +1405,7 @@ function AffordableList({ unit = '단지', complexes, maxPrice, evaluate, onOpen
                 <span className="col-start-1 row-start-1 line-clamp-2 text-[15px] font-bold">{u.complex.aptName}</span>
                 <CashBadge price={u.median} areaM2={u.areaM2} evaluate={evaluate} />
                 <span className="col-span-2 col-start-1 row-start-2 text-[13px] text-mute [font-variant-numeric:tabular-nums] sm:col-span-1">
-                  {u.complex.dong} · 전용 {u.areaM2}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
+                  {u.complex.dong} · 전용 {u.areaM2}{'\u2060'}㎡ · {u.count}건{u.complex.buildYear ? ` · ${u.complex.buildYear}년` : ''}
                 </span>
               </button>
             </li>
