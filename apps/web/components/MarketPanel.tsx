@@ -320,7 +320,7 @@ function RecentRents({ rents, onUse }: { rents: Rent[]; onUse?: (r: Rent) => voi
         </ul>
       )}
       {!more && list.length > shown.length && (
-        <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4">
+        <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4 print:hidden">
           {list.length - shown.length}건 더 보기
         </button>
       )}
@@ -456,7 +456,7 @@ function JeonseRisk({ complexes, byComplexArea, unit, onOpen }: {
         ))}
       </ul>
       {!more && units.length > shown.length && (
-        <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4">
+        <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4 print:hidden">
           {units.length - shown.length}곳 더 보기
         </button>
       )}
@@ -1061,7 +1061,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             type="button"
             aria-pressed={months === m}
             onClick={() => onMonths(m)}
-            className={`min-h-10 rounded-md px-3 text-sm ${months === m ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+            className={`min-h-10 rounded-md px-3 text-sm print:hidden ${months === m ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
           >
             {m === 6 ? '6개월' : '1년'}
           </button>
@@ -1217,7 +1217,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             </ul>
           )}
           {!more && recent.length > shown.length && (
-            <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4">
+            <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 text-sm text-mute underline underline-offset-4 print:hidden">
               {recent.length - shown.length}건 더 보기
             </button>
           )}

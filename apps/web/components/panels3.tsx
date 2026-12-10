@@ -52,7 +52,7 @@ export function ReadinessStrip({ r, onGo, policyRelevant = true, maxPrice, onFor
           <b>{r.title}.</b> {r.next}
         </p>
         {act && (
-          <button type="button" onClick={() => onGo(act[0])} className="min-h-11 flex-none rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
+          <button type="button" onClick={() => onGo(act[0])} className="min-h-11 flex-none rounded-lg print:hidden border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
             {act[1]}
           </button>
         )}

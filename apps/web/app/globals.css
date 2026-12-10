@@ -53,6 +53,8 @@ input, select { font-size: 16px; }
   /* 긴 구역까지 한 쪽에 몰면 빈 쪽이 생긴다: 작은 카드와 줄만 쪼개지 않는다 */
   li, tr, .rounded-xl { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
+  /* 종이에서는 못 누르는 조작(실거래 '이 값으로'·'매수와 비교', 검색칸)은 뺀다 */
+  button[aria-label^='이 값으로'], button[aria-label^='매수와 비교'], input[type='search'] { display: none !important; }
 }
 .hr-returning [data-quickstart] { display: none; }
 
