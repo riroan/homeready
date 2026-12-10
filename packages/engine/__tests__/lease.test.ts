@@ -1,6 +1,10 @@
 import { leaseTiming } from '../src';
 
 describe('전월세 만기와 잔금일', () => {
+  test('전세대출 한도 비율은 규칙에 둔다 (보증금의 80%)', async () => {
+    const { LEASE_RULES } = await import('../src');
+    expect(LEASE_RULES.jeonseLoanMaxRatioPct).toBe(80);
+  });
   test('통지 기한은 만기 2개월 전, 잔금이 만기보다 빠르면 음수', () => {
     const t = leaseTiming('2027-05-31', '2027-05-20', '2026-12-10');
     expect(t.noticeBy).toBe('2027-03-31');

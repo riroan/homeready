@@ -624,3 +624,13 @@ test('전월세 vs 매수: 집값 상승률에 음수(하락)를 넣을 수 있�
   await expect(page.locator('#rvb-growth')).toHaveValue('-3');
   await expect(page.getByText(/집값이 매년 [\d.]+% 넘게 (오르면|내리지만 않으면) 사는 쪽이 유리해요/)).toBeVisible();
 });
+
+test('전월세 vs 매수: 사기에 현금이 모자라거나 전세대출이 과하면 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#cash').fill('5000');
+  await page.locator('#income').focus();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '전월세 vs 매수' }).click();
+  await expect(page.getByText(/지금 현금으로는 이 집\(9억\)을 사기에 .+ 모자라요/)).toBeVisible();
+  await expect(page.getByText(/전세대출은 보통 보증금의 80%까지라/)).toBeVisible();
+});

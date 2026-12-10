@@ -8,5 +8,7 @@ export const LEASE_RULES = {
   noticeByMonths: 2,
   /** 묵시적 갱신 뒤 해지 통지 효력까지 개월 */
   implicitTerminationMonths: 3,
+  /** 전세대출(보증) 한도: 보증금의 몇 %까지 (HUG·HF 일반 상품 기준 80%, 상품별 금액 상한은 따로 있어 원문 대조 전) */
+  jeonseLoanMaxRatioPct: 80,
 };
 export type LeaseRules = typeof LEASE_RULES;

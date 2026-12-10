@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  LEASE_RULES,
   annualPayment,
   checkPolicyLoans,
   formatManwon as won,
@@ -580,6 +581,17 @@ export function RentVsBuyPanel({ input, result, district, prefill }: {
           <b className="num">{Math.abs(x.breakEvenGrowthPct).toFixed(Math.abs(x.breakEvenGrowthPct - growth) < 0.05 ? 2 : 1)}%</b>{' '}
           {x.breakEvenGrowthPct < 0 ? '넘게 내리지만 않으면' : '넘게 오르면'} 사는 쪽이 유리해요.
         </p>
+        {/* 양쪽 모두 실제로 할 수 있는 선택인지 알린다 (이 비교는 둘 다 된다고 가정한다) */}
+        {result.cashGap < 0 && (
+          <p className="mt-2 border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
+            지금 현금으로는 이 집({won(result.price)})을 사기에 {won(-result.cashGap)} 모자라요. 사는 쪽은 살 수 있다고 가정한 비교예요.
+          </p>
+        )}
+        {x.rent.jeonseLoan > (deposit * LEASE_RULES.jeonseLoanMaxRatioPct) / 100 && (
+          <p className="mt-2 border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
+            전세대출은 보통 보증금의 {LEASE_RULES.jeonseLoanMaxRatioPct}%까지라, 내 돈 {won(x.rent.ownDeposit)}으로는 전세대출 {won(x.rent.jeonseLoan)}을 받기 어려울 수 있어요. 상품별 금액 상한도 있어요.
+          </p>
+        )}
         <div className="mt-4 grid items-start gap-5 sm:grid-cols-2">
           <Table title="사서 살 때" rows={buyRows} total={x.buy.net} />
           <Table title={wolse ? '월세로 살 때' : '전세로 살 때'} rows={rentRows} total={x.rent.net} />
