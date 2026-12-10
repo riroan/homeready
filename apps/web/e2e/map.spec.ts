@@ -131,6 +131,7 @@ test('시세 지도: 단지 이름으로 찾으면 그 단지로 가서 카드�
   await box.fill('가단');
   await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /가단지 강남구 역삼동/ }).click();
   await expect(page.getByRole('dialog', { name: '가단지 최근 거래' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '카카오맵에서 주변 보기' })).toHaveAttribute('href', 'https://map.kakao.com/link/map/%EA%B0%80%EB%8B%A8%EC%A7%80,37.5,127.04');
   await expect(box).toHaveValue('');
   // 빌라에서는 단지 검색을 숨긴다 (빌라는 단지 좌표가 없다)
   await page.getByRole('button', { name: '빌라' }).click();
