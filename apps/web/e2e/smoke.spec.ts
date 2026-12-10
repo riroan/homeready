@@ -210,6 +210,7 @@ test('얼마짜리까지 모드: 현금이 너무 적어 0원이면 대출 불�
   await expect(page.getByText('현금 부족', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('계약금·취득세 같은 현금 몫이 모자라요')).toBeVisible();
   await expect(page.getByText('대출 불가', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('현금 여유', { exact: true })).toHaveCount(0);
 });
 
 test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 알리고, 이 집 모드로 바꾼다', async ({ page }) => {

@@ -697,7 +697,8 @@ export default function Calculator() {
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
               ['필요한 총 현금', won(result.cashNeeded)],
-              [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
+              // 살 수 있는 집이 없으면 남는 현금은 '여유'가 아니다
+              cashTooLow ? ['지금 현금', won(input.cash)] : [result.cashGap >= 0 ? '현금 여유' : '현금 부족', won(Math.abs(result.cashGap))],
               ['월 상환액', won(result.monthlyPayment)],
               ['금리 2%p 오르면', won(result.monthlyPaymentPlus2)],
               ['월 상환 ÷ 월소득', `${burden.toFixed(0)}%`],
@@ -954,7 +955,7 @@ export default function Calculator() {
           </span>
           <span className="text-right text-sm">
             <span className="block font-bold text-brick">{badge}</span>
-            <span className="num text-mute">{result.cashGap >= 0 ? `현금 여유 ${won(result.cashGap)}` : `현금 부족 ${won(-result.cashGap)}`}</span>
+            <span className="num text-mute">{cashTooLow ? '현금을 더 모아야 해요' : result.cashGap >= 0 ? `현금 여유 ${won(result.cashGap)}` : `현금 부족 ${won(-result.cashGap)}`}</span>
           </span>
         </button>
       )}
