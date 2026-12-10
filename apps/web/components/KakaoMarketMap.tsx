@@ -204,7 +204,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                     my === seq && alive && setNote(
                       g.items.length === 0 ? `아직 모은 ${t === 'villa' ? '빌라' : '아파트'} 실거래가 없어요.`
                       : t === 'villa' && lv === 'complex' ? '빌라는 단지별 위치가 없어 동까지만 보여요. 조금 축소해 보세요.'
-                      : '이 화면에는 자료가 없어요. 서울·경기 규제지역만 모아 두었어요.',
+                      : '이 화면에는 아직 자료가 없어요.',
                     ),
                   () => {},
                 );
