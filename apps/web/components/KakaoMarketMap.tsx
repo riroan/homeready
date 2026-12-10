@@ -262,12 +262,13 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
 
   return (
     <div>
+      <div className="flex items-start gap-x-3">
       {search && type === 'apt' && state === 'ok' && (
-        <form role="search" className="mb-2" onSubmit={(e) => { e.preventDefault(); if (found?.[0]) goTo(found[0]); }}>
+        <form role="search" className="mb-2 min-w-0 flex-1" onSubmit={(e) => { e.preventDefault(); if (found?.[0]) goTo(found[0]); }}>
           <input
             type="search"
             aria-label="단지 이름으로 찾기"
-            placeholder="단지 이름으로 찾기 (예: 래미안)"
+            placeholder="단지 이름 (예: 래미안)"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="min-h-11 w-full rounded-lg border border-line bg-panel px-3 text-[15px]"
@@ -293,11 +294,12 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         </form>
       )}
       {maxPrice > 0 && state === 'ok' && (
-        <label className="mb-2 flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm">
+        <label className="mb-2 flex min-h-11 flex-none cursor-pointer items-center gap-2 text-sm" title={`${won(maxPrice)} 이하`}>
           <input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} className="h-5 w-5 accent-[var(--color-ok)]" />
-          살 수 있는 곳만 보기 <span className="num text-mute">({won(maxPrice)} 이하)</span>
+          살 수 있는 곳만
         </label>
       )}
+      </div>
       <div className="relative">
         <div ref={box} className={`w-full overflow-hidden rounded-xl border border-line ${tall ? 'h-[max(420px,calc(100dvh-300px))]' : 'h-[420px] sm:h-[520px]'}`} aria-label="실거래 가격 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
