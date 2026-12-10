@@ -81,7 +81,8 @@ function savedView(): typeof HOME {
     return HOME;
   }
 }
-const short = (v: number) => (v >= 10_000 ? `${(v / 10_000).toFixed(v >= 100_000 ? 0 : 1)}억` : `${Math.round(v / 100) / 10}천`);
+/** 핀에 들어갈 짧은 금액: 9.5억, 12억, 2,700만 */
+const short = (v: number) => (v >= 10_000 ? `${+(v / 10_000).toFixed(1)}억` : `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}만`);
 
 const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean; updatedAt?: string | null }>>();
 function getItems(url: string) {
@@ -177,7 +178,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 nm.textContent = it.name;
                 const pr = document.createElement('span');
                 pr.className = 'p';
-                pr.textContent = lv === 'complex' ? (price != null ? short(price) : '—') : it.perPyeong ? `평당 ${short(it.perPyeong)}` : '—';
+                pr.textContent = lv === 'complex' ? (price != null ? short(price) : '—') : it.perPyeong ? short(it.perPyeong) : '—'; // 구·동은 평당가 (지도 아래에 적어 두고 핀은 좁게)
                 el.append(nm, pr);
                 el.setAttribute('aria-label', `${it.name} ${lv === 'complex' ? `최근 거래 ${price != null ? won(price) : '없음'}` : `중위 평당가 ${it.perPyeong ? won(it.perPyeong) : '없음'}`}`);
                 el.onclick = () => {

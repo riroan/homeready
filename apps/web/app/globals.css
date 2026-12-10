@@ -69,8 +69,11 @@ summary:focus-visible {
 
 /* 카카오 지도 가격 표시 */
 .hr-pin {
-  display: grid;
-  justify-items: center;
+  /* 카카오 오버레이는 폭 0인 층에 붙여서, 폭을 내용에 맞춰 고정하지 않으면 핀이 세로로 눌린다 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
   gap: 1px;
   padding: 4px 8px;
   border-radius: 10px;

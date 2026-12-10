@@ -1,20 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// 카카오 SDK 대신 쓰는 가짜: 지도 칸 안에 핀(버튼)을 그대로 붙이고, setLevel 하면 idle을 다시 부른다
+// 카카오 SDK 대신 쓰는 가짜. 실제처럼 핀을 폭 0인 층 안의 position:absolute 자리에 붙이고, setLevel 하면 idle을 다시 부른다
 const FAKE_SDK = `
 window.kakao = { maps: {
   load(cb) { cb(); },
   LatLng: function (lat, lng) { this.getLat = () => lat; this.getLng = () => lng; },
   Map: function (el, o) {
-    let lv = o.level; const ls = []; const layer = document.createElement('div'); layer.style.padding = '120px 80px';
-    el.appendChild(layer); this._layer = layer; this._ls = ls;
+    let lv = o.level; const ls = []; const layer = document.createElement('div');
+    layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;';
+    el.style.position = 'relative'; el.appendChild(layer); this._layer = layer; this._ls = ls;
     this.getLevel = () => lv;
     this.getBounds = () => ({ getSouthWest: () => new window.kakao.maps.LatLng(37.4, 126.8), getNorthEast: () => new window.kakao.maps.LatLng(37.7, 127.2) });
     this.setLevel = (l) => { lv = l; ls.forEach((f) => setTimeout(f)); };
     this.setCenter = () => {}; this.relayout = () => {}; this.addControl = () => {};
     this.getCenter = () => o.center;
   },
-  CustomOverlay: function (o) { this.setMap = (m) => { if (m) m._layer.appendChild(o.content); else o.content.remove(); }; },
+  CustomOverlay: function (o) {
+    const w = document.createElement('div'); w.style.cssText = 'position:absolute;left:80px;top:140px;'; w.appendChild(o.content);
+    this.setMap = (m) => { if (m) m._layer.appendChild(w); else w.remove(); };
+  },
   event: { addListener(m, e, cb) { m._ls.push(cb); } },
   ZoomControl: function () {}, ControlPosition: { RIGHT: 0 },
 } };`;
@@ -42,7 +46,11 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   await page.goto('/map');
   // 언제 모은 자료인지 (한국 시간 12월 10일 새벽)
   await expect(page.getByText(/12월 10일 기준이고, 자료는 매일 새벽에 새로 모아요/)).toBeVisible();
-  await page.getByRole('button', { name: /^강남구/ }).click();
+  // 핀이 세로로 눌리지 않고 글자 폭만큼 넓다 (iOS에서 '강남구'가 핀 밖으로 삐져나왔다)
+  const pin = page.getByRole('button', { name: /^강남구/ });
+  await expect(pin).toHaveText('강남구8,000만');
+  expect((await pin.boundingBox())!.width).toBeGreaterThan(50);
+  await pin.click();
   await page.getByRole('button', { name: /^역삼동/ }).click();
   await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
   // 카드는 지도 위에 뜨고, 지도 아래쪽이 화면 밖이면 화면 안으로 당겨진다
