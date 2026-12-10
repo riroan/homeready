@@ -579,7 +579,8 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
   onUsePrice: (t: Trade) => void;
   /** 전월세 거래로 전세(월세) vs 매수 비교 */
-  onUseRent?: (r: Rent, salePrice: number | null, type: HouseType) => void;
+  /** estimatedFromRatio: 같은 단지 매매가가 없어 구 전세가율로 매매가를 추정했으면 그 비율 */
+  onUseRent?: (r: Rent, salePrice: number | null, type: HouseType, estimatedFromRatio?: number) => void;
 }) {
   const [colorByPicked, setColorBy] = useState<ColorBy>('share');
   const [mapBand, setMapBand] = useState<AreaBand | 'all'>('all');
@@ -979,7 +980,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
         evaluate={evaluate}
         maxPrice={maxPrice}
         onUsePrice={onUsePrice}
-        onUseRent={onUseRent && ((r, p) => onUseRent(r, p, houseType))}
+        onUseRent={onUseRent && ((r, p, est) => onUseRent(r, p, houseType, est))}
         focus={focus}
         openSeq={openSeq}
         onFocus={(key) => openComplex(key)}
@@ -1012,7 +1013,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
   evaluate: Evaluate;
   maxPrice: number;
   onUsePrice: (t: Trade) => void;
-  onUseRent?: (r: Rent, salePrice: number | null) => void;
+  onUseRent?: (r: Rent, salePrice: number | null, estimatedFromRatio?: number) => void;
   focus: string | null;
   onFocus: (key: string) => void;
   openSeq: number;
@@ -1222,7 +1223,21 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
               {recent.length - shown.length}건 더 보기
             </button>
           )}
-          {j?.recent && j.recent.length > 0 && <RecentRents rents={j.recent} onUse={onUseRent && ((r) => onUseRent(r, saleMedianFor(r, load.data.complexes)))} />}
+          {j?.recent && j.recent.length > 0 && (
+            <RecentRents
+              rents={j.recent}
+              onUse={
+                onUseRent &&
+                ((r) => {
+                  const same = saleMedianFor(r, load.data.complexes);
+                  if (same !== null) return onUseRent(r, same);
+                  // 같은 단지 매매가가 없는 전세는 구 전세가율로 매매가를 어림해 비슷한 집끼리 비교한다 (월세는 지금 매매가 그대로)
+                  if (r.monthlyRent === 0 && j.pairs >= 5 && j.ratio > 0) return onUseRent(r, Math.round(r.deposit / j.ratio / 100) * 100, j.ratio);
+                  onUseRent(r, null);
+                })
+              }
+            />
+          )}
           {j && load.data.complexes && <JeonseRisk complexes={load.data.complexes} byComplexArea={j.byComplexArea} unit={unit} onOpen={onFocus} />}
         </>
       )}

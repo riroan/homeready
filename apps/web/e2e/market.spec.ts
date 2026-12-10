@@ -469,3 +469,11 @@ test('실거래가: 단지를 연 뒤 기간을 바꿔도 화면이 단지로 �
   await affordable.click();
   await expect(page.locator('#complex-card')).toBeInViewport();
 });
+
+test('실거래가: 같은 단지 매매가 없는 전세는 구 전세가율로 매매가를 어림해 비교한다', async ({ page }) => {
+  await mockMarket(page);
+  await openMarket(page);
+  await page.getByRole('button', { name: /^매수와 비교: 전세단지1 전세/ }).click();
+  await expect(page.getByText(/같은 단지 매매가가 없어 구 전세가율 55%로 어림한 매매가 /)).toBeVisible();
+  await expect(page.locator('#price')).not.toHaveValue('90000');
+});
