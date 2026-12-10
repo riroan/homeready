@@ -98,6 +98,8 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
   const equityNow = result.price - result.loan;
   const equityDrop = result.price * 0.8 - result.loan;
   const tight = b.housingSharePct >= 40;
+  // 생활비를 넣기 전에도 막대가 실수령액 전체를 보여 주게 (넣은 뒤에는 parts에 '남는 돈'이 있다)
+  const leftAmt = living === null ? Math.max(0, beforeLiving) : 0;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
@@ -155,6 +157,8 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
               {shown.map(([k, v, c]) => (
                 <div key={k} className={c} style={{ flexGrow: v }} />
               ))}
+              {/* 실수령액 전체를 한 줄로: 나머지는 남는 돈 */}
+              {leftAmt > 0 && <div className="bg-ok/50" style={{ flexGrow: leftAmt }} />}
             </div>
             <ul className="grid gap-1 text-sm">
               {shown.map(([k, v, c]) => (
@@ -166,6 +170,15 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
                   <span className="num">{won(v)}</span>
                 </li>
               ))}
+              {leftAmt > 0 && (
+                <li className="flex items-center justify-between gap-3 border-b border-line py-1">
+                  <span>
+                    <i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ok/50" />
+                    생활비 빼기 전 남는 돈
+                  </span>
+                  <span className="num">{won(leftAmt)}</span>
+                </li>
+              )}
               <li className="flex items-center justify-between gap-3 py-1 font-bold">
                 <span>월 실수령액</span>
                 <span className="num">{won(takeHome)}</span>
