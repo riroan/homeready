@@ -1,3 +1,5 @@
+import { dbEnabled, exec, query } from './db';
+import type { RowDataPacket } from 'mysql2';
 import { parseRentsXml, parseTradesXml, recentDealMonths, withLotInName, type Rent, type Trade } from '@homeready/engine';
 
 /**
@@ -12,7 +14,8 @@ const ENDPOINTS = {
   villaTrade: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade',
   villaRent: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHRent/getRTMSDataSvcRHRent',
 } as const;
-type Kind = keyof typeof ENDPOINTS;
+export type Kind = keyof typeof ENDPOINTS;
+export const KINDS = Object.keys(ENDPOINTS) as Kind[];
 type Row<K extends Kind> = K extends 'trade' | 'villaTrade' ? Trade : Rent;
 export type HouseType = 'apt' | 'villa';
 export const parseHouseType = (v: string | null): HouseType => (v === 'villa' ? 'villa' : 'apt');
@@ -46,10 +49,46 @@ function keyParam(): string {
 /** ok: 마지막으로 성공한 값 (새로 받다 실패하면 이걸 대신 준다) */
 const cache = new Map<string, { at: number; ttl: number; value: Promise<unknown[]>; ok?: unknown[]; okAt?: number }>();
 
-async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<Row<K>[]> {
+/** API 호출 횟수 (배치 기록과 부하 확인용) */
+export const apiCalls = { count: 0 };
+
+/** DB에 저장된 달 자료. 없으면 null */
+export async function readMonthFromDb<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<{ rows: Row<K>[]; fetchedAt: number } | null> {
+  const r = await query<RowDataPacket>('SELECT rows_json, fetched_at FROM molit_months WHERE kind = ? AND lawd = ? AND ymd = ?', [kind, lawd, ymd]);
+  if (!r[0]) return null;
+  return { rows: JSON.parse(r[0].rows_json as string) as Row<K>[], fetchedAt: new Date(r[0].fetched_at as Date).getTime() };
+}
+
+export async function saveMonthToDb(kind: Kind, lawd: string, ymd: string, rows: unknown[]): Promise<void> {
+  await exec(
+    'INSERT INTO molit_months (kind, lawd, ymd, rows_json, row_count, fetched_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE rows_json = VALUES(rows_json), row_count = VALUES(row_count), fetched_at = VALUES(fetched_at)',
+    [kind, lawd, ymd, JSON.stringify(rows), rows.length],
+  );
+}
+
+/**
+ * 사용자 요청이 쓰는 경로: DB가 있으면 DB에서 읽고, 없을 때만 국토부를 한 번 불러 저장한다.
+ * 저장된 자료를 새로 받는 일은 새벽 배치만 한다 (사용자 요청은 오래된 자료라도 그대로 쓴다).
+ */
+async function loadMonth<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<{ rows: Row<K>[]; fetchedAt: number }> {
+  if (dbEnabled()) {
+    try {
+      const hit = await readMonthFromDb(kind, lawd, ymd);
+      if (hit) return hit;
+    } catch (e) {
+      console.warn('[market] DB 읽기 실패, 국토부에서 받음:', e instanceof Error ? e.message : e);
+    }
+  }
+  const rows = await fetchMonthUncached(kind, lawd, ymd);
+  if (dbEnabled()) await saveMonthToDb(kind, lawd, ymd, rows).catch((e) => console.warn('[market] DB 저장 실패:', e instanceof Error ? e.message : e));
+  return { rows, fetchedAt: Date.now() };
+}
+
+export async function fetchMonthUncached<K extends Kind>(kind: K, lawd: string, ymd: string): Promise<Row<K>[]> {
   const out: Row<K>[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const url = `${ENDPOINTS[kind]}?serviceKey=${keyParam()}&LAWD_CD=${lawd}&DEAL_YMD=${ymd}&numOfRows=${ROWS}&pageNo=${page}`;
+    apiCalls.count++;
     const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new MarketError('upstream', `${kind} API ${res.status}`);
     const text = await res.text();
@@ -79,10 +118,10 @@ export function fetchMonth<K extends Kind>(kind: K, lawd: string, ymd: string, n
     okAt: staleAt,
     value: Promise.resolve([]),
   };
-  entry.value = fetchMonthUncached(kind, lawd, ymd).then(
-    (rows) => {
+  entry.value = loadMonth(kind, lawd, ymd).then(
+    ({ rows, fetchedAt }) => {
       entry.ok = rows;
-      entry.okAt = Date.now();
+      entry.okAt = fetchedAt;
       return rows;
     },
     (e: unknown) => {
@@ -169,4 +208,9 @@ export async function warmOverview() {
   const failed = results.filter((ok) => !ok).length;
   if (failed) console.warn(`[market] 미리 받기 ${failed}곳 실패`);
   console.log(`[market] 실거래가 미리 받기 ${all.length}곳 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+}
+
+/** 배치가 새로 받은 달은 메모리 캐시에서 빼서 다음 요청이 DB의 새 자료를 읽게 한다 */
+export function forgetMonth(kind: Kind, lawd: string, ymd: string) {
+  cache.delete(`${kind}:${lawd}:${ymd}`);
 }

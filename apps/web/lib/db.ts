@@ -1,0 +1,120 @@
+import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
+
+/**
+ * 실거래 자료 저장소 (MySQL 8 / MariaDB 10.5+).
+ * DATABASE_URL (mysql://user:pass@host:3306/db) 이 없으면 쓰지 않고, 예전처럼 메모리 캐시만 쓴다.
+ * 부하 원칙: 국토부·카카오 API는 새벽 배치(lib/ingest.ts)만 부르고, 사용자 요청은 여기서 읽기만 한다.
+ */
+let pool: Pool | null = null;
+let schemaReady: Promise<void> | null = null;
+
+export const dbEnabled = () => Boolean(process.env.DATABASE_URL?.trim());
+
+export function db(): Pool {
+  if (!pool) {
+    pool = mysql.createPool({
+      uri: process.env.DATABASE_URL!.trim(),
+      // 앱 파드 하나가 기존 MySQL을 같이 쓰므로 연결은 적게
+      connectionLimit: 4,
+      waitForConnections: true,
+      queueLimit: 50,
+      connectTimeout: 5_000,
+      timezone: 'Z',
+      charset: 'utf8mb4',
+    });
+  }
+  return pool;
+}
+
+const SCHEMA = [
+  // 국토부 응답을 구·월·종류별로 그대로 (정규화한 행 배열 JSON) 저장한다
+  `CREATE TABLE IF NOT EXISTS molit_months (
+    kind VARCHAR(16) NOT NULL,
+    lawd CHAR(5) NOT NULL,
+    ymd CHAR(6) NOT NULL,
+    rows_json LONGTEXT NOT NULL,
+    row_count INT NOT NULL,
+    fetched_at DATETIME NOT NULL,
+    PRIMARY KEY (kind, lawd, ymd)
+  ) DEFAULT CHARSET=utf8mb4`,
+  // 배치 기록 (언제 몇 번 불렀나)
+  `CREATE TABLE IF NOT EXISTS ingest_runs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    started_at DATETIME NOT NULL,
+    finished_at DATETIME NULL,
+    api_calls INT NOT NULL DEFAULT 0,
+    geocode_calls INT NOT NULL DEFAULT 0,
+    failed INT NOT NULL DEFAULT 0,
+    note VARCHAR(500) NULL
+  ) DEFAULT CHARSET=utf8mb4`,
+  // 단지 좌표 (카카오 주소 검색으로 한 번만 바꿔 둔다). lat/lng가 NULL이면 찾지 못한 것
+  `CREATE TABLE IF NOT EXISTS complexes (
+    lawd CHAR(5) NOT NULL,
+    dong VARCHAR(40) NOT NULL,
+    jibun VARCHAR(40) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    kind VARCHAR(8) NOT NULL,
+    lat DOUBLE NULL,
+    lng DOUBLE NULL,
+    geocoded_at DATETIME NULL,
+    last_price INT NULL,
+    last_area DOUBLE NULL,
+    last_date CHAR(10) NULL,
+    deals_12m INT NOT NULL DEFAULT 0,
+    median_per_pyeong INT NULL,
+    PRIMARY KEY (lawd, dong, jibun, name),
+    KEY idx_latlng (lat, lng)
+  ) DEFAULT CHARSET=utf8mb4`,
+  // 구·동별 월 집계 (지도 색칠용, 배치가 만든다)
+  `CREATE TABLE IF NOT EXISTS area_stats (
+    kind VARCHAR(8) NOT NULL,
+    lawd CHAR(5) NOT NULL,
+    dong VARCHAR(40) NOT NULL,
+    months TINYINT NOT NULL,
+    deals INT NOT NULL,
+    median_price INT NULL,
+    median_per_pyeong INT NULL,
+    updated_at DATETIME NOT NULL,
+    PRIMARY KEY (kind, lawd, dong, months)
+  ) DEFAULT CHARSET=utf8mb4`,
+];
+
+export function ensureSchema(): Promise<void> {
+  schemaReady ??= (async () => {
+    for (const sql of SCHEMA) await db().query(sql);
+  })().catch((e) => {
+    schemaReady = null; // 다음에 다시 시도
+    throw e;
+  });
+  return schemaReady;
+}
+
+export async function query<T extends RowDataPacket>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await ensureSchema();
+  const [rows] = await db().query<T[]>(sql, params);
+  return rows;
+}
+
+/** 쓰기. INSERT면 새 행 id를 돌려준다 */
+export async function exec(sql: string, params: unknown[] = []): Promise<number> {
+  await ensureSchema();
+  const [r] = await db().query<ResultSetHeader>(sql, params);
+  return r.insertId;
+}
+
+/** 여러 파드가 떠도 배치는 하나만 돈다 (MySQL 이름 잠금). 못 잡으면 null */
+export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T | null> {
+  await ensureSchema();
+  const conn = await db().getConnection();
+  try {
+    const [r] = await conn.query<RowDataPacket[]>('SELECT GET_LOCK(?, 0) AS ok', [name]);
+    if (r[0]?.ok !== 1) return null;
+    try {
+      return await fn();
+    } finally {
+      await conn.query('SELECT RELEASE_LOCK(?)', [name]);
+    }
+  } finally {
+    conn.release();
+  }
+}

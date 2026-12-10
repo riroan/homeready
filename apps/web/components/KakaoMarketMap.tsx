@@ -1,0 +1,205 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { formatManwon as won, type Trade } from '@homeready/engine';
+
+/**
+ * 카카오 지도 위 실거래 가격.
+ * 멀리서는 구, 조금 가까이는 동, 더 가까이는 단지별 최근 거래가를 띄운다.
+ * 가격은 우리 서버 DB(/api/market/map)에서만 읽는다. 같은 화면 요청은 브라우저에 담아 두고,
+ * 지도를 움직이는 동안에는 부르지 않고 멈춘 뒤(idle) 한 번만 부른다.
+ */
+
+/* 카카오 SDK 중 쓰는 부분만 */
+interface KLatLng { getLat(): number; getLng(): number }
+interface KMap {
+  getLevel(): number;
+  getBounds(): { getSouthWest(): KLatLng; getNorthEast(): KLatLng };
+  setLevel(l: number, o?: { anchor?: KLatLng }): void;
+  setCenter(c: KLatLng): void;
+  relayout(): void;
+}
+interface KOverlay { setMap(m: KMap | null): void }
+interface Kakao {
+  maps: {
+    load(cb: () => void): void;
+    LatLng: new (lat: number, lng: number) => KLatLng;
+    Map: new (el: HTMLElement, o: { center: KLatLng; level: number }) => KMap;
+    CustomOverlay: new (o: { position: KLatLng; content: HTMLElement; yAnchor?: number; clickable?: boolean; zIndex?: number }) => KOverlay;
+    event: { addListener(t: KMap, e: string, cb: () => void): void };
+  };
+}
+declare global {
+  interface Window { kakao?: Kakao }
+}
+
+let sdk: Promise<Kakao> | null = null;
+function loadSdk(key: string): Promise<Kakao> {
+  sdk ??= new Promise<Kakao>((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`;
+    s.async = true;
+    s.onload = () => (window.kakao ? window.kakao.maps.load(() => resolve(window.kakao!)) : reject(new Error('kakao')));
+    s.onerror = () => {
+      sdk = null;
+      reject(new Error('kakao sdk'));
+    };
+    document.head.appendChild(s);
+  });
+  return sdk;
+}
+
+type Level = 'gu' | 'dong' | 'complex';
+interface Item {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  deals: number;
+  medianPrice?: number | null;
+  perPyeong?: number | null;
+  lastPrice?: number | null;
+  lastArea?: number | null;
+  lastDate?: string | null;
+  dong?: string;
+}
+/** 카카오 지도 레벨(1 가까움 ~ 14 멂)에 따라 보여 줄 단위 */
+export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ? 'dong' : 'complex');
+const short = (v: number) => (v >= 10_000 ? `${(v / 10_000).toFixed(v >= 100_000 ? 0 : 1)}억` : `${Math.round(v / 100) / 10}천`);
+
+const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean }>>();
+function getItems(url: string) {
+  let p = memo.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+    p.catch(() => memo.delete(url));
+    memo.set(url, p);
+    if (memo.size > 200) memo.delete(memo.keys().next().value!);
+  }
+  return p;
+}
+
+export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<KMap | null>(null);
+  const overlays = useRef<KOverlay[]>([]);
+  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [level, setLevel] = useState<Level>('gu');
+  const [picked, setPicked] = useState<Item | null>(null);
+  const [note, setNote] = useState('');
+  const latest = useRef({ type, maxPrice });
+  latest.current = { type, maxPrice };
+  const refresh = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    let alive = true;
+    loadSdk(jsKey).then(
+      (k) => {
+        if (!alive || !box.current) return;
+        const map = new k.maps.Map(box.current, { center: new k.maps.LatLng(37.54, 127.0), level: 9 });
+        mapRef.current = map;
+        let seq = 0;
+        refresh.current = () => {
+          const zoom = map.getLevel();
+          const lv = levelFor(zoom);
+          const b = map.getBounds();
+          const sw = b.getSouthWest();
+          const ne = b.getNorthEast();
+          const bbox = [sw.getLat(), sw.getLng(), ne.getLat(), ne.getLng()].map((x) => x.toFixed(2)).join(',');
+          const url = `/api/market/map?level=${lv}&type=${latest.current.type}${lv === 'gu' ? '' : `&bbox=${bbox}`}`;
+          const my = ++seq;
+          getItems(url).then(
+            (d) => {
+              if (my !== seq || !alive) return;
+              setLevel(lv);
+              setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : d.items.length === 0 ? '이 화면에는 자료가 없어요. 서울·경기 규제지역만 모아 두었어요.' : '');
+              for (const o of overlays.current) o.setMap(null);
+              overlays.current = d.items.map((it) => {
+                const el = document.createElement('button');
+                el.type = 'button';
+                const price = lv === 'complex' ? it.lastPrice : it.medianPrice;
+                const fits = price != null && price <= latest.current.maxPrice;
+                el.className = `hr-pin ${lv} ${fits ? 'fits' : ''}`;
+                el.innerHTML = '';
+                const nm = document.createElement('span');
+                nm.className = 'n';
+                nm.textContent = it.name;
+                const pr = document.createElement('span');
+                pr.className = 'p';
+                pr.textContent = lv === 'complex' ? (price != null ? short(price) : '—') : it.perPyeong ? `평당 ${short(it.perPyeong)}` : '—';
+                el.append(nm, pr);
+                el.setAttribute('aria-label', `${it.name} ${lv === 'complex' ? `최근 거래 ${price != null ? won(price) : '없음'}` : `중위 평당가 ${it.perPyeong ? won(it.perPyeong) : '없음'}`}`);
+                el.onclick = () => {
+                  if (lv === 'complex') setPicked(it);
+                  else map.setLevel(lv === 'gu' ? 7 : 5, { anchor: new k.maps.LatLng(it.lat, it.lng) });
+                };
+                const o = new k.maps.CustomOverlay({ position: new k.maps.LatLng(it.lat, it.lng), content: el, yAnchor: 1, clickable: true });
+                o.setMap(map);
+                return o;
+              });
+              setState('ok');
+            },
+            () => {
+              if (my === seq && alive) setState('error');
+            },
+          );
+        };
+        // 움직이는 동안은 부르지 않고, 멈추면 한 번
+        k.maps.event.addListener(map, 'idle', () => refresh.current());
+        refresh.current();
+      },
+      () => alive && setState('error'),
+    );
+    return () => {
+      alive = false;
+      for (const o of overlays.current) o.setMap(null);
+      overlays.current = [];
+    };
+  }, [jsKey]);
+
+  // 집 종류·최대 매매가가 바뀌면 다시 그린다 (자료는 캐시에서)
+  useEffect(() => {
+    refresh.current();
+  }, [type, maxPrice]);
+
+  return (
+    <div>
+      <div className="relative">
+        <div ref={box} className="h-[420px] w-full overflow-hidden rounded-xl border border-line sm:h-[520px]" aria-label="실거래 가격 지도" role="region" />
+        {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
+        {state === 'error' && (
+          <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-mute">지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>
+        )}
+      </div>
+      <p className="mt-2 text-[13px] text-mute">
+        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : '단지별 최근 거래가예요. 초록색은 내 최대 매매가 안이에요.'} 자료는 매일 새벽에 새로 모아요.
+        {note && <span className="block">{note}</span>}
+      </p>
+      {picked && (
+        <div className="mt-3 rounded-xl border border-line p-3" role="dialog" aria-label={`${picked.name} 최근 거래`}>
+          <p className="flex items-baseline justify-between gap-3">
+            <b>{picked.name}</b>
+            <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
+          </p>
+          <p className="mt-1 text-sm text-mute">
+            {picked.dong} · 최근 12개월 {picked.deals}건{picked.perPyeong ? ` · 평당 ${won(picked.perPyeong)}` : ''}
+          </p>
+          {picked.lastPrice != null && (
+            <>
+              <p className="num mt-2 text-lg font-bold">
+                {won(picked.lastPrice)} <span className="text-sm font-normal text-mute">전용 {picked.lastArea}㎡ · {picked.lastDate}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => onUsePrice({ aptName: picked.name, dong: picked.dong ?? '', jibun: '', areaM2: picked.lastArea ?? 0, floor: 0, price: picked.lastPrice!, date: picked.lastDate ?? '', buildYear: 0 })}
+                className="mt-2 min-h-11 rounded-lg border border-ink px-3 text-sm font-bold"
+              >
+                이 값으로 살 수 있나 보기
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

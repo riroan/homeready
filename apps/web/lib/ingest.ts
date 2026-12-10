@@ -1,0 +1,233 @@
+import { recentDealMonths, type Trade } from '@homeready/engine';
+import type { RowDataPacket } from 'mysql2';
+import { exec, query, withLock } from './db';
+import { apiCalls, fetchMonthUncached, forgetMonth, isAuthError, KINDS, readMonthFromDb, saveMonthToDb, type Kind } from './molit';
+import { SEOUL_DISTRICTS } from './seoulMap';
+import { GYEONGGI_DISTRICTS } from './capitalMap';
+
+/**
+ * 새벽 배치: 지도에 쓰는 구(서울 25 + 경기 규제지역 14)의 실거래를 DB에 쌓고,
+ * 동별 집계를 만들고, 아파트 단지 좌표를 카카오 주소 검색으로 조금씩 채운다.
+ *
+ * 부하 관리
+ * - 국토부 API는 한 번에 동시 2개, 호출 사이 쉬고, 한 번 돌 때 최대 maxCalls번까지만 부른다.
+ * - 이번 달·지난달·그 전달(신고가 아직 들어오는 달)만 매일 새로 받고, 그 전 달은 DB에 없을 때만 받는다.
+ * - 전월세 등 활용 신청이 안 된 API는 한 번 거절되면 그 배치에서 다시 부르지 않는다.
+ * - 카카오 좌표는 단지마다 한 번만 찾고(결과는 DB에), 한 번 돌 때 maxGeocode개까지만.
+ * - MySQL 이름 잠금으로 배치는 한 곳에서만 돈다.
+ */
+export const INGEST_DEFAULTS = {
+  /** DB에 쌓아 둘 개월 수 */
+  months: 12,
+  /** 매일 새로 받는 최근 개월 수 (실거래 신고 기한 30일 + 여유) */
+  refreshMonths: 3,
+  maxCalls: 1500,
+  maxGeocode: 1500,
+  concurrency: 2,
+  pauseMs: 250,
+} as const;
+
+export const MAP_AREAS = [
+  ...SEOUL_DISTRICTS.map((d) => ({ code: d.code, name: `서울특별시 ${d.name}` })),
+  ...GYEONGGI_DISTRICTS.map((d) => ({ code: d.code, name: `경기도 ${d.name}` })),
+];
+
+async function monthFetchedAt(kind: Kind, lawd: string, ymd: string): Promise<number | null> {
+  const r = await query<RowDataPacket>('SELECT fetched_at FROM molit_months WHERE kind = ? AND lawd = ? AND ymd = ?', [kind, lawd, ymd]);
+  return r[0] ? new Date(r[0].fetched_at as Date).getTime() : null;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return Math.round(s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2);
+};
+const PYEONG = 3.305785;
+
+export interface IngestResult {
+  apiCalls: number;
+  geocodeCalls: number;
+  fetched: number;
+  skipped: number;
+  failed: number;
+  stoppedByBudget: boolean;
+}
+
+export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: Date } = {}): Promise<IngestResult | null> {
+  // 쿠버네티스 secret/env로 한 번 돌 때 최대 호출 수를 바꿀 수 있다
+  const envNum = (k: string) => {
+    const v = Number(process.env[k]);
+    return Number.isFinite(v) && v >= 0 ? v : undefined;
+  };
+  const o = { ...INGEST_DEFAULTS, ...Object.fromEntries(Object.entries({ maxCalls: envNum('INGEST_MAX_CALLS'), maxGeocode: envNum('INGEST_MAX_GEOCODE'), months: envNum('INGEST_MONTHS') }).filter(([, v]) => v !== undefined)), ...opts };
+  return withLock('homeready_ingest', async () => {
+    const id = await exec('INSERT INTO ingest_runs (started_at) VALUES (UTC_TIMESTAMP())');
+    const start = apiCalls.count;
+    const res: IngestResult = { apiCalls: 0, geocodeCalls: 0, fetched: 0, skipped: 0, failed: 0, stoppedByBudget: false };
+    const months = recentDealMonths(o.months, o.now);
+    const fresh = new Set(months.slice(-o.refreshMonths));
+    const refusedKinds = new Set<Kind>();
+    const todo: Array<[Kind, string, string]> = [];
+    // 최근 달부터 (예산이 모자라면 오래된 달을 다음 날로 미룬다)
+    for (const ymd of [...months].reverse()) for (const kind of KINDS) for (const a of MAP_AREAS) todo.push([kind, a.code, ymd]);
+
+    let i = 0;
+    let inFlight = 0;
+    await Promise.all(
+      Array.from({ length: o.concurrency }, async () => {
+        while (i < todo.length) {
+          const [kind, lawd, ymd] = todo[i++]!;
+          if (refusedKinds.has(kind)) continue;
+          if (apiCalls.count - start + inFlight >= o.maxCalls) {
+            res.stoppedByBudget = true;
+            return;
+          }
+          try {
+            const have = await monthFetchedAt(kind, lawd, ymd);
+            // 지난 달 자료는 이미 있으면 다시 받지 않는다. 최근 달도 20시간 안에 받았으면 건너뛴다
+            if (have !== null && (!fresh.has(ymd) || Date.now() - have < 20 * 3600_000)) {
+              res.skipped++;
+              continue;
+            }
+            inFlight++;
+            const rows = await fetchMonthUncached(kind, lawd, ymd).finally(() => inFlight--);
+            await saveMonthToDb(kind, lawd, ymd, rows);
+            forgetMonth(kind, lawd, ymd);
+            res.fetched++;
+          } catch (e) {
+            res.failed++;
+            const msg = e instanceof Error ? e.message : String(e);
+            if (isAuthError(msg)) refusedKinds.add(kind);
+          }
+          await sleep(o.pauseMs);
+        }
+      }),
+    );
+    res.apiCalls = apiCalls.count - start;
+
+    await buildAreaStats(o.now);
+    res.geocodeCalls = await geocodeComplexes(o.maxGeocode, o.now);
+
+    const note = [refusedKinds.size ? `거절된 API: ${[...refusedKinds].join(',')}` : '', res.stoppedByBudget ? '호출 예산 소진' : ''].filter(Boolean).join(' / ') || null;
+    await exec('UPDATE ingest_runs SET finished_at = UTC_TIMESTAMP(), api_calls = ?, geocode_calls = ?, failed = ?, note = ? WHERE id = ?', [res.apiCalls, res.geocodeCalls, res.failed, note, id]);
+    console.log(`[ingest] 국토부 ${res.apiCalls}번 (받음 ${res.fetched}, 건너뜀 ${res.skipped}, 실패 ${res.failed}), 카카오 ${res.geocodeCalls}번${note ? ` / ${note}` : ''}`);
+    return res;
+  });
+}
+
+/** 최근 3개월 매매로 구·동별 중위가와 평당가 (지도 색칠용) */
+export async function buildAreaStats(now?: Date) {
+  const months = recentDealMonths(3, now);
+  for (const [type, kind] of [['apt', 'trade'], ['villa', 'villaTrade']] as const) {
+    for (const a of MAP_AREAS) {
+      const trades: Trade[] = [];
+      for (const ymd of months) {
+        const m = await readMonthFromDb(kind, a.code, ymd);
+        if (m) trades.push(...(m.rows as Trade[]));
+      }
+      const byDong = new Map<string, Trade[]>([['', trades]]);
+      for (const t of trades) if (t.dong) byDong.set(t.dong, [...(byDong.get(t.dong) ?? []), t]);
+      for (const [dong, ts] of byDong) {
+        await exec(
+          'INSERT INTO area_stats (kind, lawd, dong, months, deals, median_price, median_per_pyeong, updated_at) VALUES (?, ?, ?, 3, ?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE deals = VALUES(deals), median_price = VALUES(median_price), median_per_pyeong = VALUES(median_per_pyeong), updated_at = VALUES(updated_at)',
+          [type, a.code, dong, ts.length, median(ts.map((t) => t.price)), median(ts.filter((t) => t.areaM2 > 0).map((t) => t.price / (t.areaM2 / PYEONG)))],
+        );
+      }
+    }
+  }
+}
+
+/** 카카오 REST 키 (서버 전용). 없으면 좌표 채우기를 건너뛴다 */
+export const kakaoRestKey = () => process.env.KAKAO_REST_KEY?.trim() || null;
+
+/** 최근 12개월 아파트 매매에 나온 단지를 등록하고, 좌표가 없는 단지를 최대 max개 찾는다 */
+export async function geocodeComplexes(max: number, now?: Date): Promise<number> {
+  const months = recentDealMonths(12, now);
+  for (const a of MAP_AREAS) {
+    // 단지별 최근 12개월 거래: 마지막 거래와 평당가 중앙값
+    const byComplex = new Map<string, Trade[]>();
+    for (const ymd of months) {
+      const m = await readMonthFromDb('trade', a.code, ymd);
+      for (const t of (m?.rows ?? []) as Trade[]) {
+        if (!t.dong || !t.jibun || !t.aptName) continue;
+        const k = `${t.dong}|${t.jibun}|${t.aptName.slice(0, 100)}`;
+        byComplex.set(k, [...(byComplex.get(k) ?? []), t]);
+      }
+    }
+    for (const [k, ts] of byComplex) {
+      const [dong, jibun, name] = k.split('|') as [string, string, string];
+      const last = ts.reduce((x, y) => (y.date > x.date ? y : x));
+      const ppy = median(ts.filter((t) => t.areaM2 > 0).map((t) => t.price / (t.areaM2 / PYEONG)));
+      await exec(
+        'INSERT INTO complexes (lawd, dong, jibun, name, kind, last_price, last_area, last_date, deals_12m, median_per_pyeong) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE last_price = VALUES(last_price), last_area = VALUES(last_area), last_date = VALUES(last_date), deals_12m = VALUES(deals_12m), median_per_pyeong = VALUES(median_per_pyeong)',
+        [a.code, dong, jibun, name, 'apt', last.price, last.areaM2, last.date, ts.length, ppy],
+      );
+    }
+  }
+  const key = kakaoRestKey();
+  if (!key || max <= 0) return 0;
+  const names = new Map(MAP_AREAS.map((a) => [a.code, a.name]));
+  const todo = await query<RowDataPacket>('SELECT lawd, dong, jibun, name FROM complexes WHERE geocoded_at IS NULL LIMIT ?', [max]);
+  let calls = 0;
+  for (const c of todo) {
+    calls++;
+    const q = `${names.get(c.lawd as string) ?? ''} ${c.dong} ${c.jibun}`.trim();
+    try {
+      const r = await fetch(`https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(q)}&size=1`, {
+        headers: { Authorization: `KakaoAK ${key}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      // 키 문제·한도 초과면 이번 배치에서는 그만 부른다 (다음 날 다시)
+      if (r.status === 401 || r.status === 403 || r.status === 429) {
+        console.warn(`[ingest] 카카오 주소 검색 ${r.status}, 좌표 채우기를 멈춤`);
+        break;
+      }
+      if (!r.ok) continue;
+      const j = (await r.json()) as { documents?: Array<{ x: string; y: string }> };
+      const d = j.documents?.[0];
+      await exec('UPDATE complexes SET lat = ?, lng = ?, geocoded_at = UTC_TIMESTAMP() WHERE lawd = ? AND dong = ? AND jibun = ? AND name = ?', [
+        d ? Number(d.y) : null,
+        d ? Number(d.x) : null,
+        c.lawd,
+        c.dong,
+        c.jibun,
+        c.name,
+      ]);
+    } catch {
+      /* 다음 단지 */
+    }
+    await sleep(100);
+  }
+  return calls;
+}
+
+/** 마지막으로 끝난 배치 시각 (없으면 null) */
+export async function lastIngestAt(): Promise<Date | null> {
+  const r = await query<RowDataPacket>('SELECT MAX(finished_at) AS at FROM ingest_runs');
+  return r[0]?.at ? new Date(r[0].at as Date) : null;
+}
+
+/** 매일 새벽(한국 시간 hh:mm)에 돌리고, 서버가 뜰 때 마지막 배치가 26시간 넘게 지났으면 1분 뒤 한 번 돌린다 */
+export function scheduleIngest(hour = 4, minute = 10) {
+  const run = () =>
+    runIngest().catch((e) => console.warn('[ingest] 실패', e instanceof Error ? e.message : e));
+  const next = () => {
+    const now = Date.now();
+    const kst = new Date(now + 9 * 3600_000);
+    let at = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), hour, minute) - 9 * 3600_000;
+    if (at <= now) at += 24 * 3600_000;
+    setTimeout(() => {
+      void run().finally(next);
+    }, at - now).unref?.();
+  };
+  next();
+  setTimeout(() => {
+    lastIngestAt()
+      .then((at) => {
+        if (!at || Date.now() - at.getTime() > 26 * 3600_000) void run();
+      })
+      .catch((e) => console.warn('[ingest] 상태 확인 실패', e instanceof Error ? e.message : e));
+  }, 60_000).unref?.();
+}

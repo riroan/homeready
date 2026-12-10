@@ -43,6 +43,15 @@ spec:
                   name: homeready-env
                   key: MOLIT_SERVICE_KEY
                   optional: true
+          # 그 밖의 설정은 같은 secret에서 통째로 읽는다 (없는 키는 기능만 꺼진다)
+          #   DATABASE_URL      mysql://homeready:비밀번호@호스트:3306/homeready  (있으면 새벽 배치 + DB 읽기)
+          #   KAKAO_JS_KEY      카카오 지도 JavaScript 키 (공개 키, 카카오 콘솔에서 도메인 제한)
+          #   KAKAO_REST_KEY    카카오 REST 키 (서버 전용, 단지 주소→좌표, 배치만 쓴다)
+          #   INGEST_MAX_CALLS / INGEST_MAX_GEOCODE / INGEST_MONTHS  배치 한 번의 호출 상한
+          envFrom:
+            - secretRef:
+                name: homeready-env
+                optional: true
           readinessProbe:
             httpGet:
               path: /healthz

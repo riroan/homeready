@@ -28,6 +28,7 @@ import {
   type Trade,
 } from '@homeready/engine';
 import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
+import { KakaoMarketMap } from './KakaoMarketMap';
 import { CAPITAL_CONTEXT, CAPITAL_MAP, CAPITAL_SEOUL, GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { Help, LineChart, Select, field, labelCls } from './ui';
 
@@ -629,8 +630,12 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   const places = area === 'seoul' ? SEOUL_DISTRICTS : GYEONGGI_DISTRICTS;
   const mapSize = area === 'seoul' ? SEOUL_MAP : CAPITAL_MAP;
   const lawd = LAWD_CODES[district];
-  const status = useJson<{ available: boolean }>('/api/market/status');
+  const status = useJson<{ available: boolean; kakaoJsKey?: string | null }>('/api/market/status');
   const available = status?.state === 'ok' && status.data.available;
+  // 카카오 키와 DB가 있으면 카카오 지도(구→동→단지)를 먼저 보여 주고, 예전 구 색칠 지도로 바꿀 수 있다
+  const kakaoJsKey = status?.state === 'ok' ? status.data.kakaoJsKey ?? null : null;
+  const [viewPicked, setView] = useState<'kakao' | 'svg'>('kakao');
+  const view = kakaoJsKey ? viewPicked : 'svg';
   const overview = useJson<{ months: number; districts: DistrictOverview[]; partial?: boolean }>(available ? `/api/market/overview?months=3&region=${area}${typeQ(houseType)}` : null);
   const detail = useJson<DetailData>(lawd && available ? `/api/market/${lawd}?months=${months}${typeQ(houseType)}` : null);
   const watchHere = watch.filter((w) => watchType(w) === houseType);
@@ -730,6 +735,22 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
               </button>
             ))}
           </div>
+          {kakaoJsKey && (
+            <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="지도 종류">
+              {([['kakao', '지도'], ['svg', '구별 색칠']] as const).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={view === k}
+                  onClick={() => setView(k)}
+                  className={`min-h-10 rounded-md px-3 text-sm ${view === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === 'svg' && (
           <div className="flex gap-1 rounded-lg bg-stone p-1" role="group" aria-label="지역">
             {([['seoul', '서울'], ['gyeonggi', '경기 규제지역']] as const).map(([k, label]) => (
               <button
@@ -743,8 +764,15 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
               </button>
             ))}
           </div>
+          )}
           </div>
         </div>
+        {view === 'kakao' && kakaoJsKey ? (
+          <div className="mt-3">
+            <KakaoMarketMap jsKey={kakaoJsKey} type={houseType} maxPrice={maxPrice} onUsePrice={onUsePrice} />
+          </div>
+        ) : (
+        <>
         {overview?.state === 'ok' && (
           <div className="mt-3 flex flex-wrap gap-3">
             <div className="w-44">
@@ -914,6 +942,8 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
           </div>
         )}
         </div>
+        </>
+        )}
 
         {overview?.state === 'loading' && (
           <p className="mt-2 text-sm text-mute" role="status">{area === 'seoul' ? '서울 25개 구' : '경기 규제지역'} 실거래가를 모으는 중…</p>
