@@ -829,3 +829,13 @@ test('협상 포인트: 9억 집은 경계 바로 아래로 맞추면 부대비�
   await page.locator('#price').blur();
   await expect(page.getByText(/협상 포인트: .+ 낮춰 8억 9,999만 \(경계 바로 아래\)로 맞추면 .+ 줄어요/)).toBeVisible();
 });
+
+test('임장 노트: 부르는 값이 경계 바로 위면 협상 포인트를 보여 준다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '임장 노트' }).click();
+  await page.getByRole('button', { name: '노트 추가' }).click();
+  await page.locator('input[id^="visit-price-"]').fill('90500');
+  await page.locator('input[id^="visit-price-"]').blur();
+  await expect(page.getByText(/협상 포인트: 501만 깎아 8억 9,999만로 맞추면/)).toBeVisible();
+});

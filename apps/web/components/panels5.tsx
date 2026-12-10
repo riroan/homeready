@@ -14,6 +14,7 @@ import {
   PAYROLL_2026,
   postPurchaseBudget,
   takeHomePay,
+  type PriceCliff,
   type PurchaseInput,
   type PurchaseResult,
   type RuleSet,
@@ -265,7 +266,7 @@ const cleanVisits = (raw: unknown): Visit[] =>
         }))
     : [];
 
-export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; onUsePrice: (price: number, name: string) => void }) {
+export function VisitNotesPanel({ maxPrice, onUsePrice, cliffsFor }: { maxPrice?: number; onUsePrice: (price: number, name: string) => void; /** 부르는 값에서 조금 깎으면 계단식으로 달라지는 경계 */ cliffsFor?: (price: number) => PriceCliff[] }) {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -345,6 +346,14 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
                         <span className={`text-sm ${v.price > maxPrice ? 'text-brick' : 'text-ok'}`}>{v.price > maxPrice ? `최대 매매가보다 ${won(v.price - maxPrice)} 비싸요` : '최대 매매가 안이에요'}</span>
                       )}
                     </div>
+                    {v.price && cliffsFor
+                      ? cliffsFor(v.price).slice(0, 1).map((c) => (
+                          <p key={c.price} className="-mt-2 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">
+                            협상 포인트: {won(c.drop)} 깎아 {won(c.price)}로 맞추면 {c.loanJump > 1 ? `대출 한도가 ${won(c.loanJump)} 늘고 ` : ''}
+                            {c.costJump > 1 ? `부대비용이 ${won(c.costJump)} 줄어 ` : ''}필요한 현금이 {won(c.cashSaved)} 줄어요.
+                          </p>
+                        ))
+                      : null}
                     {VISIT_ITEMS.map(([group, items]) => (
                       <fieldset key={group}>
                         <legend className="mb-1 text-sm font-bold">{group}</legend>
