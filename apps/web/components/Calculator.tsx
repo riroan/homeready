@@ -11,6 +11,7 @@ import {
   GYEONGGI_OTHER,
   getRuleSetById,
   getRuleSet,
+  leaseTiming,
   type RuleSet,
   maxAffordablePrice,
   readiness,
@@ -27,7 +28,7 @@ import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel,
 import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
-import { CashLadder, ChecklistPanel, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
+import { CashLadder, ChecklistPanel, DEAL_DATES_EVENT, addDealDays, fmtDealDate, loadDealDates, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf } from './panels2';
 
 type Mode = 'forward' | 'reverse';
@@ -334,6 +335,24 @@ export default function Calculator() {
   // 역산에서 매매가가 0이면 대출 규제가 아니라 현금이 취득세·부대비용에도 못 미치는 것이다
   const cashTooLow = mode === 'reverse' && result.price <= 0 && result.ltvPct > 0;
   const badge = cashTooLow ? '현금 부족' : result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`;
+  // '돈 내는 일정'에 넣은 계약일·잔금까지 일수·전월세 만기로, 잔금일에 보증금을 못 받는지 본다
+  const [dealDates, setDealDates] = useState<ReturnType<typeof loadDealDates> | null>(null);
+  useEffect(() => {
+    const read = () => setDealDates(loadDealDates());
+    read();
+    window.addEventListener(DEAL_DATES_EVENT, read);
+    return () => window.removeEventListener(DEAL_DATES_EVENT, read);
+    // 매수 절차 탭은 계약일을 따로 저장하니 탭을 옮길 때도 다시 읽는다
+  }, [activeTab]);
+  const leaseLateOn = useMemo(() => {
+    if (!dealDates?.leaseEnd || !/^\d{4}-\d{2}-\d{2}$/.test(dealDates.leaseEnd)) return null;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const b = addDealDays(dealDates.contract, dealDates.balanceDays);
+    const balance = `${b.getFullYear()}-${String(b.getMonth() + 1).padStart(2, '0')}-${String(b.getDate()).padStart(2, '0')}`;
+    const t = leaseTiming(dealDates.leaseEnd, balance, today);
+    return (t.balanceMinusRefund ?? 0) < 0 ? t.refundOn : null;
+  }, [dealDates]);
   const ready = readiness(effectiveInput, result);
   const missingFields = (Object.keys(blank) as ReqField[]).filter((k) => k !== 'price' || mode === 'forward');
   /** 빈칸이면 null (입력 칸이 다시 그려져도 빈칸으로, 증감 버튼은 0부터) */
@@ -549,11 +568,15 @@ export default function Calculator() {
               onChange={(v) => setState((st) => ({ ...st, leaseDeposit: Math.max(0, v) }))}
               help={<Help term="전세 보증금">선택 사항. 지금 전세나 월세로 살고 있다면 보증금을 넣으세요. 새 집 잔금일에 돌려받아 잔금에 보탠다고 보고, 계약금·중도금은 보유 현금으로 내야 해요. 전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</Help>}
             />
-            {leaseDeposit > 0 && (
+            {leaseDeposit > 0 && (leaseLateOn ? (
+              <button type="button" onClick={() => { setTab('schedule'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="mt-1 text-left text-[13px] font-bold text-brick underline">
+                보증금은 {fmtDealDate(addDealDays(leaseLateOn, 0))}에 돌려받아 잔금일에 쓸 수 없어요 · 돈 내는 일정 보기
+              </button>
+            ) : (
               <button type="button" onClick={() => setTab('schedule')} className="mt-1 text-left text-[13px] text-ok underline">
                 합계 {won(input.cash)}원으로 계산 중 · 돈 내는 일정 보기
               </button>
-            )}
+            ))}
           </div>
           <MoneyInput
             id="income"

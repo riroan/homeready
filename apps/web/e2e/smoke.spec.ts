@@ -294,6 +294,8 @@ test('돈 내는 일정: 전세 만기가 잔금일보다 늦으면 보증금을
   await page.locator('#lease-end').fill('2027-03-31');
   await expect(page.getByText(/1\/31\(일\)까지 집주인에게 나간다고 알리세요 \(52일 남음\)/)).toBeVisible();
   await expect(page.getByText('잔금일이 보증금 받는 날보다 40일 빨라요.')).toBeVisible();
+  // 계산기 본문의 보증금 칸 아래에도 잔금일에 쓸 수 없다고 알린다
+  await expect(page.getByRole('button', { name: /보증금은 3\/31\(수\)에 돌려받아 잔금일에 쓸 수 없어요/ })).toBeVisible();
   // 모자라는 돈은 보증금을 뺀 현금 기준이라 음수가 나오지 않는다
   await expect(page.getByText(/여기서 현금이 \d/).first()).toBeVisible();
   await expect(page.getByText(/여기서 현금이 -/)).toHaveCount(0);

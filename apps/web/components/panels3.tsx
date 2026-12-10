@@ -245,10 +245,13 @@ export function saveDealDates(patch: { contract?: string; balanceDays?: number; 
   try {
     const cur = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as Record<string, unknown>;
     localStorage.setItem(CHECK_KEY, JSON.stringify({ ...cur, ...patch }));
+    // 계산기 본문(보증금 칸 아래 안내)도 바로 다시 읽게 알린다
+    window.dispatchEvent(new Event(DEAL_DATES_EVENT));
   } catch {
     /* 무시 */
   }
 }
+export const DEAL_DATES_EVENT = 'homeready:dealdates';
 export { addDays as addDealDays, fmt as fmtDealDate, isWeekend };
 
 export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput; /** 돌려받을 전·월세 보증금이 있는지 (없으면 보증금·이사 날짜 항목을 뺀다) */ renting?: boolean }) {
