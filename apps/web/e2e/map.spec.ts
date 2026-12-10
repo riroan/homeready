@@ -54,6 +54,9 @@ test('시세 지도: 단지를 누르면 카드가 지도 위에 보이고, 자�
   await page.getByRole('button', { name: '← 구 전체 보기' }).click();
   await expect(page.getByRole('button', { name: /^강남구/ })).toBeVisible();
   await expect(page.getByRole('button', { name: '← 구 전체 보기' })).toBeHidden();
+  // 지도를 끌지 않고 구를 골라 바로 들어간다
+  await page.getByRole('combobox', { name: '구로 가기' }).selectOption({ label: '강남구' });
+  await expect(page.getByRole('button', { name: /^역삼동/ })).toBeVisible();
 
   await page.getByRole('button', { name: '빌라' }).click();
   await expect(page.getByRole('status').filter({ hasText: '아직 모은 빌라 실거래가 없어요.' })).toBeInViewport();
