@@ -121,6 +121,8 @@ const LIMIT_NAME: Record<LimitKind, string> = { ltv: 'LTV', cap: '총액 한도'
 const LIMIT_JOSA: Record<LimitKind, string> = { ltv: '가', cap: '가', dsr: '이', budget: '이' };
 const REGION_NAME = { regulated: '규제지역', metro: '수도권 비규제', local: '지방' } as const;
 const STORAGE_KEY = 'homeready.calculator.v2';
+/** 비워 둔 필수 칸 (새로고침해도 예시값이 다시 보이지 않게) */
+export const BLANK_KEY = 'homeready.blank.v1';
 const SCENARIO_KEY = 'homeready.scenarios.v1';
 
 function encodeState(s: State): string {
@@ -219,6 +221,11 @@ export default function Calculator() {
         const raw = localStorage.getItem(STORAGE_KEY);
         saved = raw ? (JSON.parse(raw) as Partial<State>) : null;
         first = !raw;
+        const b = JSON.parse(localStorage.getItem(BLANK_KEY) ?? '[]') as unknown;
+        if (Array.isArray(b)) {
+          const keys = b.filter((k): k is ReqField => (Object.keys(REQ_NAME) as string[]).includes(String(k)));
+          if (keys.length) setBlank(Object.fromEntries(keys.map((k) => [k, true])));
+        }
       } catch {
         saved = null;
       }
@@ -226,7 +233,10 @@ export default function Calculator() {
     setFirstVisit(first);
     // 깨진 공유 링크로 처음 온 사람도 빠른 시작이 보이게 (<head> 스크립트는 #s= 만 보고 숨긴다)
     document.documentElement.classList.toggle('hr-returning', !first);
-    setState(merge(saved));
+    const next = merge(saved);
+    setState(next);
+    // 불러온 값을 바뀐 값으로 보고 빈칸 표시를 지우지 않게 한다
+    setPrevInput(next.input);
     try {
       const raw = localStorage.getItem(SCENARIO_KEY);
       if (raw) setScenarios((JSON.parse(raw) as Scenario[]).map((sc) => ({ ...sc, input: { ...sc.input, owner: toSupportedOwner(sc.input.owner) } })));
@@ -245,6 +255,16 @@ export default function Calculator() {
       /* 무시 */
     }
   }, [state, loaded, firstVisit]);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      const keys = Object.keys(blank);
+      if (keys.length) localStorage.setItem(BLANK_KEY, JSON.stringify(keys));
+      else localStorage.removeItem(BLANK_KEY);
+    } catch {
+      /* 무시 */
+    }
+  }, [blank, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -420,6 +440,9 @@ export default function Calculator() {
               input: { ...s.input, region: regionOf(v.province, v.district), owner: v.owner, cash: v.cash, annualIncome: v.annualIncome, creditBalance: 0, otherAnnualDebt: 0, termYears: rules.maxTermYears[regionOf(v.province, v.district)] },
             }));
             setFirstVisit(false);
+            // 집값은 묻지 않았으니 예시값(9억)을 남기지 않고 비워 둔다 ('이 집 살 수 있나'로 바꾸면 채우라고 알린다)
+            setBlank((b) => ({ ...b, price: true }));
+            setFormKey((k) => k + 1);
             // 결과가 바로 화면에 보이니 알림은 다음 할 일이 있을 때(기존 집 매도)만 띄운다
             if (v.sale)
               setToast(

@@ -28,6 +28,15 @@ test('첫 방문: 네 가지 입력 후 최대 매매가', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '처음이면 네 가지만 알려 주세요' })).toBeHidden();
   await expect(page.getByText('살 수 있는 최대 매매가', { exact: true })).toBeVisible();
   await expect(page.locator('#cash')).toHaveValue('30000');
+  // 집값은 묻지 않았으니 '이 집 살 수 있나'로 바꾸면 예시 9억 대신 빈칸으로 채우라고 한다 (새로고침해도 그대로)
+  await page.getByRole('button', { name: '이 집 살 수 있나', exact: true }).click();
+  await expect(page.locator('#price')).toHaveValue('');
+  await expect(page.getByText('필수 항목을 채우면 계산해요.')).toBeVisible();
+  await page.reload();
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await expect(page.locator('#price')).toHaveValue('');
+  await page.locator('#price').fill('60000');
+  await expect(page.getByText('받을 수 있는 최대 주담대')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

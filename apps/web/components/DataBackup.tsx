@@ -6,6 +6,7 @@ import { Help } from './ui';
 /** 이 기기에 저장하는 값들. 버전이 바뀌면 여기도 바꾼다 */
 export const STORAGE_KEYS = [
   'homeready.calculator.v2',
+  'homeready.blank.v1',
   'homeready.scenarios.v1',
   'homeready.checklist.v1',
   'homeready.progress.v1',
