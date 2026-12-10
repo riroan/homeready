@@ -93,7 +93,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
       <p className="mb-4 text-mute">하나씩 바꿨을 때 늘어나는 한도</p>
       <ul className="grid gap-3">
         {levers.map((l) => (
-          <li key={l.id} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-line p-3">
             <div>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <b>{l.label}</b>
@@ -121,8 +121,8 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
               </div>
             </div>
             {patchOf[l.id] && (
-              <button type="button" onClick={() => onApply(patchOf[l.id]!)} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone print:hidden">
-                적용해 보기
+              <button type="button" onClick={() => onApply(patchOf[l.id]!)} className="min-h-11 rounded-lg border border-ink px-3 text-sm font-bold hover:bg-ink hover:text-stone sm:px-4 print:hidden">
+                적용<span className="max-sm:sr-only">해 보기</span>
               </button>
             )}
           </li>

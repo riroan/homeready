@@ -60,7 +60,7 @@ export function ReadinessStrip({ r, onGo, policyRelevant = true, maxPrice, onFor
       </div>
       {maxPrice !== undefined && (
         <p className="mt-2 text-[13px] text-mute">
-          지금은 최대 매매가 {won(maxPrice)}원 기준으로 계산했어요. 생각하는 집값이 있으면{' '}
+          최대 매매가 기준이에요. 생각하는 집값이 있으면{' '}
           {onForward ? (
             <button type="button" onClick={onForward} className="inline py-3 text-left font-bold text-ink underline underline-offset-2">
               &apos;이 집 살 수 있나&apos;로 바꿔 보세요
