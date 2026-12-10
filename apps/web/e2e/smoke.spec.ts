@@ -239,7 +239,7 @@ test('얼마짜리까지 모드: 현금이 너무 적어 0원이면 대출 불�
 test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 알리고, 이 집 모드로 바꾼다', async ({ page }) => {
   await openWithExample(page);
   await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
-  const note = page.getByText(/지금은 최대 매매가 .+원 기준이라/);
+  const note = page.getByText(/지금은 최대 매매가 .+원 기준으로 계산했어요/);
   await expect(note).toBeVisible();
   await page.getByRole('button', { name: "'이 집 살 수 있나'로 바꿔 보세요" }).click();
   await expect(page.getByRole('button', { name: '이 집 살 수 있나' })).toHaveAttribute('aria-pressed', 'true');

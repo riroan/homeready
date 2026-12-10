@@ -526,7 +526,7 @@ export function SavingsPanel({ input: base, rules, reverse = false }: { input: P
         {pts.length > 1 && (
           <div className="mt-4">
             <LineChart
-              xLabels={pts.map((p) => (p.month === 0 ? '지금' : `${Math.round(p.month / 12)}년`))}
+              xLabels={pts.map((p) => (p.month === 0 ? '지금' : `${(p.month / 12).toFixed(p.month % 12 ? 1 : 0)}년`))}
               format={(v) => won(v)}
               marker={plan.months && plan.months > 0 ? { at: (pts.length - 1) * (plan.months / pts.at(-1)!.month), label: '목표 달성' } : undefined}
               series={[
