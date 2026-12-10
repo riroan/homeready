@@ -70,3 +70,16 @@ test('시세 지도: 빌라는 단지 단계에서 동까지만 보인다고 알
   await page.getByRole('button', { name: '빌라' }).click();
   await expect(page.getByRole('status').filter({ hasText: '빌라는 단지별 위치가 없어 동까지만 보여요.' })).toBeVisible();
 });
+
+test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 보여 준다', async ({ page }) => {
+  await mockMap(page);
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.locator('#qs-cash').fill('30000');
+  await page.locator('#qs-income').fill('8000');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.getByText('살 수 있는 최대 매매가', { exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: '화면' }).getByRole('link', { name: '시세 지도' }).click();
+  await expect(page.getByText(/최대 매매가 \d[\d억,만 ]*원 안이면 초록색이에요/)).toBeVisible();
+  await expect(page.getByText(/초록색은 중위 거래가가 내 최대 매매가 안인 곳이에요/)).toBeVisible();
+});

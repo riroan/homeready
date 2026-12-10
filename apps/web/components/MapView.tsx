@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getRuleSet, maxAffordablePrice, type PurchaseInput } from '@homeready/engine';
+import { formatManwon, getRuleSet, maxAffordablePrice, type PurchaseInput } from '@homeready/engine';
 import { KakaoMarketMap } from './KakaoMarketMap';
 
 /** 계산기에 저장된 조건이 있으면 그 조건으로 살 수 있는 최대 매매가 (없으면 0: 색칠 안 함) */
@@ -49,7 +49,7 @@ export function MapView() {
         </div>
         <p className="text-[13px] text-mute">
           {maxPrice > 0 ? (
-            <>계산기 조건으로 살 수 있는 최대 매매가 안이면 초록색이에요.</>
+            <>계산기 조건으로 살 수 있는 최대 매매가 <b className="num text-ink">{formatManwon(maxPrice)}원</b> 안이면 초록색이에요.</>
           ) : (
             <>
               <Link href="/" className="underline">계산기</Link>에 현금·연소득을 넣으면 살 수 있는 단지를 초록색으로 보여 줘요.

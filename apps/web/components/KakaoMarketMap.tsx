@@ -270,7 +270,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         )}
       </div>
       <p className="mt-2 text-[13px] text-mute">
-        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : `단지별 최근 거래가예요.${maxPrice > 0 ? ' 초록색은 내 최대 매매가 안이에요.' : ''}`}{' '}
+        {level === 'gu' ? '구별 최근 3개월 평당 중위가예요. 누르면 동으로 들어가요.' : level === 'dong' ? '동별 최근 3개월 평당 중위가예요. 누르면 단지가 보여요.' : '단지별 최근 거래가예요.'}
+        {maxPrice > 0 && (level === 'complex' ? ' 초록색은 내 최대 매매가 안이에요.' : ' 초록색은 중위 거래가가 내 최대 매매가 안인 곳이에요.')}{' '}
         {updatedAt ? `${new Date(updatedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })} 기준이고, ` : ''}자료는 매일 새벽에 새로 모아요.
       </p>
     </div>
