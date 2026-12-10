@@ -7,6 +7,8 @@ export const DEAL_RULES = {
   reportDays: 30,
   /** 취득세 신고·납부 기한 (잔금일부터, 일) */
   acquisitionTaxDays: 60,
+  /** 중도상환수수료를 받는 기간 (대출 후, 년). 남은 기간에 비례해 줄어든다 (금융위 중도상환수수료 개편 2025.1) */
+  prepayFeeYears: 3,
   /** 비규제지역에서 자금조달계획서를 내야 하는 매매가 (이상). 규제지역은 금액과 관계없이 낸다 */
   fundingPlanMinPriceNonRegulated: 60_000,
 } as const;

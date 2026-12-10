@@ -784,3 +784,20 @@ test('요약 복사: 메신저에 붙일 한 줄 결과를 복사한다', async 
   expect(text).toMatch(/짜리 집: 대출 .+, 필요한 현금 .+, 월 상환 .+/);
   await expect(page.getByRole('status').filter({ hasText: '결과 요약을 복사했어요.' })).toBeVisible();
 });
+
+test('은행 견적 비교: 금리를 넣으면 기간 동안 드는 돈으로 비교한다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '대출' }).click();
+  await page.getByRole('tab', { name: '은행 견적 비교' }).click();
+  await expect(page.getByText('금리를 넣으면 비교해요.')).toBeVisible();
+  await page.locator('#offer-rate-0').fill('4.1');
+  await page.locator('#offer-rate-1').fill('3.9');
+  await page.locator('#offer-rate-1').blur();
+  const table = page.locator('table').filter({ hasText: '월 상환' });
+  await expect(table.getByRole('row', { name: /은행 B/ })).toContainText('가장 적어요');
+  await expect(page.getByText(/가장 비싼 견적과 차이는 5년 동안/)).toBeVisible();
+  // 1년 뒤 갚으면 중도상환수수료가 붙는다
+  await page.locator('#offer-years').fill('1');
+  await page.locator('#offer-years').blur();
+  await expect(table.getByRole('columnheader', { name: '1년 이자' })).toBeVisible();
+});

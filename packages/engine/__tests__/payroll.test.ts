@@ -1,4 +1,4 @@
-import { DEAL_RULES, PAYROLL_2026, postPurchaseBudget, takeHomePay } from '../src';
+import { compareLoanOffers, DEAL_RULES, PAYROLL_2026, postPurchaseBudget, takeHomePay } from '../src';
 
 describe('월 실수령액 어림 (2026)', () => {
   test('연봉 5,000만: 4대보험 요율대로 빼고, 실수령은 350만 안팎', () => {
@@ -39,5 +39,23 @@ describe('거래 절차 기준', () => {
   test('거래 신고 30일, 비규제 자금조달계획서 6억 이상', () => {
     expect(DEAL_RULES.reportDays).toBe(30);
     expect(DEAL_RULES.fundingPlanMinPriceNonRegulated).toBe(60_000);
+  });
+});
+
+describe('은행 견적 비교', () => {
+  const base = { name: 'A', amount: 30_000, ratePct: 4, termYears: 30, prepayFeePct: 1.2, upfront: 15 };
+  test('금리가 낮으면 같은 기간 이자가 적다', () => {
+    const [a, b] = compareLoanOffers([base, { ...base, name: 'B', ratePct: 3.8 }], 5);
+    expect(b!.interest).toBeLessThan(a!.interest);
+    expect(b!.firstMonthly).toBeLessThan(a!.firstMonthly);
+  });
+  test('3년 안에 갚으면 남은 기간에 비례한 중도상환수수료, 3년 뒤면 없음', () => {
+    const [r1] = compareLoanOffers([base], 1);
+    expect(r1!.prepayFee).toBeCloseTo((r1!.balance * 1.2) / 100 * (2 / 3), 6);
+    expect(compareLoanOffers([base], 3)[0]!.prepayFee).toBe(0);
+  });
+  test('비용 = 이자 + 처음 비용 + 수수료', () => {
+    const [r] = compareLoanOffers([base], 2);
+    expect(r!.cost).toBeCloseTo(r!.interest + 15 + r!.prepayFee, 6);
   });
 });

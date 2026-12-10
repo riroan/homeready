@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   annualPayment,
+  compareLoanOffers,
+  DEAL_RULES,
   getRuleSet,
   LEASE_RULES,
   TAX_2026,
@@ -17,7 +19,7 @@ import {
   type RuleSet,
 } from '@homeready/engine';
 import { HOLDING_KEY } from './panels2';
-import { Help, MoneyInput, field } from './ui';
+import { Help, MoneyInput, NumberInput, field } from './ui';
 
 /* ───────── 한 달 살림 (산 뒤 매달 남는 돈) ───────── */
 const BUDGET_KEY = 'homeready.budget.v1';
@@ -514,6 +516,141 @@ export function GlossaryList() {
             </div>
           ))}
         </dl>
+      )}
+    </div>
+  );
+}
+
+/* ───────── 은행 견적 비교 ───────── */
+const OFFERS_KEY = 'homeready.offers.v1';
+interface OfferDraft {
+  id: string;
+  name: string;
+  amount: number | null;
+  ratePct: number | null;
+  prepayFeePct: number;
+  upfront: number;
+}
+
+export function OffersPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
+  const blank = (i: number): OfferDraft => ({ id: `${Date.now()}-${i}`, name: `은행 ${String.fromCharCode(65 + i)}`, amount: null, ratePct: null, prepayFeePct: 1.2, upfront: 15 });
+  const [offers, setOffers] = useState<OfferDraft[]>([]);
+  const [years, setYears] = useState(5);
+  useEffect(() => {
+    let list: OfferDraft[] = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(OFFERS_KEY) ?? 'null') as { offers?: unknown; years?: unknown } | null;
+      if (raw && Array.isArray(raw.offers))
+        list = raw.offers
+          .filter((o): o is OfferDraft => typeof o === 'object' && o !== null)
+          .slice(0, 3)
+          .map((o, i) => ({
+            id: String(o.id ?? i),
+            name: String(o.name ?? `은행 ${i + 1}`).slice(0, 20),
+            amount: typeof o.amount === 'number' && o.amount > 0 ? o.amount : null,
+            ratePct: typeof o.ratePct === 'number' && o.ratePct > 0 && o.ratePct < 30 ? o.ratePct : null,
+            prepayFeePct: typeof o.prepayFeePct === 'number' && o.prepayFeePct >= 0 ? o.prepayFeePct : 1.2,
+            upfront: typeof o.upfront === 'number' && o.upfront >= 0 ? o.upfront : 0,
+          }));
+      if (raw && typeof raw.years === 'number' && raw.years >= 1 && raw.years <= 30) setYears(raw.years);
+    } catch {
+      /* 무시 */
+    }
+    setOffers(list.length ? list : [blank(0), blank(1)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const persist = (next: OfferDraft[], y = years) => {
+    setOffers(next);
+    try {
+      localStorage.setItem(OFFERS_KEY, JSON.stringify({ offers: next, years: y }));
+    } catch {
+      /* 무시 */
+    }
+  };
+  const patch = (id: string, p: Partial<OfferDraft>) => persist(offers.map((o) => (o.id === id ? { ...o, ...p } : o)));
+  const ready = offers.filter((o) => o.ratePct !== null);
+  const rows = compareLoanOffers(
+    ready.map((o) => ({ name: o.name, amount: o.amount ?? result.loan, ratePct: o.ratePct!, termYears: result.termYears, prepayFeePct: o.prepayFeePct, upfront: o.upfront })),
+    years,
+  );
+  const best = rows.length > 1 ? Math.min(...rows.map((r) => r.cost)) : null;
+  return (
+    <div>
+      <p className="mb-3 text-sm text-mute">
+        은행에서 받은 견적을 넣으면 {years}년 동안 실제로 드는 돈(이자 + 처음 비용 + 그때 갚으면 내는 중도상환수수료)으로 비교해요. 한도를 비워 두면 지금 계산한 대출 {won(result.loan)}, 만기 {result.termYears}년·원리금균등으로 봐요.
+      </p>
+      <div className="mb-4 w-[14em]">
+        <NumberInput id="offer-years" label="몇 년 뒤 팔거나 갚을 계획" unit="년" value={years} step={1} onChange={(v) => { const y = Math.max(1, Math.min(30, Math.round(v))); setYears(y); persist(offers, y); }} />
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {offers.map((o, i) => (
+          <fieldset key={o.id} className="grid content-start gap-2 rounded-xl border border-line p-3">
+            <legend className="sr-only">{o.name} 견적</legend>
+            <div>
+              <label htmlFor={`offer-name-${i}`} className="mb-1 block text-sm text-mute">은행 이름</label>
+              <input id={`offer-name-${i}`} value={o.name} maxLength={20} onChange={(e) => patch(o.id, { name: e.target.value })} className={field} />
+            </div>
+            <NumberInput id={`offer-rate-${i}`} label="금리" unit="%" value={o.ratePct} step={0.05} required onChange={(v) => patch(o.id, { ratePct: v })} onClear={() => patch(o.id, { ratePct: null })} />
+            <MoneyInput id={`offer-amount-${i}`} label="한도 (비우면 지금 대출)" value={o.amount} onChange={(v) => patch(o.id, { amount: v > 0 ? v : null })} onClear={() => patch(o.id, { amount: null })} steps={[1000, 5000]} />
+            <NumberInput id={`offer-fee-${i}`} label="중도상환수수료" unit="%" value={o.prepayFeePct} step={0.1} onChange={(v) => patch(o.id, { prepayFeePct: v })} />
+            <MoneyInput id={`offer-up-${i}`} label="처음 비용 (인지세·보증료 등)" value={o.upfront} onChange={(v) => patch(o.id, { upfront: v })} steps={[5, 10]} />
+            {offers.length > 1 && (
+              <button type="button" onClick={() => persist(offers.filter((x) => x.id !== o.id))} className="justify-self-start text-sm text-mute underline">
+                이 견적 빼기
+              </button>
+            )}
+          </fieldset>
+        ))}
+        {offers.length < 3 && (
+          <button type="button" onClick={() => persist([...offers, blank(offers.length)])} className="min-h-11 rounded-xl border border-dashed border-line px-4 text-sm hover:border-ink">
+            견적 하나 더
+          </button>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-mute">금리를 넣으면 비교해요.</p>
+      ) : (
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[460px] border-collapse text-sm">
+            <caption className="caption-bottom pt-2 text-left text-[13px] text-mute">
+              중도상환수수료는 대출 후 {DEAL_RULES.prepayFeeYears}년 안에 갚을 때만, 남은 기간에 비례해 붙는다고 봤어요. 금리가 바뀌는 상품은 지금 금리가 유지된다고 가정했어요.
+            </caption>
+            <thead>
+              <tr className="border-b-2 border-ink text-left">
+                <th className="py-1.5 pr-3 text-[13px] text-mute">은행</th>
+                <th className="py-1.5 pr-3 text-right text-[13px] text-mute">월 상환</th>
+                <th className="py-1.5 pr-3 text-right text-[13px] text-mute">{years}년 이자</th>
+                <th className="py-1.5 pr-3 text-right text-[13px] text-mute">수수료·비용</th>
+                <th className="py-1.5 text-right text-[13px] text-mute">합계</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const win = best !== null && Math.round(r.cost) === Math.round(best);
+                return (
+                  <tr key={r.offer.name + r.offer.ratePct} className="border-b border-line">
+                    <td className="py-1.5 pr-3">
+                      <b>{r.offer.name}</b> <span className="text-mute">{r.offer.ratePct}%</span>
+                      {r.offer.amount < result.loan && <span className="block text-[13px] text-brick">한도가 {won(result.loan - r.offer.amount)} 적어요</span>}
+                    </td>
+                    <td className="num py-1.5 pr-3 text-right">{won(r.firstMonthly)}</td>
+                    <td className="num py-1.5 pr-3 text-right">{won(r.interest)}</td>
+                    <td className="num py-1.5 pr-3 text-right">{won(r.offer.upfront + r.prepayFee)}</td>
+                    <td className={`num py-1.5 text-right font-bold ${win ? 'text-ok' : ''}`}>
+                      {won(r.cost)}
+                      {win && <span className="block text-[12px]">가장 적어요</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {rows.length > 1 && best !== null && (
+            <p className="mt-2 text-sm">
+              가장 비싼 견적과 차이는 {years}년 동안 <b className="num">{won(Math.max(...rows.map((r) => r.cost)) - best)}</b>이에요.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
