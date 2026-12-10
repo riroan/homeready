@@ -144,6 +144,8 @@ export function MoneyInput(props: {
   showMissing?: boolean;
   placeholder?: string;
   steps?: number[];
+  /** 증감 버튼을 숨긴다 (칸이 여러 개 이어질 때) */
+  noSteps?: boolean;
   help?: React.ReactNode;
 }) {
   const steps = props.steps ?? [1_000, 10_000];
@@ -182,7 +184,7 @@ export function MoneyInput(props: {
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">만원</span>
       </div>
       {f.missing && <MissingNote id={errId} />}
-      <div className="mt-1 flex flex-wrap justify-end gap-1 print:hidden">
+      {!props.noSteps && <div className="mt-1 flex flex-wrap justify-end gap-1 print:hidden">
         {[
           { d: -steps[0]!, t: `−${formatManwon(steps[0]!)}` },
           { d: steps[0]!, t: `+${formatManwon(steps[0]!)}` },
@@ -203,7 +205,7 @@ export function MoneyInput(props: {
             {b.t}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

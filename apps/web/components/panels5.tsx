@@ -760,9 +760,8 @@ export function FundingPlanPanel({ input, result, saleCash, leaseDeposit }: { in
             ? `${input.region === 'regulated' ? '규제지역 주택이라' : `${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상 주택이라`} 거래 신고 때(계약 후 ${DEAL_RULES.reportDays}일 안) 자금조달계획서를 내야 해요.`
             : `비규제지역 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 미만 주택은 자금조달계획서를 내지 않아도 돼요. 그래도 돈의 출처를 정리해 두면 대출 상담 때 편해요.`}
         </p>
-        <p className="text-sm text-mute">주택담보대출과 기존 집 판 돈은 지금 조건으로 채우고, 남는 부분은 예금으로 봐요.</p>
         {PLAN_FIELDS.map(([k, , label]) => (
-          <MoneyInput key={k} id={`plan-${k}`} label={label} value={v(k)} onChange={(x) => set(k, x)} steps={[500, 1000]} />
+          <MoneyInput key={k} id={`plan-${k}`} label={label} value={v(k)} onChange={(x) => set(k, x)} steps={[500, 1000]} noSteps />
         ))}
       </div>
       <div>
