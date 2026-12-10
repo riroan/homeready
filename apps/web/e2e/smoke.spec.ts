@@ -724,3 +724,25 @@ test('돈 내는 일정: 캘린더 파일(.ics)로 계약·잔금·취득세 기
   expect(text).toMatch(/SUMMARY:취득세 납부 기한 /);
   expect(text).toMatch(/DTSTART;VALUE=DATE:\d{8}/);
 });
+
+test('임장 노트: 본 집을 추가해 항목을 표시하고, 부르는 값으로 계산기를 바꾼다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '임장 노트' }).click();
+  await page.locator('#visit-name').fill('푸른마을 102동');
+  await page.getByRole('button', { name: '노트 추가' }).click();
+  await expect(page.getByRole('button', { name: /푸른마을 102동/ })).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('group', { name: /채광·방향/ }).getByRole('button', { name: '좋음' }).click();
+  await page.getByRole('group', { name: /누수·곰팡이/ }).getByRole('button', { name: '아쉬움' }).click();
+  await expect(page.getByText(/좋음 1 · 아쉬움 1 · 2\/14 확인/)).toBeVisible();
+  await page.locator('input[id^="visit-price-"]').fill('70000');
+  await page.locator('input[id^="visit-price-"]').blur();
+  await page.getByRole('button', { name: '이 값으로 살 수 있나 보기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '푸른마을 102동 7억짜리 집을 살 수 있는지 계산했어요.' })).toBeVisible();
+  // 새로고침해도 남는다
+  await page.reload();
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
+  await page.getByRole('tab', { name: '임장 노트' }).click();
+  await expect(page.getByText(/7억 · 좋음 1 · 아쉬움 1/)).toBeVisible();
+});

@@ -14,7 +14,7 @@ import {
   type RuleSet,
 } from '@homeready/engine';
 import { HOLDING_KEY } from './panels2';
-import { Help, MoneyInput } from './ui';
+import { Help, MoneyInput, field } from './ui';
 
 /* ───────── 한 달 살림 (산 뒤 매달 남는 돈) ───────── */
 const BUDGET_KEY = 'homeready.budget.v1';
@@ -198,6 +198,200 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
         )}
         <p className="mt-3 text-[13px] text-mute">보유세는 1년치를 12로 나눴어요. 재산세는 7월·9월, 종부세는 12월에 한꺼번에 나가요.</p>
       </div>
+    </div>
+  );
+}
+
+/* ───────── 임장 노트 (집 보러 가서 적는 곳) ───────── */
+const VISITS_KEY = 'homeready.visits.v1';
+type Mark = 1 | 0 | -1;
+/** 집 보러 가서 볼 것: [그룹, 항목들] */
+export const VISIT_ITEMS: Array<[string, Array<[string, string]>]> = [
+  ['집 안', [
+    ['light', '채광·방향 (남향, 앞 동과 거리)'],
+    ['leak', '누수·곰팡이 (천장, 베란다, 욕실 실리콘)'],
+    ['water', '수압·온수 (싱크대, 샤워기 동시에 틀기)'],
+    ['noise', '소음 (층간, 도로, 엘리베이터 옆)'],
+    ['layout', '구조·수납 (방 크기, 확장 여부)'],
+    ['repair', '수리할 곳 (샷시, 도배·장판, 주방)'],
+  ]],
+  ['단지·동네', [
+    ['parking', '주차 (세대당 대수, 저녁 시간 빈자리)'],
+    ['transit', '출퇴근 (역·버스까지 실제 걸어 보기)'],
+    ['school', '학교·학원 (초등학교 길 건너는지)'],
+    ['shop', '생활 편의 (마트, 병원, 공원)'],
+    ['mgmt', '관리 상태 (관리비 명세, 장기수선충당금)'],
+  ]],
+  ['서류·거래', [
+    ['registry', '등기부등본 (소유자, 근저당, 압류·가압류)'],
+    ['building', '건축물대장 (위반건축물 여부)'],
+    ['moveout', '세입자·이사 날짜 (잔금일 맞출 수 있는지)'],
+  ]],
+];
+
+interface Visit {
+  id: string;
+  name: string;
+  /** 매매가 (만원, 모르면 null) */
+  price: number | null;
+  memo: string;
+  marks: Record<string, Mark>;
+}
+
+const cleanVisits = (raw: unknown): Visit[] =>
+  Array.isArray(raw)
+    ? raw
+        .filter((v): v is Visit => typeof v === 'object' && v !== null && typeof (v as Visit).id === 'string')
+        .slice(0, 10)
+        .map((v) => ({
+          id: v.id,
+          name: String(v.name ?? '').slice(0, 40),
+          price: typeof v.price === 'number' && v.price > 0 ? v.price : null,
+          memo: String(v.memo ?? '').slice(0, 500),
+          marks: Object.fromEntries(Object.entries(typeof v.marks === 'object' && v.marks ? v.marks : {}).filter(([, m]) => m === 1 || m === 0 || m === -1)) as Record<string, Mark>,
+        }))
+    : [];
+
+export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; onUsePrice: (price: number, name: string) => void }) {
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  useEffect(() => {
+    try {
+      const list = cleanVisits(JSON.parse(localStorage.getItem(VISITS_KEY) ?? '[]'));
+      setVisits(list);
+      setOpen(list[0]?.id ?? null);
+    } catch {
+      /* 무시 */
+    }
+  }, []);
+  const save = (next: Visit[]) => {
+    setVisits(next);
+    try {
+      localStorage.setItem(VISITS_KEY, JSON.stringify(next));
+    } catch {
+      /* 무시 */
+    }
+  };
+  const update = (id: string, patch: Partial<Visit>) => save(visits.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+  const total = VISIT_ITEMS.reduce((n, [, items]) => n + items.length, 0);
+  const score = (v: Visit) => {
+    const ms = Object.values(v.marks);
+    return { good: ms.filter((m) => m === 1).length, bad: ms.filter((m) => m === -1).length, done: ms.length };
+  };
+  return (
+    <div>
+      <form
+        className="mb-4 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (visits.length >= 10) return;
+          const v: Visit = { id: `${Date.now()}`, name: name.trim() || `집 ${visits.length + 1}`, price: null, memo: '', marks: {} };
+          save([...visits, v]);
+          setOpen(v.id);
+          setName('');
+        }}
+      >
+        <div className="min-w-[14em] flex-1">
+          <label htmlFor="visit-name" className="mb-1 block text-sm text-mute">본 집 이름 (단지·동·호)</label>
+          <input id="visit-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 푸른마을 102동 15층" maxLength={40} className={`${field} w-full`} />
+        </div>
+        <button type="submit" disabled={visits.length >= 10} className="min-h-11 rounded-lg bg-ink px-4 font-bold text-stone disabled:opacity-40">
+          노트 추가
+        </button>
+      </form>
+      {visits.length === 0 ? (
+        <p className="text-mute">집을 보러 가면 노트를 추가해 항목마다 좋음·보통·아쉬움을 표시하세요. 여러 집을 본 뒤 나란히 비교할 수 있어요. 이 기기에만 저장돼요.</p>
+      ) : (
+        <ul className="grid gap-3">
+          {visits.map((v) => {
+            const sc = score(v);
+            const isOpen = open === v.id;
+            return (
+              <li key={v.id} className="rounded-xl border border-line">
+                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : v.id)} className="flex min-h-11 w-full flex-wrap items-baseline justify-between gap-x-3 px-3 py-2 text-left">
+                  <b className="min-w-0 break-keep">{v.name}</b>
+                  <span className="num text-sm text-mute">
+                    {v.price ? `${won(v.price)} · ` : ''}좋음 {sc.good} · 아쉬움 {sc.bad} · {sc.done}/{total} 확인
+                  </span>
+                </button>
+                {isOpen && (
+                  <div className="grid gap-4 border-t border-line px-3 py-3">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div className="w-[12em]">
+                        <MoneyInput id={`visit-price-${v.id}`} label="부르는 값" value={v.price} onChange={(p) => update(v.id, { price: p })} onClear={() => update(v.id, { price: null })} steps={[1000, 5000]} />
+                      </div>
+                      {v.price && (
+                        <button type="button" onClick={() => onUsePrice(v.price!, v.name)} className="min-h-11 rounded-lg border border-ink px-3 text-sm font-bold">
+                          이 값으로 살 수 있나 보기
+                        </button>
+                      )}
+                      {v.price && maxPrice !== undefined && maxPrice > 0 && (
+                        <span className={`text-sm ${v.price > maxPrice ? 'text-brick' : 'text-ok'}`}>{v.price > maxPrice ? `최대 매매가보다 ${won(v.price - maxPrice)} 비싸요` : '최대 매매가 안이에요'}</span>
+                      )}
+                    </div>
+                    {VISIT_ITEMS.map(([group, items]) => (
+                      <fieldset key={group}>
+                        <legend className="mb-1 text-sm font-bold">{group}</legend>
+                        <ul className="grid gap-1">
+                          {items.map(([k, label]) => (
+                            <li key={k} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-1">
+                              <span className="min-w-0 flex-1 text-[15px]" id={`vi-${v.id}-${k}`}>{label}</span>
+                              <span className="flex gap-1" role="group" aria-labelledby={`vi-${v.id}-${k}`}>
+                                {(
+                                  [
+                                    [1, '좋음', 'bg-ok text-stone border-ok'],
+                                    [0, '보통', 'bg-ink text-stone border-ink'],
+                                    [-1, '아쉬움', 'bg-brick text-stone border-brick'],
+                                  ] as const
+                                ).map(([m, t, on]) => {
+                                  const pressed = v.marks[k] === m;
+                                  return (
+                                    <button
+                                      key={m}
+                                      type="button"
+                                      aria-pressed={pressed}
+                                      onClick={() => {
+                                        const marks = { ...v.marks };
+                                        if (pressed) delete marks[k];
+                                        else marks[k] = m;
+                                        update(v.id, { marks });
+                                      }}
+                                      className={`min-h-9 rounded-md border px-2.5 text-[13px] ${pressed ? on : 'border-line text-mute'}`}
+                                    >
+                                      {t}
+                                    </button>
+                                  );
+                                })}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </fieldset>
+                    ))}
+                    <div>
+                      <label htmlFor={`visit-memo-${v.id}`} className="mb-1 block text-sm text-mute">메모</label>
+                      <textarea id={`visit-memo-${v.id}`} value={v.memo} maxLength={500} rows={3} onChange={(e) => update(v.id, { memo: e.target.value })} className={`${field} w-full py-2`} placeholder="중개사 이야기, 집주인 사정, 협상 여지 등" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!window.confirm(`'${v.name}' 노트를 지울까요?`)) return;
+                        save(visits.filter((x) => x.id !== v.id));
+                        setOpen(null);
+                      }}
+                      className="justify-self-start text-sm text-mute underline"
+                    >
+                      이 노트 지우기
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {visits.length >= 10 && <p className="mt-2 text-sm text-mute">노트는 10개까지 둘 수 있어요.</p>}
     </div>
   );
 }

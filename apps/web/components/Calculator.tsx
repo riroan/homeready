@@ -28,12 +28,12 @@ import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel,
 import { QuickStart } from './QuickStart';
 import { MarketPanel, PriceHint, scrollToOpenComplexOnReturn } from './MarketPanel';
 import { FundingPanel, GuideSection, RefinancePanel, SubscriptionPanel } from './panels4';
-import { BudgetPanel } from './panels5';
+import { BudgetPanel, VisitNotesPanel } from './panels5';
 import { CashLadder, ChecklistPanel, DEAL_DATES_EVENT, addDealDays, fmtDealDate, loadDealDates, PrepayPanel, ProgressLog, RateShockPanel, ReadinessStrip, RegionComparePanel } from './panels3';
 import { DEFAULT_HOUSEHOLD, DEFAULT_SALE, HoldingPanel, PolicyPanel, RentVsBuyPanel, SalePanel, type Household, type SaleState, singleAgeOf, eulReul } from './panels2';
 
 type Mode = 'forward' | 'reverse';
-type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'budget' | 'rent' | 'savings' | 'checklist' | 'compare' | 'market';
+type Tab = 'levers' | 'policy' | 'funding' | 'subscription' | 'sale' | 'schedule' | 'repay' | 'holding' | 'budget' | 'rent' | 'savings' | 'checklist' | 'visits' | 'compare' | 'market';
 
 interface State {
   input: PurchaseInput;
@@ -107,6 +107,7 @@ const TABS: Array<[Tab, string]> = [
   ['rent', '전월세 vs 매수'],
   ['savings', '저축 로드맵'],
   ['checklist', '매수 절차'],
+  ['visits', '임장 노트'],
   ['compare', '조건 비교'],
 ];
 type Group = 'loan' | 'money' | 'decide' | 'ready';
@@ -114,7 +115,7 @@ const GROUPS: Array<[Group, string, Tab[]]> = [
   ['loan', '대출', ['levers', 'policy', 'repay']],
   ['money', '돈 마련', ['savings', 'funding', 'sale', 'schedule']],
   ['decide', '따져 보기', ['market', 'holding', 'budget', 'rent', 'compare']],
-  ['ready', '살 준비', ['subscription', 'checklist']],
+  ['ready', '살 준비', ['subscription', 'checklist', 'visits']],
 ];
 /** 이보다 싼 최대 매매가는 살 집이 없다고 본다 (규제 수치가 아닌 화면 기준) */
 const MIN_REALISTIC_PRICE = 5_000;
@@ -1085,6 +1086,15 @@ export default function Calculator() {
           )}
           {activeTab === 'subscription' && <SubscriptionPanel knownAge={singleAgeOf(state.household)} />}
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} renting={leaseDeposit > 0} />}
+          {activeTab === 'visits' && (
+            <VisitNotesPanel
+              maxPrice={mode === 'reverse' ? result.price : undefined}
+              onUsePrice={(price, name) => {
+                setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price } }));
+                setToast(`${name} ${won(price)}짜리 집을 살 수 있는지 계산했어요.`, state, showResult);
+              }}
+            />
+          )}
           {activeTab === 'savings' && (
             <>
               <SavingsPanel key={mode} input={effectiveInput} rules={rules} reverse={mode === 'reverse'} />
