@@ -149,8 +149,9 @@ test('규칙 기한이 지나면 2027년 가정으로 계산하고 알린다', a
   await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toHaveCount(0);
 });
 
-test('2026년 12월에는 현행 규칙과 2027년 가정 선택', async ({ page }) => {
+test('2026년 12월에는 현행 규칙과 2027년 가정 선택 (지방에서만)', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-20T10:00:00+09:00'));
+  await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', JSON.stringify({ province: 'other', district: '' })));
   await page.goto('/');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
   await expect(page.getByRole('checkbox', { name: /2027년 가정/ })).toBeVisible();
@@ -285,7 +286,7 @@ test('돌려받을 전세 보증금은 잔금에 보태고 계약금에는 못 �
 test('정책대출: 받을 수 있는 상품은 그 대출로 살 때 현금·월 상환을 보여 준다', async ({ page }) => {
   await openWithExample(page);
   await page.getByRole('tab', { name: '정책대출' }).click();
-  await expect(page.getByText('신혼부부·출산 가구라면 가구 조건을 체크해 보세요')).toBeVisible();
+  await expect(page.getByText('신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요')).toBeVisible();
   await page.getByLabel('2년 안에 출산(입양)').check();
   await page.getByLabel('맞벌이').check();
   await expect(page.getByText('이 대출로 사면 필요한 현금').first()).toBeVisible();

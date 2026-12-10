@@ -91,7 +91,12 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
             <span className="min-w-0">지금 전세·월세로 살고 있어요 (보증금은 잔금에 보태요)</span>
           </label>
           )}
-          {renting && owner !== 'oneHomeDispose' && <MoneyInput id="qs-lease" label="돌려받을 보증금" value={lease} onChange={setLease} />}
+          {renting && owner !== 'oneHomeDispose' && (
+            <div>
+              <MoneyInput id="qs-lease" label="돌려받을 보증금" value={lease} onChange={setLease} />
+              <p className="mt-1 text-[13px] text-mute">전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</p>
+            </div>
+          )}
         </div>
         <MoneyInput id="qs-income" label="④ 연소득 (세전, 부부 합산 가능)" value={income} onChange={setIncome} steps={[500, 1_000]} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

@@ -77,7 +77,7 @@ export function FundingPanel({ input, result, onApply }: { input: PurchaseInput;
           value={prior}
           onChange={setPrior}
           steps={[1_000, 5_000]}
-          help={<Help term="10년 합산">증여재산공제(성인 자녀 5천만)는 10년 동안 부모님 두 분이 준 돈을 합쳐서 한 번만 적용돼요.</Help>}
+          help={<Help term="10년 합산">증여재산공제(성인 자녀 5천만)는 10년 동안 부모님 두 분이 준 돈을 합쳐서 한 번만 적용돼요. 부부는 각자 자기 부모님에게 따로 5천만씩 공제받을 수 있어요.</Help>}
         />
         {loanPart > 0 && (
           <NumberInput

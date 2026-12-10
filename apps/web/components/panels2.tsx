@@ -115,7 +115,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           ) : (
             <>
               지금 조건으로는 받을 수 있는 정책대출이 없어요.
-              {!newlywed && !newborn && !dualIncome ? ' 신혼부부·출산 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요.'}
+              {!newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 해당하지 않으면 위 결과(일반 주담대)를 기준으로 보세요.'}
             </>
           )}
         </p>

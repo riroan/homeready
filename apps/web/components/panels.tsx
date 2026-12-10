@@ -78,7 +78,7 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
           const lower = i > 0 ? rules.capTiers[i - 1] : undefined;
           return lower && lower[0] !== null ? ` 집값을 ${won(lower[0])} 이하로 낮추면 총액 한도가 ${won(lower[1])}로 커져요.` : null;
         })()}
-        {result.binding === 'ltv' && ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법이에요.'}
+        {result.binding === 'ltv' && (result.cashGap >= 0 ? ' 지금 현금으로 이 집을 살 수 있어 대출을 더 늘릴 필요는 없어요.' : ' LTV는 집값에 비례하므로 현금을 더 모으는 것이 유일한 방법이에요.')}
         {result.binding === 'budget' && ' 직접 정한 월 상환 상한을 높이거나 비워 두면 규제 한도까지 볼 수 있어요.'}
       </p>
     );
@@ -205,7 +205,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
                   {st.fromLoan > 0 && ` + 대출 ${won(st.fromLoan)}`} · 누적 현금 {won(st.cashUsedToDate)}
                 </p>
                 {st.id === 'balance' && contract && rulesEnd && isoDate(addDealDays(contract, st.day)) > rulesEnd && (
-                  <p className="text-[13px] text-warn">잔금일엔 지금 계산한 규칙({rulesLabel})이 끝나요. 대출 심사는 그때 규칙을 따르니 위에서 다음 해 가정도 켜 보세요.</p>
+                  <p className="text-[13px] text-warn">잔금일은 새 규제 기간에 들어가요. 지금 계산은 {rulesLabel} 기준이고, 대출 심사는 잔금 무렵 규칙을 따라요.</p>
                 )}
                 {st.id === 'balance' && lateCash > 0 && <p className="mt-0.5 text-sm text-ok">이날 돌려받는 보증금 {won(lateCash)}을 보태요.</p>}
                 {short && (
@@ -451,6 +451,7 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
     ['최대 대출', (x) => <span className={x.r.loan === bestLoan && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.loan)}</span>],
     ['결정 요인', (x) => (x.r.loan <= 0 ? '대출 불가' : LIMIT_NAME[x.r.binding])],
     ['필요한 현금', (x) => <span className={x.r.cashNeeded === bestCash && rows.length > 1 ? 'font-bold text-brick' : ''}>{won(x.r.cashNeeded)}</span>],
+    ['보유 현금', (x) => won(x.s.input.cash)],
     ['현금 여유·부족', (x) => (x.r.cashGap >= 0 ? `+${won(x.r.cashGap)}` : `−${won(-x.r.cashGap)}`)],
     ['월 상환액', (x) => won(x.r.monthlyPayment)],
     ['준비 단계', (x) => { const rd = readiness(x.s.input, x.r); return `${rd.stage}/5 ${rd.title}`; }],
@@ -480,7 +481,11 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-sm">
-            {rows.length > 1 && <caption className="caption-bottom pt-2 text-left text-[13px] text-mute sm:hidden">옆으로 밀면 다른 조건도 보여요 →</caption>}
+            {rows.length > 1 && (
+              <caption className="caption-bottom pt-2 text-left text-[13px] text-mute">
+                빨간 굵은 글씨는 조건 중 가장 유리한 값이에요.<span className="sm:hidden"> 옆으로 밀면 다른 조건도 보여요 →</span>
+              </caption>
+            )}
             <thead>
               <tr className="border-b-2 border-ink text-left">
                 <th className="w-[8.5em] py-2 text-[13px] font-bold text-mute">항목</th>

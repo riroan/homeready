@@ -553,7 +553,7 @@ export default function Calculator() {
             <p className="rounded-lg bg-warn/10 px-3 py-2 text-[13px] text-ink sm:col-span-2" role="note">
               2027년 규제가 아직 앱에 반영되지 않아 지방 주담대 스트레스 금리 유예가 끝났다고 가정해 계산해요.
             </p>
-          ) : (
+          ) : input.region === 'local' && (
             <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={scenario2027} onChange={(e) => setState((s) => ({ ...s, scenario2027: e.target.checked }))} />
               2027년 가정: 지방 주담대 유예 종료 (스트레스 0.75% → 1.5%)
