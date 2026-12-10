@@ -22,6 +22,7 @@ import {
   type RuleSet,
 } from '@homeready/engine';
 import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
+import { downloadIcs, type DayEvent } from './ics';
 import { RATE_TYPE_NAME, addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
 
 // 보유세는 6월 1일 소유자에게 매긴다: 5월 중순~6월 1일 잔금이면 알려 준다
@@ -316,6 +317,23 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
             <b>이 일정대로면 현금이 최대 {won(maxNeed)} 모자라요.</b>{' '}
             {buyFirst ? '먼저 사면 판 돈이 아직 없어요. 기존 집을 새 집 잔금 전에 팔거나(잔금일 맞추기) 그만큼 브리지(일시) 대출을 따로 알아봐야 해요.' : '계약금 비율·잔금일을 바꾸거나 매매가를 낮춰 보세요.'}
           </p>
+        )}
+        {contract && (
+          <button
+            type="button"
+            onClick={() => {
+              const ev: DayEvent[] = s.steps.map((st) => ({
+                date: isoDate(addDealDays(contract, st.day)),
+                title: `${st.id === 'tax' ? '취득세 납부 기한' : st.label} ${won(st.amount)}`,
+                description: `내 현금 ${won(st.fromCash)}${st.fromLoan > 0 ? ` + 대출 ${won(st.fromLoan)}` : ''}. ${st.note}`,
+              }));
+              if (lease && !lease.implicitEnd && lease.daysToNotice >= 0) ev.push({ date: lease.noticeBy, title: '집주인에게 나간다고 알리기 (통지 기한)', description: `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 알려야 묵시적 갱신을 막을 수 있어요.` });
+              downloadIcs('homeready-schedule.ics', ev);
+            }}
+            className="mt-4 min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink print:hidden"
+          >
+            캘린더에 일정 넣기 (.ics)
+          </button>
         )}
         {!s.firstShortfall && maxNeed === 0 && <p className="mt-4 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">모든 단계를 지금 현금으로 낼 수 있어요. 잔금 후 {won(cashAtBalance - s.steps.at(-1)!.cashUsedToDate)}이 남아요.</p>}
       </div>

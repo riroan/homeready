@@ -706,3 +706,18 @@ test('한 달 살림: 연소득으로 실수령을 어림하고, 생활비를 �
   await page.locator('#take-home').blur();
   await expect(page.getByRole('button', { name: /연소득으로 어림한 .+으로 되돌리기/ })).toBeVisible();
 });
+
+test('돈 내는 일정: 캘린더 파일(.ics)로 계약·잔금·취득세 기한을 내보낸다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '캘린더에 일정 넣기 (.ics)' }).click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.ics$/);
+  const fs = await import('node:fs');
+  const text = fs.readFileSync((await dl.path())!, 'utf8');
+  expect(text).toContain('BEGIN:VCALENDAR');
+  expect(text).toMatch(/SUMMARY:계약금 /);
+  expect(text).toMatch(/SUMMARY:잔금 /);
+  expect(text).toMatch(/SUMMARY:취득세 납부 기한 /);
+  expect(text).toMatch(/DTSTART;VALUE=DATE:\d{8}/);
+});
