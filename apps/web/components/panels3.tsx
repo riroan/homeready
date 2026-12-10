@@ -521,15 +521,15 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
       </h2>
       {extraNote && <p className="mt-0.5 text-[13px] text-mute">{extraNote}</p>}
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[19rem] text-sm">
+        <table className="w-full text-sm">
           <caption className="sr-only">{extraNote ? '현금 합계' : '보유 현금'}별 최대 매매가, 대출, 월 상환과 대출 한도를 정한 규칙</caption>
           <thead>
             <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
               <th scope="col" className="py-1 font-normal">{extraNote ? '현금 합계' : '보유 현금'}</th>
-              <th scope="col" className="py-1 text-right font-normal">최대 매매가</th>
-              <th scope="col" className="py-1 text-right font-normal">대출</th>
-              <th scope="col" className="hidden py-1 text-right font-normal sm:table-cell">월 상환</th>
-              <th scope="col" className="py-1 pl-2 text-right font-normal">한도</th>
+              <th scope="col" className="py-1 pl-3 text-right font-normal">최대 매매가</th>
+              <th scope="col" className="hidden py-1 pl-3 text-right font-normal min-[420px]:table-cell">대출</th>
+              <th scope="col" className="hidden py-1 pl-3 text-right font-normal sm:table-cell">월 상환</th>
+              <th scope="col" className="py-1 pl-3 text-right font-normal">한도</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -537,17 +537,27 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
               <tr key={r.cash} className={r.current ? 'bg-brick-soft font-bold' : ''} aria-current={r.current ? 'true' : undefined}>
                 <th scope="row" className="num py-2 pl-1 text-left font-[inherit]">
                   {won(r.cash)}
-                  {r.current && <span className="ml-1 text-[12px] text-brick">지금</span>}
+                  {r.current && <span className="block text-[12px] text-brick sm:ml-1 sm:inline">지금</span>}
                 </th>
-                <td className="num py-2 text-right">{r.price > 0 ? won(r.price) : '—'}</td>
-                <td className="num py-2 text-right">{r.loan > 0 ? won(r.loan) : '—'}</td>
-                <td className="num hidden py-2 text-right sm:table-cell">{r.monthlyPayment > 0 ? won(r.monthlyPayment) : '—'}</td>
-                <td className="py-2 pl-2 pr-1 text-right text-[13px]">{r.loan > 0 ? BIND_NAME[r.binding] : '—'}</td>
+                <td className="num py-2 pl-3 text-right">{r.price > 0 ? won(r.price) : '—'}</td>
+                <td className="num hidden py-2 pl-3 text-right min-[420px]:table-cell">{r.loan > 0 ? won(r.loan) : '—'}</td>
+                <td className="num hidden py-2 pl-3 text-right sm:table-cell">{r.monthlyPayment > 0 ? won(r.monthlyPayment) : '—'}</td>
+                <td className="py-2 pl-3 pr-1 text-right text-[13px]">{r.loan > 0 ? BIND_NAME[r.binding] : '—'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {(() => {
+        // 모든 단계에서 대출이 같으면 현금이 느는 만큼(세금 몫을 빼고)만 집값이 오른다
+        const lent = rows.filter((r) => r.loan > 0);
+        if (lent.length < 2 || lent.some((r) => r.loan !== lent[0]!.loan)) return null;
+        return (
+          <p className="mt-2 text-[13px] text-mute">
+            이 구간에서는 대출이 {won(lent[0]!.loan)}으로 같아요 ({BIND_NAME[lent[0]!.binding]} 한도). 현금을 더 모으면 세금·중개보수 몫을 빼고 그만큼만 집값이 올라요.
+          </p>
+        );
+      })()}
     </section>
   );
 }

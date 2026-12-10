@@ -503,6 +503,8 @@ test('보유 현금별 집값: 지금 현금 줄을 표시하고 현금이 늘�
   await expect(now).toContainText('3억 5,000만');
   await expect(now).toContainText('지금');
   await expect(box.locator('tbody tr')).toHaveCount(7);
+  // 예시 조건은 어느 단계든 DSR이 한도라 대출이 같다는 설명이 붙는다
+  await expect(box).toContainText('이 구간에서는 대출이 3억 7,700만으로 같아요 (DSR 한도)');
 });
 
 test('첫 방문: 아무것도 안 하고 새로고침하면 빠른 시작이 다시 나온다', async ({ page }) => {
