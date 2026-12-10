@@ -449,7 +449,7 @@ export default function Calculator() {
   const blocked = missingFields.length > 0;
   const req = (k: ReqField) => ({ required: true, onClear: () => setBlank((b) => ({ ...b, [k]: true })) });
   // 지금 조건으로 받을 수 있는 정책대출이 하나라도 있으면 준비 단계에서 정책대출로 안내한다
-  const policyAny = checkPolicyLoans({
+  const policyInput = {
     owner: input.owner,
     region: input.region,
     price: effectiveInput.price,
@@ -460,7 +460,9 @@ export default function Calculator() {
     netAssets: state.household.netAssets ?? Math.max(0, input.cash),
     areaM2: input.over85 ? 85.01 : undefined,
     singleAge: singleAgeOf(state.household),
-  }).some((c) => c.eligible);
+  };
+  const policyChecks = checkPolicyLoans(policyInput);
+  const policyAny = policyChecks.some((c) => c.eligible);
 
   const set = <K extends keyof PurchaseInput>(key: K, value: PurchaseInput[K]) => {
     // 같은 값을 다시 넣어도 빈칸 표시를 푼다 (값이 바뀌면 위에서 푼다)
@@ -514,6 +516,13 @@ export default function Calculator() {
     for (const c of priceCliffs(input, rules).slice(0, 2)) {
       const what = [c.loanJump > 1 && `대출 한도가 ${won(c.loanJump)} 늘고`, c.costJump > 1 && `취득세·중개보수 등이 ${won(c.costJump)} 줄어`].filter(Boolean).join(' ');
       notes.push({ tone: 'tip', text: `협상 포인트: ${won(c.drop)} 낮춰 ${won(c.price)}${c.price % 10_000 === 9_999 ? ' (경계 바로 아래)' : ' 이하'}로 맞추면 ${what} 필요한 현금이 ${won(c.cashSaved)} 줄어요.` });
+    }
+  // 집값 상한만 조금 넘어 못 받는 정책대출: 그 값으로 맞추면 대상이 되는지
+  if (mode === 'forward' && input.price > 0)
+    for (const c of policyChecks) {
+      if (c.eligible || c.priceLimit >= input.price || c.priceLimit < input.price * 0.9) continue;
+      const atLimit = checkPolicyLoans({ ...policyInput, price: c.priceLimit }).find((x) => x.product.id === c.product.id);
+      if (atLimit?.eligible) notes.push({ tone: 'tip', text: `협상 포인트: ${won(input.price - c.priceLimit)} 낮춰 ${won(c.priceLimit)} 이하로 맞추면 ${c.product.name} 대상이 돼요. '정책대출' 탭에서 조건을 확인하세요.` });
     }
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 

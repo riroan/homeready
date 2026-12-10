@@ -840,3 +840,12 @@ test('임장 노트: 부르는 값이 경계 바로 위면 협상 포인트를 �
   await page.locator('input[id^="visit-price-"]').blur();
   await expect(page.getByText(/협상 포인트: 501만 깎아 8억 9,999만 \(경계 바로 아래\)로 맞추면/)).toBeVisible();
 });
+
+test('협상 포인트: 정책대출 집값 상한을 조금 넘으면 그 값으로 맞추라고 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('button', { name: '이 집 살 수 있나', exact: true }).click();
+  await page.locator('#income').fill('6000');
+  await page.locator('#price').fill('62000');
+  await page.locator('#price').blur();
+  await expect(page.getByText(/협상 포인트: 2,000만 낮춰 6억 이하로 맞추면 보금자리론 대상이 돼요/)).toBeVisible();
+});
