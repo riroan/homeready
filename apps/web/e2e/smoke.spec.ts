@@ -667,3 +667,14 @@ test('조건 비교: 같은 이름은 번호로 구분, 다른 입력은 줄로,
   await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
   await expect(del).toHaveCount(2);
 });
+
+test('저축 로드맵: 얼마짜리까지 되나 모드에서는 목표 집값을 따로 넣는다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('button', { name: '얼마짜리까지 되나' }).click();
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '저축 로드맵' }).click();
+  await expect(page.locator('#target-price')).toBeVisible();
+  // 기본 목표는 지금 최대보다 비싸서 '지금 바로'가 아니라 달성 시점이 나온다
+  await expect(page.getByText('목표 달성 시점')).toBeVisible();
+  await expect(page.getByText(/집은 지금 바로 살 수 있어요/)).toHaveCount(0);
+});

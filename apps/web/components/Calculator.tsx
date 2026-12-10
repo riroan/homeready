@@ -1068,7 +1068,7 @@ export default function Calculator() {
           {activeTab === 'checklist' && <ChecklistPanel input={effectiveInput} renting={leaseDeposit > 0} />}
           {activeTab === 'savings' && (
             <>
-              <SavingsPanel input={effectiveInput} rules={rules} />
+              <SavingsPanel key={mode} input={effectiveInput} rules={rules} reverse={mode === 'reverse'} />
               <ProgressLog cash={input.cash} needed={result.cashNeeded} stage={ready.stage} />
             </>
           )}

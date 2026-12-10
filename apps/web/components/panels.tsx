@@ -426,7 +426,11 @@ export function RepaymentPanel({ input, result }: { input: PurchaseInput; result
 }
 
 /* ───────── 저축 로드맵 ───────── */
-export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: RuleSet }) {
+/** reverse: '얼마짜리까지 되나' 결과라 집값이 곧 지금 살 수 있는 값이다 → 목표 집값을 따로 받는다 */
+export function SavingsPanel({ input: base, rules, reverse = false }: { input: PurchaseInput; rules: RuleSet; reverse?: boolean }) {
+  // 기본 목표: 지금 최대 매매가보다 30% 비싼 집 (1,000만 단위 올림)
+  const [target, setTarget] = useState(() => Math.ceil((base.price * 1.3) / 1000) * 1000);
+  const input = reverse ? { ...base, price: target } : base;
   // 기본값: 세전 월소득의 30% (10만 단위)
   const [monthly, setMonthly] = useState(() => Math.max(50, Math.round((input.annualIncome / 12) * 0.3 / 10) * 10));
   const [ret, setRet] = useState(3);
@@ -445,6 +449,16 @@ export function SavingsPanel({ input, rules }: { input: PurchaseInput; rules: Ru
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
+        {reverse && (
+          <MoneyInput
+            id="target-price"
+            label="목표 집값"
+            value={target}
+            onChange={setTarget}
+            steps={[1000, 5000]}
+            help={<Help term="목표 집값">지금 살 수 있는 최대 매매가는 {won(base.price)}이에요. 더 비싼 집을 사려면 언제까지 모아야 하는지 봐요.</Help>}
+          />
+        )}
         <div>
           <MoneyInput id="monthly" label="매달 모으는 돈" value={monthly} onChange={setMonthly} steps={[50, 100]} />
           {input.annualIncome > 0 && (
