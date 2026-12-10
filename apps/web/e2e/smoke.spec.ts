@@ -223,6 +223,11 @@ test('얼마짜리까지 모드: 현금이 너무 적어 0원이면 대출 불�
   // 0원짜리 집을 두고 '준비 완료'·'살 수 있어요'라고 하지 않는다
   await expect(page.getByText(/준비 점검 \d가지 중/)).toHaveCount(0);
   await expect(page.getByText('지금 현금으로는 살 수 있는 집값이 나오지 않아 이 도구는 계산하지 않아요.', { exact: false })).toBeVisible();
+  // 몇백만 원이면 0원은 아니어도 살 집이 없으니 같은 안내를 한다
+  await page.locator('#cash').fill('300');
+  await page.locator('#income').focus();
+  await expect(page.getByText('5,000만원짜리 집도 사기 어려운 현금이에요.')).toBeVisible();
+  await expect(page.getByText(/준비 점검 \d가지 중/)).toHaveCount(0);
 });
 
 test('얼마짜리까지 모드: 준비 단계가 최대 매매가 기준임을 알리고, 이 집 모드로 바꾼다', async ({ page }) => {

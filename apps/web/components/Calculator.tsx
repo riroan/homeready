@@ -114,6 +114,8 @@ const GROUPS: Array<[Group, string, Tab[]]> = [
   ['decide', '따져 보기', ['market', 'holding', 'rent', 'compare']],
   ['ready', '살 준비', ['subscription', 'checklist']],
 ];
+/** 이보다 싼 최대 매매가는 살 집이 없다고 본다 (규제 수치가 아닌 화면 기준) */
+const MIN_REALISTIC_PRICE = 5_000;
 /** 집값(역산 결과)에 기대는 도구 */
 const PRICE_TABS: Tab[] = ['levers', 'policy', 'funding', 'repay', 'schedule', 'holding', 'rent', 'savings'];
 const groupOf = (t: Tab): Group => GROUPS.find(([, , ts]) => ts.includes(t))![0];
@@ -343,7 +345,8 @@ export default function Calculator() {
     return maxAffordablePrice(rest, rules).price;
   }, [input, mode, rules, result.price]);
   // 역산에서 매매가가 0이면 대출 규제가 아니라 현금이 취득세·부대비용에도 못 미치는 것이다
-  const cashTooLow = mode === 'reverse' && result.price <= 0 && result.ltvPct > 0;
+  // 역산 매매가가 현실적인 집값(5천만)에 못 미치면 대출 규제가 아니라 현금이 모자란 것이다 (0원이면 계약금·취득세에도 못 미침)
+  const cashTooLow = mode === 'reverse' && result.price < MIN_REALISTIC_PRICE;
   const badge = cashTooLow ? '현금 부족' : result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`;
   // '돈 내는 일정'에 넣은 계약일·잔금까지 일수·전월세 만기로, 잔금일에 보증금을 못 받는지 본다
   const [dealDates, setDealDates] = useState<ReturnType<typeof loadDealDates> | null>(null);
@@ -705,7 +708,9 @@ export default function Calculator() {
                 {mode === 'reverse' && ` · 이때 대출 ${won(result.loan)}`}
               </p>
               {cashTooLow && (
-                <p className="mt-1 text-sm font-bold text-brick">대출을 받아도 계약금·취득세 같은 현금 몫이 모자라요. 보유 현금을 넣었는지 확인해 보세요.</p>
+                <p className="mt-1 text-sm font-bold text-brick">
+                  {result.price > 0 ? `${won(MIN_REALISTIC_PRICE)}원짜리 집도 사기 어려운 현금이에요.` : '대출을 받아도 계약금·취득세 같은 현금 몫이 모자라요.'} 보유 현금을 넣었는지 확인해 보세요.
+                </p>
               )}
               {mode === 'reverse' && result.price > 0 && (province === 'seoul' || province === 'gyeonggi') && (
                 <button
