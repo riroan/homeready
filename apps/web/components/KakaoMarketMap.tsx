@@ -114,8 +114,10 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   /** '구로 가기' 목록 (구 단계 응답 그대로) */
   const [gus, setGus] = useState<Item[]>([]);
-  const latest = useRef({ type, maxPrice });
-  latest.current = { type, maxPrice };
+  /** 살 수 있는 곳만 (계산기 조건이 있을 때) */
+  const [onlyFits, setOnlyFits] = useState(false);
+  const latest = useRef({ type, maxPrice, onlyFits });
+  latest.current = { type, maxPrice, onlyFits: onlyFits && maxPrice > 0 };
   const refresh = useRef<() => void>(() => {});
   const onSdkErrorRef = useRef(onSdkError);
   onSdkErrorRef.current = onSdkError;
@@ -199,12 +201,17 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                   () => {},
                 );
               }
+              const priceOf = (it: Item) => (lv === 'complex' ? it.lastPrice : it.medianPrice);
+              const fitsMax = (it: Item) => latest.current.maxPrice > 0 && priceOf(it) != null && priceOf(it)! <= latest.current.maxPrice;
+              const shown = latest.current.onlyFits ? d.items.filter(fitsMax) : d.items;
+              if (d.items.length > 0 && shown.length === 0)
+                setNote(lv === 'complex' ? '이 화면에는 최대 매매가 안의 단지가 없어요. 지도를 옮기거나 축소해 보세요.' : '최대 매매가 안인 곳이 이 화면에 없어요.');
               for (const o of overlays.current) o.setMap(null);
-              overlays.current = d.items.map((it) => {
+              overlays.current = shown.map((it) => {
                 const el = document.createElement('button');
                 el.type = 'button';
-                const price = lv === 'complex' ? it.lastPrice : it.medianPrice;
-                const fits = latest.current.maxPrice > 0 && price != null && price <= latest.current.maxPrice;
+                const price = priceOf(it);
+                const fits = fitsMax(it);
                 el.className = `hr-pin ${lv} ${fits ? 'fits' : ''}`;
                 el.innerHTML = '';
                 const nm = document.createElement('span');
@@ -251,7 +258,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   // 집 종류·최대 매매가가 바뀌면 다시 그린다 (자료는 캐시에서)
   useEffect(() => {
     refresh.current();
-  }, [type, maxPrice]);
+  }, [type, maxPrice, onlyFits]);
 
   return (
     <div>
@@ -284,6 +291,12 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
             )
           )}
         </form>
+      )}
+      {maxPrice > 0 && state === 'ok' && (
+        <label className="mb-2 flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} className="h-5 w-5 accent-[var(--color-ok)]" />
+          살 수 있는 곳만 보기 <span className="num text-mute">({won(maxPrice)} 이하)</span>
+        </label>
       )}
       <div className="relative">
         <div ref={box} className={`w-full overflow-hidden rounded-xl border border-line ${tall ? 'h-[max(420px,calc(100dvh-300px))]' : 'h-[420px] sm:h-[520px]'}`} aria-label="실거래 가격 지도" role="region" />

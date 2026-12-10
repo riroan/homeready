@@ -101,6 +101,13 @@ test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 �
   await page.getByRole('button', { name: /^역삼동/ }).click();
   await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
   await expect(page.getByRole('dialog', { name: '가단지 최근 거래' }).getByText(/내 최대 매매가(보다 .+ 비싸요| 안이에요)/)).toBeVisible();
+  // 살 수 있는 곳만: 강남구(중위 25억)는 최대 매매가를 넘어 숨는다
+  await page.getByRole('button', { name: '← 구 전체 보기' }).click();
+  await page.getByRole('checkbox', { name: /살 수 있는 곳만 보기/ }).check();
+  await expect(page.getByRole('button', { name: /^강남구/ })).toBeHidden();
+  await expect(page.getByText('최대 매매가 안인 곳이 이 화면에 없어요.')).toBeVisible();
+  await page.getByRole('checkbox', { name: /살 수 있는 곳만 보기/ }).uncheck();
+  await expect(page.getByRole('button', { name: /^강남구/ })).toBeVisible();
 });
 
 test('시세 지도: 계산기에 다녀와도 보던 확대 단계로 돌아온다', async ({ page }) => {
