@@ -54,6 +54,8 @@ export interface TaxRules {
     deduction: number;
     /** 실거주 1주택 기본공제 (없으면 deduction과 같음) */
     residentDeduction?: number;
+    /** 1세대 1주택 과세 기준선: 공시가격이 이 이하면 거주 여부와 관계없이 종부세가 없다 (없으면 공제액이 곧 기준선) */
+    taxThreshold?: number;
     fairRatioPct: number;
     brackets: Bracket[];
     /** 농어촌특별세 (종부세의 %) */
@@ -151,6 +153,8 @@ export const TAX_2027_PROVISIONAL: TaxRules = {
     ...TAX_2026.comprehensive,
     deduction: 120_000,
     residentDeduction: 140_000,
+    // 비거주도 공시 14억 이하는 비과세, 넘으면 12억을 빼고 과세 (본회의 가결 보도 다수, 조문 대조 전)
+    taxThreshold: 140_000,
     fairRatioPct: 70,
     brackets: [
       { upTo: 30_000, ratePct: 0.5 },
@@ -163,5 +167,5 @@ export const TAX_2027_PROVISIONAL: TaxRules = {
     ],
   },
   provisional: true,
-  verify: [...TAX_2026.verify, 'comprehensive.residentDeduction', 'comprehensive.fairRatioPct'],
+  verify: [...TAX_2026.verify, 'comprehensive.residentDeduction', 'comprehensive.taxThreshold', 'comprehensive.fairRatioPct'],
 };

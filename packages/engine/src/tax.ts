@@ -142,7 +142,7 @@ export function holdingTax(price: number, assessedRatioPct?: number, rules: TaxR
 
   const c = rules.comprehensive;
   const deduction = opts.resident ? (c.residentDeduction ?? c.deduction) : c.deduction;
-  const cBase = Math.max(0, ((assessed - deduction) * c.fairRatioPct) / 100);
+  const cBase = c.taxThreshold !== undefined && assessed <= c.taxThreshold ? 0 : Math.max(0, ((assessed - deduction) * c.fairRatioPct) / 100);
   // 재산세 중복분 공제 (종부세법 시행령 4조의2): 재산세 × (종부세 과표 × 재산세 공정시장가액비율 × 재산세 표준세율) ÷ 표준세율 재산세.
   // 종부세가 붙는 공시 12억 초과는 특례세율이 없어 재산세가 곧 표준세율 재산세이고, 과표가 맨 위 구간이라 그 세율을 쓴다.
   const topRate = p.standard[p.standard.length - 1]!.ratePct;

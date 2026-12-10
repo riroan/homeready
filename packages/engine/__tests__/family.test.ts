@@ -109,6 +109,19 @@ describe('2027 종부세 가정', () => {
     // 150 + 210 + 4.92억 × 1.3% = 999.6, 재산세 중복분 10.92억 × 45% × 0.4% = 196.56
     expect(r.comprehensive.gross).toBeCloseTo(999.6 - 196.56, 6);
   });
+  test('비거주도 공시 14억 이하면 종부세 없음, 넘으면 12억을 빼고 과세', () => {
+    // 공시 13억 (시세 ÷ 69%)
+    const under = holdingTax(130_000 / 0.69, 69, TAX_2027_PROVISIONAL, { resident: false });
+    expect(under.comprehensive.base).toBe(0);
+    expect(under.comprehensive.total).toBe(0);
+    // 공시 16억: 비거주 (16 − 12)억 × 70%, 실거주 (16 − 14)억 × 70%
+    const over = holdingTax(160_000 / 0.69, 69, TAX_2027_PROVISIONAL, { resident: false });
+    expect(over.comprehensive.base).toBeCloseTo(40_000 * 0.7, 6);
+    expect(holdingTax(160_000 / 0.69, 69, TAX_2027_PROVISIONAL, { resident: true }).comprehensive.base).toBeCloseTo(20_000 * 0.7, 6);
+  });
+  test('2026 규칙은 기준선이 따로 없어 비거주 공시 13억도 12억 넘는 만큼 과세', () => {
+    expect(holdingTax(130_000 / 0.69, 69, undefined, { resident: false }).comprehensive.base).toBeGreaterThan(0);
+  });
   test('2026 규칙은 실거주여도 12억', () => {
     expect(holdingTax(250_000, 69, undefined, { resident: true }).comprehensive.deduction).toBe(120_000);
   });
