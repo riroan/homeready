@@ -724,7 +724,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 type="button"
                 aria-pressed={houseType === k}
                 onClick={() => { setHouseType(k); setFocus(null); }}
-                className={`min-h-10 rounded-md px-3 text-sm ${houseType === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                className={`min-h-10 rounded-md px-2 text-sm sm:px-3 ${houseType === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
               >
                 {label}
               </button>
@@ -738,7 +738,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                   type="button"
                   aria-pressed={view === k}
                   onClick={() => setView(k)}
-                  className={`min-h-10 rounded-md px-3 text-sm ${view === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                  className={`min-h-10 rounded-md px-2 text-sm sm:px-3 ${view === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
                 >
                   {label}
                 </button>
@@ -753,7 +753,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
                 type="button"
                 aria-pressed={area === k}
                 onClick={() => { setArea(k); setAllRanks(false); }}
-                className={`min-h-10 rounded-md px-3 text-sm ${area === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
+                className={`min-h-10 rounded-md px-2 text-sm sm:px-3 ${area === k ? 'bg-panel font-bold shadow-sm' : 'text-mute hover:text-ink'}`}
               >
                 {label}
               </button>

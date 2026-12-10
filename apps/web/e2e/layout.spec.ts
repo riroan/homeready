@@ -50,3 +50,17 @@ test('좁은 화면(320px)에서 모든 탭이 가로로 넘치지 않는다', a
   }
   expect(problems).toEqual([]);
 });
+
+test('실거래가 탭: 좁은 휴대폰(320px)에서도 집 종류·지도 종류 토글이 한 줄', async ({ page }) => {
+  await page.route('**/api/market/status', (r) => r.fulfill({ json: { available: true, kakaoJsKey: 'test' } }));
+  await page.route('https://dapi.kakao.com/**', (r) => r.fulfill({ contentType: 'application/javascript', body: '' }));
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => { if (!localStorage.getItem('homeready.calculator.v2')) localStorage.setItem('homeready.calculator.v2', '{}'); });
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '따져 보기' }).click();
+  await page.getByRole('tab', { name: '실거래가' }).click();
+  const a = (await page.getByRole('group', { name: '주택 종류' }).boundingBox())!;
+  const b = (await page.getByRole('group', { name: '지도 종류' }).boundingBox())!;
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+});
