@@ -118,6 +118,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const [gus, setGus] = useState<Item[]>([]);
   /** 살 수 있는 곳만 (계산기 조건이 있을 때) */
   const [onlyFits, setOnlyFits] = useState(false);
+  // 탭을 오가도 기억한다
+  useEffect(() => setOnlyFits(sessionStorage.getItem('homeready.map.onlyFits') === '1'), []);
   const latest = useRef({ type, maxPrice, onlyFits });
   latest.current = { type, maxPrice, onlyFits: onlyFits && maxPrice > 0 };
   const refresh = useRef<() => void>(() => {});
@@ -308,7 +310,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
       )}
       {maxPrice > 0 && state === 'ok' && (
         <label className="mb-2 flex min-h-11 flex-none cursor-pointer items-center gap-2 text-sm" title={`${won(maxPrice)} 이하`}>
-          <input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} className="h-5 w-5 accent-[var(--color-ok)]" />
+          <input type="checkbox" checked={onlyFits} onChange={(e) => { setOnlyFits(e.target.checked); sessionStorage.setItem('homeready.map.onlyFits', e.target.checked ? '1' : '0'); }} className="h-5 w-5 accent-[var(--color-ok)]" />
           살 수 있는 곳만
         </label>
       )}

@@ -108,6 +108,9 @@ test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 �
   await page.getByRole('checkbox', { name: '살 수 있는 곳만' }).check();
   await expect(page.getByRole('button', { name: /^강남구/ })).toBeHidden();
   await expect(page.getByText('최대 매매가 안인 곳이 이 화면에 없어요.')).toBeVisible();
+  // 다시 들어와도 켜진 채로
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: '살 수 있는 곳만' })).toBeChecked();
   await page.getByRole('checkbox', { name: '살 수 있는 곳만' }).uncheck();
   await expect(page.getByRole('button', { name: /^강남구/ })).toBeVisible();
 });
