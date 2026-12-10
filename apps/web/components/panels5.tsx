@@ -336,7 +336,11 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
                         <ul className="grid gap-1">
                           {items.map(([k, label]) => (
                             <li key={k} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-1">
-                              <span className="min-w-0 flex-1 text-[15px]" id={`vi-${v.id}-${k}`}>{label}</span>
+                              <span className="min-w-[11em] flex-1 text-[15px]" id={`vi-${v.id}-${k}`}>
+                                {/* 괄호 속 볼 점은 작게: 좁은 화면에서 이름이 한 글자씩 쪼개지지 않게 */}
+                                {label.replace(/ \(.*\)$/, '')}
+                                {label.includes(' (') && <span className="block text-[13px] text-mute">{label.slice(label.indexOf(' (') + 2, -1)}</span>}
+                              </span>
                               <span className="flex gap-1" role="group" aria-labelledby={`vi-${v.id}-${k}`}>
                                 {(
                                   [
