@@ -91,6 +91,11 @@ test('시세 지도: 계산기 조건이 있으면 초록색 기준 금액을 �
   await page.getByRole('navigation', { name: '화면' }).getByRole('link', { name: '시세 지도' }).click();
   await expect(page.getByText(/초록색은 중위 거래가가 내 최대 매매가\(\d[\d억,만 ]*\) 안이에요/)).toBeVisible();
   await expect(page.getByText(/계산기에 현금·연소득을 넣으면/)).toBeHidden();
+  // 단지 카드는 최근 거래가를 내 최대 매매가와 바로 비교해 준다 (가단지 9.5억)
+  await page.getByRole('button', { name: /^강남구/ }).click();
+  await page.getByRole('button', { name: /^역삼동/ }).click();
+  await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
+  await expect(page.getByRole('dialog', { name: '가단지 최근 거래' }).getByText(/내 최대 매매가(보다 .+ 비싸요| 안이에요)/)).toBeVisible();
 });
 
 test('시세 지도: 계산기에 다녀와도 보던 확대 단계로 돌아온다', async ({ page }) => {

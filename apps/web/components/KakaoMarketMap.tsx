@@ -280,6 +280,11 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 <p className="num mt-2 text-lg font-bold">
                   {won(picked.lastPrice)} <span className="text-sm font-normal text-mute">전용 {picked.lastArea}㎡ · {picked.lastDate}</span>
                 </p>
+                {maxPrice > 0 && (
+                  <p className={`num text-sm font-bold ${picked.lastPrice <= maxPrice ? 'text-ok' : 'text-brick'}`}>
+                    {picked.lastPrice <= maxPrice ? `내 최대 매매가 안이에요 (${won(maxPrice - picked.lastPrice)} 여유)` : `내 최대 매매가보다 ${won(picked.lastPrice - maxPrice)} 비싸요`}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => onUsePrice({ aptName: picked.name, dong: picked.dong ?? '', jibun: '', areaM2: picked.lastArea ?? 0, floor: 0, price: picked.lastPrice!, date: picked.lastDate ?? '', buildYear: 0 })}
