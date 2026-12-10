@@ -343,7 +343,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
             />
           </div>
         )}
-        <Check id="h-2027" label="2027년 기준으로 보기 (시행령 전 가정)" checked={y2027} onChange={setY2027} />
+        <Check id="h-2027" label="2027년 바뀌는 종부세로 보기 (세부 기준 확정 전 추정)" checked={y2027} onChange={setY2027} />
         {y2027 && <Check id="h-res" label="실거주 (종부세 공제 14억)" checked={resident} onChange={setResident} />}
         {Math.abs(other.total - t.total) >= 1 && (
           <p className="text-[13px] text-mute">

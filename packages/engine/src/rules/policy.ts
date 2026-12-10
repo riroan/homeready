@@ -61,7 +61,7 @@ export const POLICY_PRODUCTS: PolicyProduct[] = [
     maxAreaM2: 85,
     // 미혼 단독세대주: 만 30세 이상, 한도 1.5억, 집값 3억·전용 60㎡ 이하 (기금e든든 안내, 원문 대조 전)
     single: { minAge: 30, cap: 15_000, priceLimit: 30_000, maxAreaM2: 60 },
-    rateNote: '연 2%대 중반~4%대 초반, 소득과 만기에 따라 다름 (2026년 말)',
+    rateNote: '연 2%대 중반~4%대 초반, 소득과 만기에 따라 다름 (2026년 12월)',
     typicalRatePct: 3.3,
     notes: ['전용 85㎡ 이하', '신혼은 혼인 7년 이내', '미혼 단독세대주는 만 30세부터, 한도 1.5억·집값 3억·전용 60㎡ 이하'],
     officialSite: '기금e든든 (enhuf.molit.go.kr)',
