@@ -1,4 +1,4 @@
-import { capitalGainsOnSale, checkPolicyLoans, holdingTax, progressive, TAX_2026, type HouseholdInput, type SaleInput } from '../src';
+import { capitalGainsOnSale, checkPolicyLoans, saleGain, holdingTax, progressive, TAX_2026, type HouseholdInput, type SaleInput } from '../src';
 
 describe('누진세율', () => {
   test('양도세 구간', () => {
@@ -17,6 +17,12 @@ describe('양도소득세 (1세대 1주택)', () => {
     expect(r.totalTax).toBe(0);
     expect(r.sellBrokerage).toBeCloseTo(550, 6);
     expect(r.netProceeds).toBeCloseTo(100_000 - 30_000 - 550, 6);
+  });
+
+  test('양도차익은 보유 기간 없이도 계산되고 세금 계산과 같다', () => {
+    expect(saleGain(base)).toBeCloseTo(100_000 - 60_000 - 550, 6);
+    expect(saleGain(base)).toBe(capitalGainsOnSale(base).gain);
+    expect(saleGain({ salePrice: 50_000, acquisitionCost: 60_000 })).toBe(0);
   });
 
   test('12억 초과분만 과세, 10년 보유·거주 장기보유공제 80%', () => {
