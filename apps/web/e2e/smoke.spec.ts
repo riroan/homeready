@@ -885,3 +885,17 @@ test('결과 안내의 바로 가기: 현금이 부족하면 저축 로드맵을
   await page.getByRole('button', { name: '언제 살 수 있는지 보기' }).click();
   await expect(page.getByRole('tab', { name: '저축 로드맵' })).toHaveAttribute('aria-selected', 'true');
 });
+
+test('다른 대출·추가 조건: 값이 없으면 접혀 있고, 입력하다 0이 돼도 접히지 않는다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.locator('#qs-cash').fill('30000');
+  await page.locator('#qs-income').fill('8000');
+  await page.getByRole('button', { name: '얼마까지 되는지 보기' }).click();
+  await expect(page.locator('#credit')).toBeHidden();
+  await page.locator('summary', { hasText: '다른 대출·추가 조건' }).click();
+  await page.locator('#credit').fill('2000');
+  await expect(page.locator('summary', { hasText: '1개 넣음' })).toBeVisible();
+  await page.locator('#credit').fill('0');
+  await expect(page.locator('#credit')).toBeVisible();
+});

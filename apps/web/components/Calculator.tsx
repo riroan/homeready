@@ -462,6 +462,14 @@ export default function Calculator() {
     return (t.balanceMinusRefund ?? 0) < 0 ? t.refundOn : null;
   }, [dealDates]);
   const ready = readiness(effectiveInput, result);
+  const extraCount = [input.creditBalance > 0, input.otherAnnualDebt > 0, input.lender !== 'bank', (input.maxMonthlyPayment ?? 0) > 0, (input.movingCost ?? 0) > 0].filter(Boolean).length;
+  // 불러올 때와 폼을 새로 채울 때(빠른 시작 등)만 값 유무로 펼친다 (입력하다 0이 돼도 접히지 않게)
+  const extraBox = useRef<HTMLDetailsElement>(null);
+  const extraRef = useRef(extraCount);
+  extraRef.current = extraCount;
+  useEffect(() => {
+    if (loaded && extraBox.current) extraBox.current.open = extraRef.current > 0;
+  }, [loaded, formKey]);
   const missingFields = (Object.keys(blank) as ReqField[]).filter((k) => k !== 'price' || mode === 'forward');
   /** 빈칸이면 null (입력 칸이 다시 그려져도 빈칸으로, 증감 버튼은 0부터) */
   const shownValue = (k: ReqField) => (blank[k] ? null : state.input[k]);
@@ -760,18 +768,26 @@ export default function Calculator() {
             onChange={(v) => set('rateType', v)}
             help={<Help term="스트레스 DSR">한도를 계산할 때만 미래 금리 상승분을 더해 보는 제도예요. 실제 이자에는 붙지 않아요. 고정금리 기간이 길수록 덜 더해요.</Help>}
           />
-          <MoneyInput id="credit" label="기존 신용대출 잔액" value={input.creditBalance} onChange={(v) => set('creditBalance', v)} steps={[500, 1_000]} />
-          <NumberInput id="creditRate" label="신용대출 금리" unit="%" value={input.creditRatePct} step={0.1} onChange={(v) => set('creditRatePct', v)} />
-          <MoneyInput id="other" label="기타 대출 연 원리금" value={input.otherAnnualDebt} onChange={(v) => set('otherAnnualDebt', v)} steps={[100, 500]} help={<Help term="기타 대출">자동차 할부, 학자금 대출 등 1년 동안 갚는 원금과 이자의 합이에요.</Help>} />
-          <Select
-            id="lender"
-            label="금융권"
-            value={input.lender}
-            options={[['bank', `은행 (DSR ${rules.dsrLimitPct.bank}%)`], ['nonBank', `2금융권 (DSR ${rules.dsrLimitPct.nonBank}%)`]] as const}
-            onChange={(v) => set('lender', v)}
-          />
-          <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 매매가를 계산해요. 0이면 따지지 않아요.</Help>} />
-          <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 매매가에 반영돼요.</Help>} />
+          {/* 대부분 비워 두는 칸은 접어 둔다 (값이 있으면 펼친 채로) */}
+          <details ref={extraBox} className="sm:col-span-2">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+              다른 대출·추가 조건 <span className="text-[13px] font-normal text-mute">{extraCount > 0 ? `${extraCount}개 넣음` : '신용대출·할부가 있으면 넣으세요'}</span>
+            </summary>
+            <div className="grid grid-cols-1 gap-x-3.5 gap-y-3 pt-1 sm:grid-cols-2">
+            <MoneyInput id="credit" label="기존 신용대출 잔액" value={input.creditBalance} onChange={(v) => set('creditBalance', v)} steps={[500, 1_000]} />
+            <NumberInput id="creditRate" label="신용대출 금리" unit="%" value={input.creditRatePct} step={0.1} onChange={(v) => set('creditRatePct', v)} />
+            <MoneyInput id="other" label="기타 대출 연 원리금" value={input.otherAnnualDebt} onChange={(v) => set('otherAnnualDebt', v)} steps={[100, 500]} help={<Help term="기타 대출">자동차 할부, 학자금 대출 등 1년 동안 갚는 원금과 이자의 합이에요.</Help>} />
+            <Select
+              id="lender"
+              label="금융권"
+              value={input.lender}
+              options={[['bank', `은행 (DSR ${rules.dsrLimitPct.bank}%)`], ['nonBank', `2금융권 (DSR ${rules.dsrLimitPct.nonBank}%)`]] as const}
+              onChange={(v) => set('lender', v)}
+            />
+            <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 매매가를 계산해요. 0이면 따지지 않아요.</Help>} />
+            <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 매매가에 반영돼요.</Help>} />
+            </div>
+          </details>
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:mt-7 sm:self-start">
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
