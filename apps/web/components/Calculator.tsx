@@ -857,6 +857,12 @@ export default function Calculator() {
           <>
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div>
+              {/* '이 집 살 수 있나'의 답을 맨 위에 */}
+              {mode === 'forward' && result.price > 0 && (
+                <p className={`mb-2 w-fit rounded-full px-3 py-1 text-[15px] font-bold ${result.cashGap >= 0 ? 'bg-ok/15 text-ok' : 'bg-brick-soft text-brick'}`}>
+                  <span className="num">{won(result.price)}</span> 집, {result.cashGap >= 0 ? '살 수 있어요' : <>현금 <span className="num">{won(-result.cashGap)}</span> 부족해요</>}
+                </p>
+              )}
               <h2 className="text-sm font-normal text-mute">{mode === 'reverse' ? '살 수 있는 최대 매매가' : '받을 수 있는 최대 주담대'}</h2>
               <p className="num text-[clamp(40px,6vw,64px)] font-extrabold leading-none tracking-tight">
                 {won(mode === 'reverse' ? result.price : result.loan)}

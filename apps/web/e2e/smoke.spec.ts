@@ -899,3 +899,12 @@ test('다른 대출·추가 조건: 값이 없으면 접혀 있고, 입력하다
   await page.locator('#credit').fill('0');
   await expect(page.locator('#credit')).toBeVisible();
 });
+
+test('이 집 살 수 있나: 결과 맨 위에 살 수 있는지 한 줄로 답한다', async ({ page }) => {
+  await openWithExample(page);
+  const result = page.getByRole('region', { name: '계산 결과' });
+  await page.locator('#price').fill('150000');
+  await expect(result.getByText(/15억 집, 현금 .+ 부족해요/)).toBeVisible();
+  await page.locator('#price').fill('30000');
+  await expect(result.getByText('3억 집, 살 수 있어요')).toBeVisible();
+});
