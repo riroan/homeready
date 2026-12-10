@@ -752,14 +752,17 @@ export default function Calculator() {
             steps={[100, 1_000]}
             help={<Help term="DSR">모든 대출의 1년 원리금 ÷ 연소득. 은행은 40%까지 허용해요. 부부가 공동 차주면 합산 소득을 쓸 수 있어요.</Help>}
           />
-          <NumberInput id="rate" label="주담대 금리" unit="%" value={shownValue('ratePct')} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
-          <Select
-            id="term"
-            label="만기"
-            value={String(input.termYears)}
-            options={[['40', '40년'], ['30', '30년'], ['20', '20년'], ['10', '10년']] as const}
-            onChange={(v) => set('termYears', Number(v))}
-          />
+          {/* 휴대폰에서는 금리와 만기를 한 줄에 */}
+          <div className="grid grid-cols-2 items-start gap-x-3.5 sm:contents">
+            <NumberInput id="rate" label="주담대 금리" unit="%" value={shownValue('ratePct')} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
+            <Select
+              id="term"
+              label="만기"
+              value={String(input.termYears)}
+              options={[['40', '40년'], ['30', '30년'], ['20', '20년'], ['10', '10년']] as const}
+              onChange={(v) => set('termYears', Number(v))}
+            />
+          </div>
           <Select
             id="rateType"
             label="금리 유형"
