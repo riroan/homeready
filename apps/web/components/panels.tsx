@@ -9,6 +9,7 @@ import {
   formatManwon as won,
   getRuleSet,
   leaseTiming,
+  LEASE_RULES,
   getRuleSetById,
   maxAffordablePrice,
   purchaseSchedule,
@@ -217,12 +218,17 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
           <div className={`mb-4 grid gap-1 border-l-[3px] px-3 py-2 text-sm ${leaseLate || lease.daysToNotice < 0 ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`} role="note">
             {lease.implicitEnd ? (
               <p>
-                <b>통지 기한({fmtDealDate(addDealDays(lease.noticeBy, 0))})이 지났어요.</b> 아직 알리지 않았다면 계약이 자동 연장됐을 수 있어요. 지금 알리면 3개월 뒤인{' '}
+                {lease.expired ? (
+                  <b>만기일이 이미 지났어요.</b>
+                ) : (
+                  <b>통지 기한({fmtDealDate(addDealDays(lease.noticeBy, 0))})이 지났어요.</b>
+                )}{' '}
+                {lease.expired ? '아직 살고 있다면 계약이 같은 조건으로 연장된 상태예요.' : '아직 알리지 않았다면 계약이 자동 연장됐을 수 있어요.'} 지금 알리면 {LEASE_RULES.implicitTerminationMonths}개월 뒤인{' '}
                 <b>{fmtDealDate(addDealDays(lease.implicitEnd, 0))}</b>에 끝나고 그때 보증금을 받는다고 봤어요.
               </p>
             ) : (
               <p>
-                만기 2개월 전인 <b>{fmtDealDate(addDealDays(lease.noticeBy, 0))}</b>까지 집주인에게 나간다고 알리세요{lease.daysToNotice >= 0 ? ` (${lease.daysToNotice}일 남음)` : ''}.
+                만기 {LEASE_RULES.noticeByMonths}개월 전인 <b>{fmtDealDate(addDealDays(lease.noticeBy, 0))}</b>까지 집주인에게 나간다고 알리세요{lease.daysToNotice >= 0 ? ` (${lease.daysToNotice}일 남음)` : ''}.
               </p>
             )}
             {lease.balanceMinusRefund !== undefined &&

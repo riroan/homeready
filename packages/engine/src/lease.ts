@@ -21,6 +21,8 @@ export interface LeaseTiming {
   daysToNotice: number;
   /** 통지 기한이 지나 묵시적 갱신이 됐을 수 있으면, 오늘 해지를 알렸을 때 끝나는 날 */
   implicitEnd?: string;
+  /** 만기일이 이미 지났는지 (아직 산다면 같은 조건으로 연장된 상태) */
+  expired: boolean;
   /** 보증금을 돌려받는다고 볼 날 (기한 안이면 만기, 지났으면 implicitEnd) */
   refundOn: string;
   /** 잔금일 − 보증금 받는 날 (음수면 잔금일이 더 빨라 그날 보증금을 못 쓴다) */
@@ -34,11 +36,13 @@ export interface LeaseTiming {
 export function leaseTiming(expiry: string, balanceDate: string | undefined, today: string, rules: LeaseRules = LEASE_RULES): LeaseTiming {
   const noticeBy = addMonths(expiry, -rules.noticeByMonths);
   const daysToNotice = daysBetween(today, noticeBy);
-  const implicitEnd = daysToNotice < 0 && today < expiry ? addMonths(today, rules.implicitTerminationMonths) : undefined;
+  const expired = today >= expiry;
+  const implicitEnd = daysToNotice < 0 ? addMonths(today, rules.implicitTerminationMonths) : undefined;
   const refundOn = implicitEnd && implicitEnd > expiry ? implicitEnd : expiry;
   return {
     noticeBy,
     daysToNotice,
+    expired,
     ...(implicitEnd ? { implicitEnd } : {}),
     refundOn,
     ...(balanceDate ? { balanceMinusRefund: daysBetween(refundOn, balanceDate) } : {}),

@@ -285,6 +285,11 @@ test('돈 내는 일정: 전세 만기가 잔금일보다 늦으면 보증금을
   await expect(page.getByText('이날 돌려받는 보증금 3억을 보태요.')).toHaveCount(0);
   await page.locator('#lease-end').fill('2027-02-19');
   await expect(page.getByText('잔금일과 보증금 받는 날이 같아요.')).toBeVisible();
+  // 만기가 이미 지났으면 지난 통지 기한을 안내하지 않고, 지금 알렸을 때 끝나는 날로 본다
+  await page.locator('#lease-end').fill('2026-11-30');
+  await expect(page.getByText('만기일이 이미 지났어요.')).toBeVisible();
+  await expect(page.getByText(/3\/10\(수\)에 끝나고/)).toBeVisible();
+  await expect(page.getByText(/나간다고 알리세요/)).toHaveCount(0);
 });
 
 test('매수 절차의 계약일을 돈 내는 일정도 쓰고, 주말이면 알린다', async ({ page }) => {
