@@ -900,7 +900,7 @@ export default function Calculator() {
           onMouseLeave={() => setToastHold(false)}
           onFocus={() => setToastHold(true)}
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setToastHold(false)}
-          className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 mx-auto flex max-w-md items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
+          className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md lg:bottom-4 lg:left-4 lg:right-auto lg:mx-0 lg:w-[28rem] items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
           <span className="min-w-0 py-1 text-center">{toast}</span>
           {toastAction && (
             <button
@@ -922,6 +922,7 @@ export default function Calculator() {
               className="min-h-11 shrink-0 rounded-lg px-2 font-bold text-stone underline underline-offset-2"
             >
               되돌리기
+              <span aria-hidden className="ml-1 hidden text-xs font-normal no-underline opacity-70 lg:inline">Ctrl+Z</span>
             </button>
           )}
         </div>
