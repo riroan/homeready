@@ -120,8 +120,9 @@ export function QuickStart({ onDone, onSkip }: { onDone: (v: QuickStartValues) =
           )}
           {renting && owner !== 'oneHomeDispose' && (
             <div>
+              {/* 넣기 전에 읽도록 안내를 칸 위에 둔다 */}
+              <p id="qs-lease-hint" className="mb-1 text-[13px] text-mute">전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</p>
               <MoneyInput id="qs-lease" label="돌려받을 보증금" value={lease} onChange={setLease} onClear={() => setLease(null)} required showMissing={tried} />
-              <p className="mt-1 text-[13px] text-mute">전세대출이 있으면 갚을 몫을 뺀 금액을 넣으세요.</p>
             </div>
           )}
         </div>

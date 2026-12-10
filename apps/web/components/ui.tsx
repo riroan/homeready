@@ -190,6 +190,8 @@ export function MoneyInput(props: {
             key={b.t}
             type="button"
             onClick={() => {
+              // 빈칸에서 빼기는 아무것도 안 한다 (0이 들어가 필수 칸이 채워진 것처럼 되지 않게)
+              if (props.value === null && b.d < 0) return;
               f.reset();
               props.onChange(Math.max(0, (props.value ?? 0) + b.d));
             }}

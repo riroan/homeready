@@ -130,7 +130,7 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
           ) : (
             <>
               지금 조건으로는 받을 수 있는 정책대출이 없어요.
-              {!newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 해당하지 않으면 위 결과(일반 주담대)를 기준으로 보세요.'}
+              {!newlywed && !newborn && !dualIncome ? ' 신혼부부·출산·맞벌이 가구라면 가구 조건을 체크해 보세요. 기준이 넓어져요.' : ' 아래에서 이유를 확인해 보세요. 정책대출 대신 위 일반 주담대 결과를 기준으로 보세요.'}
             </>
           )}
         </p>
@@ -272,7 +272,7 @@ const HOLDING_KEY = 'homeready.holding.v1';
 export function HoldingPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
   const [ratio, setRatio] = useState(TAX_2026.assessedRatioPct);
   const [mgmt, setMgmt] = useState(25);
-  // 나이는 예시로 채우지 않는다 (비어 있으면 고령자 공제 없이 계산하고 칸을 채우라고 알린다)
+  // 나이는 예시로 채우지 않는다 (만 60세 이상 고령자 공제에만 쓰여, 비어 있으면 공제 없이 계산한다)
   const [age, setAgeRaw] = useState<number | null>(null);
   const [hold, setHoldRaw] = useState(0);
   // 나이·보유 기간은 기기에 저장하고, 없으면 청약 가점에 넣은 나이를 쓴다
@@ -334,7 +334,7 @@ export function HoldingPanel({ input, result }: { input: PurchaseInput; result: 
         <MoneyInput id="mgmt" label="월 관리비" value={mgmt} onChange={setMgmt} steps={[5, 10]} />
         {t.comprehensive.gross > 0 && (
           <div className="grid grid-cols-2 gap-3">
-            <NumberInput id="h-age" label="만 나이" unit="세" value={age} step={1} required showMissing onChange={(v) => setAge(Math.round(v))} onClear={() => setAge(null)} />
+            <NumberInput id="h-age" label="만 나이 (선택)" unit="세" value={age} step={1} placeholder="60세 이상이면 넣기" onChange={(v) => setAge(Math.round(v))} onClear={() => setAge(null)} />
             <NumberInput
               id="h-hold"
               label="보유 기간"

@@ -219,7 +219,7 @@ test('청약 가점: 예시 값 없이 비워 두고, 필수 칸을 채우면 �
   await page.getByRole('tab', { name: '청약 가점' }).click();
   await expect(page.locator('#sub-age')).toHaveValue('');
   const pending = page.getByRole('status').filter({ hasText: '표시한 칸을 채우면 가점을 계산해요' });
-  await expect(pending).toContainText('만 나이, 부양가족 수, 청약통장 가입 기간');
+  await expect(pending).toContainText('만 나이(19세 이상), 부양가족 수, 청약통장 가입 기간');
   await page.locator('#sub-age').fill('29');
   await page.locator('#sub-dep').fill('0');
   await page.locator('#sub-acc').fill('5');
@@ -233,6 +233,9 @@ test('청약 가점: 예시 값 없이 비워 두고, 필수 칸을 채우면 �
   await expect(pending).toContainText('만 나이');
   await page.locator('#sub-age').fill('3');
   await expect(page.locator('#sub-age')).toHaveValue('3');
+  // 만 19세 미만이면 19세로 바꿔 계산하지 않고 아직 채울 칸으로 본다
+  await expect(page.getByText('만 19세 이상이어야 해요')).toBeVisible();
+  await expect(pending).toContainText('만 나이(19세 이상)');
   await page.locator('#sub-age').fill('31');
   await page.reload();
   await page.getByLabel('도구 묶음').getByRole('button', { name: '살 준비' }).click();
@@ -333,10 +336,10 @@ test('전월세 vs 매수: 전세 쪽에도 중개보수가 들어간다', async
   await expect(page.getByRole('row', { name: /^중개보수/ })).toBeVisible();
 });
 
-test('예시값으로 되돌리기는 알림에서 취소할 수 있다', async ({ page }) => {
+test('예시값으로 바꾸기는 알림에서 취소할 수 있다', async ({ page }) => {
   await openWithExample(page);
   await page.locator('#income').fill('12345');
-  await page.getByRole('button', { name: '예시값으로 되돌리기' }).click();
+  await page.getByRole('button', { name: '예시값으로 바꾸기' }).click();
   await expect(page.locator('#income')).not.toHaveValue('12345');
   await page.getByRole('status').getByRole('button', { name: '되돌리기' }).click();
   await expect(page.locator('#income')).toHaveValue('12345');
@@ -478,7 +481,7 @@ test('계산기: 비운 칸은 모드를 바꿔도 빈칸이고, 증감 버튼�
   // 다시 비우고, 예시값으로 되돌렸다가 되돌리기(Ctrl+Z)
   await page.locator('#price').fill('');
   await page.locator('#cash').focus();
-  await page.getByRole('button', { name: '예시값으로 되돌리기' }).click();
+  await page.getByRole('button', { name: '예시값으로 바꾸기' }).click();
   await expect(page.locator('#price')).toHaveValue('90000');
   await expect(page.getByText('필수 항목을 채우면 계산해요.')).toHaveCount(0);
 });
@@ -509,7 +512,7 @@ test('첫 방문: 깨진 공유 링크여도 빠른 시작이 보인다', async 
 test('키보드: Ctrl+Z로 되돌리고 포커스는 누른 버튼으로', async ({ page }) => {
   await openWithExample(page);
   await page.locator('#cash').fill('12345');
-  const reset = page.getByRole('button', { name: '예시값으로 되돌리기' });
+  const reset = page.getByRole('button', { name: '예시값으로 바꾸기' });
   await reset.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#cash')).toHaveValue('35000');

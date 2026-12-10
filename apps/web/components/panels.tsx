@@ -88,6 +88,12 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
   return (
     <div>
       <p className="mb-4 text-mute">하나씩 바꿨을 때 늘어나는 한도</p>
+      {levers.length > 1 && levers.every((l) => l.gain === levers[0].gain) && (
+        // 방법마다 다른데 결과가 같으면 다른 한도(대개 시가 구간 총액 한도)에 막혀 있다는 뜻이다
+        <p className="-mt-2 mb-4 text-[13px] text-mute">
+          어느 방법이든 늘어나는 한도가 같아요. 그 위로는 다른 한도(시가 구간별 총액 한도 등)에 막혀 있어서, 가장 쉬운 방법 하나만 고르면 돼요.
+        </p>
+      )}
       <ul className="grid gap-3">
         {levers.map((l) => (
           <li key={l.id} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">

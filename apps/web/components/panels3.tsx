@@ -58,7 +58,7 @@ export function ReadinessStrip({ r, onGo, policyRelevant = true, maxPrice, onFor
       </div>
       {maxPrice !== undefined && (
         <p className="mt-2 text-[13px] text-mute">
-          지금은 최대 매매가 {won(maxPrice)}원 기준이라 현금은 늘 맞아요. 생각하는 집값이 있으면{' '}
+          지금은 최대 매매가 {won(maxPrice)}원 기준이라 현금에 딱 맞춰 계산했어요. 생각하는 집값이 있으면{' '}
           {onForward ? (
             <button type="button" onClick={onForward} className="inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-2">
               &apos;이 집 살 수 있나&apos;로 바꿔 보세요
@@ -522,10 +522,10 @@ export function CashLadder({ input, rules, extraNote }: { input: PurchaseInput; 
       {extraNote && <p className="mt-0.5 text-[13px] text-mute">{extraNote}</p>}
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[19rem] text-sm">
-          <caption className="sr-only">보유 현금, 최대 매매가, 대출, 월 상환, 한도를 정한 규칙</caption>
+          <caption className="sr-only">{extraNote ? '현금 합계' : '보유 현금'}별 최대 매매가, 대출, 월 상환과 대출 한도를 정한 규칙</caption>
           <thead>
             <tr className="border-b-2 border-ink text-left text-[13px] text-mute">
-              <th scope="col" className="py-1 font-normal">보유 현금</th>
+              <th scope="col" className="py-1 font-normal">{extraNote ? '현금 합계' : '보유 현금'}</th>
               <th scope="col" className="py-1 text-right font-normal">최대 매매가</th>
               <th scope="col" className="py-1 text-right font-normal">대출</th>
               <th scope="col" className="hidden py-1 text-right font-normal sm:table-cell">월 상환</th>

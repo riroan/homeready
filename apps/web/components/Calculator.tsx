@@ -586,8 +586,8 @@ export default function Calculator() {
             </label>
           )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <button type="button" onClick={() => { setState(DEFAULT_STATE); if (Object.keys(blank).length) { setBlank({}); setFormKey((k) => k + 1); } setToast('예시값으로 되돌렸어요.', state); }} className="min-h-11 rounded-lg border border-line px-4 hover:border-ink print:hidden">
-              예시값으로 되돌리기
+            <button type="button" onClick={() => { setState(DEFAULT_STATE); if (Object.keys(blank).length) { setBlank({}); setFormKey((k) => k + 1); } setToast('예시값으로 바꿨어요.', state); }} className="min-h-11 rounded-lg border border-line px-4 hover:border-ink print:hidden">
+              예시값으로 바꾸기
             </button>
           </div>
           <p className="flex items-center gap-0.5 text-[13px] text-mute sm:col-span-2">
