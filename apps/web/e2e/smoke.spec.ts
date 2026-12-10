@@ -775,3 +775,12 @@ test('매수 절차: 서류 준비물을 펼쳐 볼 수 있다', async ({ page }
   await expect(page.getByText('근로소득 원천징수영수증 또는 소득금액증명원')).toBeVisible();
   await expect(page.getByText('부동산 거래신고필증')).toBeVisible();
 });
+
+test('요약 복사: 메신저에 붙일 한 줄 결과를 복사한다', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openWithExample(page);
+  await page.getByRole('button', { name: '요약 복사' }).click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toMatch(/짜리 집: 대출 .+, 필요한 현금 .+, 월 상환 .+/);
+  await expect(page.getByRole('status').filter({ hasText: '결과 요약을 복사했어요.' })).toBeVisible();
+});

@@ -508,8 +508,23 @@ export default function Calculator() {
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: '신용대출이 1억을 넘어 신용대출에도 스트레스 금리 1.5%를 더했어요.' });
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
+  /** 메신저로 보낼 때 링크 앞에 붙는 한 줄 요약 */
+  const shareSummary = () =>
+    mode === 'reverse'
+      ? `${place}에서 현금 ${won(input.cash)}·연소득 ${won(input.annualIncome)}이면 최대 ${won(result.price)}짜리 집까지 (대출 ${won(result.loan)}, 월 상환 ${won(result.monthlyPayment)}). 내 집 준비 계산 결과예요.`
+      : `${place} ${won(input.price)}짜리 집: 대출 ${won(result.loan)}, 필요한 현금 ${won(result.cashNeeded)}, 월 상환 ${won(result.monthlyPayment)}, 현금 ${result.cashGap >= 0 ? `여유 ${won(result.cashGap)}` : `부족 ${won(-result.cashGap)}`}. 내 집 준비 계산 결과예요.`;
   const share = async () => {
     const url = `${window.location.origin}${window.location.pathname}#s=${encodeState(state)}`;
+    // 휴대폰(앱으로 설치한 경우 포함)에서는 공유 시트로 바로 보낸다
+    if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: '내 집 준비 계산', text: shareSummary(), url });
+        return;
+      } catch (e) {
+        // 사용자가 닫았으면 아무것도 하지 않는다
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
       setToast('지금 조건이 담긴 링크를 복사했어요.');
@@ -922,6 +937,20 @@ export default function Calculator() {
           <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3 print:hidden">
             <button type="button" onClick={share} className="min-h-11 rounded-lg border border-ink px-4 text-sm font-bold hover:bg-ink hover:text-stone">
               조건 링크 복사
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(shareSummary());
+                  setToast('결과 요약을 복사했어요. 메신저에 붙여 넣으세요.');
+                } catch {
+                  setToast('복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
+                }
+              }}
+              className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink"
+            >
+              요약 복사
             </button>
             <button type="button" onClick={() => { saveScenario(place + ' ' + won(effectiveInput.price)); setTab('compare'); setToast('비교 목록에 추가했어요.'); }} disabled={scenarios.length >= 6} className="min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink disabled:opacity-40">
               {/* 꽉 차면 왜 못 누르는지 버튼에 적는다 (지우는 곳은 '조건 비교') */}
