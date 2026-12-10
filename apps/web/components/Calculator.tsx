@@ -309,6 +309,9 @@ export default function Calculator() {
     const { price: _ignored, ...rest } = input;
     return maxAffordablePrice(rest, rules).price;
   }, [input, mode, rules, result.price]);
+  // 역산에서 매매가가 0이면 대출 규제가 아니라 현금이 취득세·부대비용에도 못 미치는 것이다
+  const cashTooLow = mode === 'reverse' && result.price <= 0 && result.ltvPct > 0;
+  const badge = cashTooLow ? '현금 부족' : result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`;
   const ready = readiness(effectiveInput, result);
   const missingFields = (Object.keys(blank) as ReqField[]).filter((k) => k !== 'price' || mode === 'forward');
   /** 빈칸이면 null (입력 칸이 다시 그려져도 빈칸으로, 증감 버튼은 0부터) */
@@ -638,6 +641,9 @@ export default function Calculator() {
                 {place} · {REGION_NAME[input.region]}
                 {mode === 'reverse' && ` · 이때 대출 ${won(result.loan)}`}
               </p>
+              {cashTooLow && (
+                <p className="mt-1 text-sm font-bold text-brick">대출을 받아도 계약금·취득세 같은 현금 몫이 모자라요. 보유 현금을 넣었는지 확인해 보세요.</p>
+              )}
               {mode === 'reverse' && result.price > 0 && (province === 'seoul' || province === 'gyeonggi') && (
                 <button
                   type="button"
@@ -650,9 +656,9 @@ export default function Calculator() {
             </div>
             <span className="flex items-center gap-0.5">
               <span className="rounded-full bg-brick-soft px-3 py-1 text-sm font-bold text-brick">
-                {result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}
+                {badge}
               </span>
-              <Help term="한도 결정 요인">{why[result.binding]}</Help>
+              {!cashTooLow && <Help term="한도 결정 요인">{why[result.binding]}</Help>}
             </span>
           </div>
 
@@ -947,7 +953,7 @@ export default function Calculator() {
             <b className="num text-xl">{won(mode === 'reverse' ? result.price : result.loan)}원</b>
           </span>
           <span className="text-right text-sm">
-            <span className="block font-bold text-brick">{result.loan <= 0 ? '대출 불가' : `${LIMIT_NAME[result.binding]}${LIMIT_JOSA[result.binding]} 결정`}</span>
+            <span className="block font-bold text-brick">{badge}</span>
             <span className="num text-mute">{result.cashGap >= 0 ? `현금 여유 ${won(result.cashGap)}` : `현금 부족 ${won(-result.cashGap)}`}</span>
           </span>
         </button>
