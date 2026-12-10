@@ -1,5 +1,6 @@
 import type { RowDataPacket } from 'mysql2';
 import { dbEnabled, query } from '@/lib/db';
+import { GU_CENTERS } from '@/lib/guCenters';
 import { MAP_AREAS } from '@/lib/ingest';
 
 export const dynamic = 'force-dynamic';
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
       const names = new Map(MAP_AREAS.map((a) => [a.code, a.name.replace(/^(서울특별시|경기도) /, '')]));
       // 언제 모은 자료인지 (배치가 통계를 다시 만든 시각)
       const [at] = await query<RowDataPacket>('SELECT MAX(updated_at) AS at FROM area_stats WHERE kind = ?', [type]);
-      return ok({ level, updatedAt: at?.at ? new Date(at.at as Date).toISOString() : null, items: rows.filter((r) => r.lat !== null).map((r) => ({ id: r.lawd, name: names.get(r.lawd) ?? r.lawd, lat: Number(r.lat), lng: Number(r.lng), deals: r.deals, medianPrice: r.median_price, perPyeong: r.median_per_pyeong })) });
+      return ok({ level, updatedAt: at?.at ? new Date(at.at as Date).toISOString() : null, items: rows.filter((r) => r.lat !== null || GU_CENTERS[r.lawd as string]).map((r) => ({ id: r.lawd, name: names.get(r.lawd) ?? r.lawd, lat: Number(r.lat ?? GU_CENTERS[r.lawd as string]![0]), lng: Number(r.lng ?? GU_CENTERS[r.lawd as string]![1]), deals: r.deals, medianPrice: r.median_price, perPyeong: r.median_per_pyeong })) });
     }
     if (!hasBox) return Response.json({ error: 'bbox' }, { status: 400 });
     if (level === 'dong') {
