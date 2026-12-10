@@ -513,12 +513,13 @@ export default function Calculator() {
     budget: '직접 정한 월 상환 상한이 대출을 정하고 있어요. 규제로는 더 빌릴 수 있지만 매달 부담을 지키는 쪽이에요.',
   };
 
-  const notes: Array<{ tone: 'ok' | 'bad' | 'tip'; text: string }> = [];
+  /** go: 안내를 읽고 바로 열 도구 탭 */
+  const notes: Array<{ tone: 'ok' | 'bad' | 'tip'; text: string; go?: [Tab, string] }> = [];
   if (mode === 'forward') {
     notes.push(
       result.cashGap >= 0
         ? { tone: 'ok', text: `현금으로 살 수 있어요. 잔금 후 ${won(result.cashGap)}이 남아요. 월 상환액 6개월치(${won(result.monthlyPayment * 6)}) 이상은 비상금으로 남겨 두세요.` }
-        : { tone: 'bad', text: `현금이 ${won(-result.cashGap)} 부족해요. "저축 로드맵"에서 언제 살 수 있는지 확인해 보세요.` },
+        : { tone: 'bad', text: `현금이 ${won(-result.cashGap)} 부족해요.`, go: ['savings', '언제 살 수 있는지 보기'] },
     );
   }
   if (burden > 40) notes.push({ tone: 'bad', text: '월 상환액이 월소득의 40%를 넘어요. 금리가 오르면 부담이 커져요.' });
@@ -541,7 +542,7 @@ export default function Calculator() {
     for (const c of policyChecks) {
       if (c.eligible || c.priceLimit >= input.price || c.priceLimit < input.price * 0.9) continue;
       const atLimit = checkPolicyLoans({ ...policyInput, price: c.priceLimit }).find((x) => x.product.id === c.product.id);
-      if (atLimit?.eligible) notes.push({ tone: 'tip', text: `협상 포인트: ${won(input.price - c.priceLimit)} 낮춰 ${won(c.priceLimit)} 이하로 맞추면 ${c.product.name} 대상이 돼요. '정책대출' 탭에서 조건을 확인하세요.` });
+      if (atLimit?.eligible) notes.push({ tone: 'tip', text: `협상 포인트: ${won(input.price - c.priceLimit)} 낮춰 ${won(c.priceLimit)} 이하로 맞추면 ${c.product.name} 대상이 돼요.`, go: ['policy', '조건 보기'] });
     }
   if (input.region === 'local' && !scenario2027 && current.id === '2026H2') notes.push({ tone: 'ok', text: '지방 주담대는 12월 31일까지 스트레스 금리를 절반만 반영해요. 2027년 가정을 켜서 차이를 확인해 보세요.' });
 
@@ -925,6 +926,14 @@ export default function Calculator() {
                 .map((n) => (
                   <p key={n.text} className="border-l-[3px] border-brick bg-brick-soft px-3 py-1.5 text-sm">
                     {n.text}
+                    {n.go && (
+                      <>
+                        {' '}
+                        <button type="button" onClick={() => { setTab(n.go![0]); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="font-bold underline underline-offset-4">
+                          {n.go[1]}
+                        </button>
+                      </>
+                    )}
                   </p>
                 ))}
             </div>
@@ -936,6 +945,14 @@ export default function Calculator() {
             .map((n) => (
               <p key={n.text} className="mt-2 border-l-[3px] border-ok bg-ok/10 px-3 py-1.5 text-sm">
                 {n.text}
+                {n.go && (
+                      <>
+                        {' '}
+                        <button type="button" onClick={() => { setTab(n.go![0]); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="font-bold underline underline-offset-4">
+                          {n.go[1]}
+                        </button>
+                      </>
+                    )}
               </p>
             ))}
           {notes.some((n) => n.tone === 'ok') && (

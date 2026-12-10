@@ -875,3 +875,13 @@ test('금액 칸: 0이 든 칸에 이어 쳐도 앞에 0이 붙어 보이지 않
   await expect(credit).toHaveValue('3000');
   await expect(page.getByText('3,000만원', { exact: true })).toBeVisible();
 });
+
+test('결과 안내의 바로 가기: 현금이 부족하면 저축 로드맵을 바로 연다', async ({ page }) => {
+  await openWithExample(page);
+  await page.getByRole('button', { name: '이 집 살 수 있나', exact: true }).click();
+  await page.locator('#price').fill('150000');
+  await page.locator('#price').blur();
+  await expect(page.getByText(/현금이 .+ 부족해요\./)).toBeVisible();
+  await page.getByRole('button', { name: '언제 살 수 있는지 보기' }).click();
+  await expect(page.getByRole('tab', { name: '저축 로드맵' })).toHaveAttribute('aria-selected', 'true');
+});
