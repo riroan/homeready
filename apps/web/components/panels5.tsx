@@ -35,12 +35,15 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
   const est = useMemo(() => takeHomePay(input.annualIncome), [input.annualIncome]);
   const [saved, setSaved] = useState<BudgetSaved>({});
   const [mgmt, setMgmtRaw] = useState(25);
+  // 보유 비용 탭에 넣은 나이·보유 기간(종부세 공제)을 같이 쓴다
+  const [holdOpts, setHoldOpts] = useState({ age: 0, holdYears: 0 });
   useEffect(() => {
     try {
       const b = JSON.parse(localStorage.getItem(BUDGET_KEY) ?? 'null') as BudgetSaved | null;
       if (b && typeof b === 'object') setSaved({ takeHome: typeof b.takeHome === 'number' && b.takeHome > 0 ? b.takeHome : null, living: typeof b.living === 'number' && b.living >= 0 ? b.living : null });
-      const h = JSON.parse(localStorage.getItem(HOLDING_KEY) ?? 'null') as { mgmt?: number } | null;
+      const h = JSON.parse(localStorage.getItem(HOLDING_KEY) ?? 'null') as { mgmt?: number; age?: number | null; hold?: number } | null;
       if (typeof h?.mgmt === 'number' && h.mgmt >= 0) setMgmtRaw(h.mgmt);
+      setHoldOpts({ age: typeof h?.age === 'number' ? h.age : 0, holdYears: typeof h?.hold === 'number' ? h.hold : 0 });
     } catch {
       /* 무시 */
     }
@@ -65,7 +68,7 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
   };
   const takeHome = saved.takeHome ?? Math.round(est.net);
   const living = saved.living ?? null;
-  const taxYear = useMemo(() => holdingTax(result.price).total, [result.price]);
+  const taxYear = useMemo(() => holdingTax(result.price, undefined, undefined, { ...holdOpts, resident: true }).total, [result.price, holdOpts]);
   // 실제로 매달 나가는 돈: 신용대출은 이자만 낸다고 보고(만기일시·마이너스통장), 그 밖의 대출은 넣은 연 원리금 그대로
   const otherDebt = (input.otherAnnualDebt + (input.creditBalance * input.creditRatePct) / 100) / 12;
   // DSR 심사는 신용대출 원금도 나눠 갚는다고 보니 더 크다 (안내에만 쓴다)
@@ -101,7 +104,6 @@ export function BudgetPanel({ input, result, rules }: { input: PurchaseInput; re
             id="take-home"
             label="월 실수령액"
             value={takeHome}
-            key={saved.takeHome ? 'own' : 'est'}
             onChange={(v) => save({ takeHome: v > 0 ? v : null })}
             onClear={() => save({ takeHome: null })}
             steps={[10, 50]}
@@ -332,14 +334,14 @@ export function VisitNotesPanel({ maxPrice, onUsePrice }: { maxPrice?: number; o
                   <div className="grid gap-4 border-t border-line px-3 py-3">
                     <div className="flex flex-wrap items-end gap-2">
                       <div className="w-[12em]">
-                        <MoneyInput id={`visit-price-${v.id}`} label="부르는 값" value={v.price} onChange={(p) => update(v.id, { price: p })} onClear={() => update(v.id, { price: null })} steps={[1000, 5000]} />
+                        <MoneyInput id={`visit-price-${v.id}`} label="부르는 값" value={v.price} onChange={(p) => update(v.id, { price: p > 0 ? p : null })} onClear={() => update(v.id, { price: null })} steps={[1000, 5000]} />
                       </div>
-                      {v.price && (
+                      {v.price ? (
                         <button type="button" onClick={() => onUsePrice(v.price!, v.name)} className="min-h-11 rounded-lg border border-ink px-3 text-sm font-bold">
                           이 값으로 살 수 있나 보기
                         </button>
-                      )}
-                      {v.price && maxPrice !== undefined && maxPrice > 0 && (
+                      ) : null}
+                      {v.price !== null && maxPrice !== undefined && maxPrice > 0 && (
                         <span className={`text-sm ${v.price > maxPrice ? 'text-brick' : 'text-ok'}`}>{v.price > maxPrice ? `최대 매매가보다 ${won(v.price - maxPrice)} 비싸요` : '최대 매매가 안이에요'}</span>
                       )}
                     </div>
@@ -479,7 +481,7 @@ export const GLOSSARY: Array<[string, string, string?]> = [
   ['중도금', '계약금과 잔금 사이에 내는 돈이에요. 중도금을 내면 어느 한쪽이 마음대로 계약을 해제하기 어려워져요.'],
   ['잔금', '남은 돈을 모두 내고 집 열쇠를 받는 날이에요. 이날 주담대가 나오고 소유권 이전 등기를 신청해요.'],
   ['소유권 이전 등기', '집 주인이 나로 바뀌었다고 등기부에 올리는 절차예요. 보통 잔금일에 법무사가 바로 신청해요.', '등기 이전'],
-  ['취득세', '집을 사면 내는 세금이에요. 잔금일(취득일)부터 60일 안에 신고·납부해야 하고, 집값 구간·면적·생애최초 여부에 따라 세율이 달라요.'],
+  ['취득세', `집을 사면 내는 세금이에요. 잔금일(취득일)부터 ${DEAL_RULES.acquisitionTaxDays}일 안에 신고·납부해야 하고, 집값 구간·면적·생애최초 여부에 따라 세율이 달라요.`],
   ['등기부등본 (등기사항전부증명서)', '집의 주인과 빚을 보여 주는 서류예요. 갑구에는 소유자와 압류·가압류, 을구에는 근저당 같은 빚이 적혀 있어요. 계약 직전과 잔금 직전에 다시 떼어 보세요.', '갑구 을구'],
   ['근저당', '집을 담보로 잡은 빚이에요. 매도인의 근저당은 잔금 때 갚고 말소한다는 특약을 계약서에 넣으세요.', '저당 담보'],
   ['건축물대장', '건물의 용도와 면적을 적은 서류예요. 위반건축물로 올라 있으면 대출이 안 나오거나 이행강제금을 낼 수 있어요.'],
@@ -493,7 +495,7 @@ export const GLOSSARY: Array<[string, string, string?]> = [
   ['전입신고·확정일자', '세입자가 보증금을 지키는 장치예요. 이사한 날 전입신고를 하고 계약서에 확정일자를 받으면 다음 날부터 대항력과 우선변제권이 생겨요.', '대항력'],
   ['묵시적 갱신', `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 집주인이나 세입자 누구도 아무 말을 하지 않으면 같은 조건으로 2년 연장돼요. 세입자는 그 뒤 언제든 해지를 알릴 수 있고, ${LEASE_RULES.implicitTerminationMonths}개월 뒤 끝나요.`, '자동 연장'],
   ['원리금균등·원금균등', '원리금균등은 매달 같은 돈을 갚고, 원금균등은 원금을 똑같이 나눠 갚아 처음에 많고 점점 줄어요. 전체 이자는 원금균등이 적어요.', '상환 방식'],
-  ['중도상환수수료', '대출을 받고 보통 3년 안에 미리 갚으면 남은 기간에 비례해 내는 수수료예요. 3년이 지나면 대부분 없어요.'],
+  ['중도상환수수료', `대출을 받고 보통 ${DEAL_RULES.prepayFeeYears}년 안에 미리 갚으면 남은 기간에 비례해 내는 수수료예요. ${DEAL_RULES.prepayFeeYears}년이 지나면 대부분 없어요.`],
   ['중개보수', '공인중개사에게 내는 수수료예요. 매매가 구간마다 상한 요율이 정해져 있고, 그 안에서 협의할 수 있어요.', '복비 수수료'],
 ];
 
@@ -533,7 +535,11 @@ interface OfferDraft {
 }
 
 export function OffersPanel({ input, result }: { input: PurchaseInput; result: PurchaseResult }) {
-  const blank = (i: number): OfferDraft => ({ id: `${Date.now()}-${i}`, name: `은행 ${String.fromCharCode(65 + i)}`, amount: null, ratePct: null, prepayFeePct: 1.2, upfront: 15 });
+  const blank = (i: number, taken: OfferDraft[] = []): OfferDraft => {
+    let n = i;
+    while (taken.some((o) => o.name === `은행 ${String.fromCharCode(65 + n)}`)) n++;
+    return { id: `${Date.now()}-${i}`, name: `은행 ${String.fromCharCode(65 + n)}`, amount: null, ratePct: null, prepayFeePct: 1.2, upfront: 15 };
+  };
   const [offers, setOffers] = useState<OfferDraft[]>([]);
   const [years, setYears] = useState(5);
   useEffect(() => {
@@ -573,7 +579,9 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
     ready.map((o) => ({ name: o.name, amount: o.amount ?? result.loan, ratePct: o.ratePct!, termYears: result.termYears, prepayFeePct: o.prepayFeePct, upfront: o.upfront })),
     years,
   );
-  const best = rows.length > 1 ? Math.min(...rows.map((r) => r.cost)) : null;
+  // 한도가 모자라는 견적은 빌리는 돈이 적어 이자가 적게 보이니 '가장 적어요'에서 뺀다
+  const full = rows.filter((r) => r.offer.amount >= result.loan);
+  const best = rows.length > 1 && full.length > 0 ? Math.min(...full.map((r) => r.cost)) : null;
   return (
     <div>
       <p className="mb-3 text-sm text-mute">
@@ -602,7 +610,7 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
           </fieldset>
         ))}
         {offers.length < 3 && (
-          <button type="button" onClick={() => persist([...offers, blank(offers.length)])} className="min-h-11 self-start rounded-xl border border-dashed border-line px-4 text-sm hover:border-ink">
+          <button type="button" onClick={() => persist([...offers, blank(offers.length, offers)])} className="min-h-11 self-start rounded-xl border border-dashed border-line px-4 text-sm hover:border-ink">
             견적 하나 더
           </button>
         )}
@@ -625,10 +633,10 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
-                const win = best !== null && Math.round(r.cost) === Math.round(best);
+              {rows.map((r, i) => {
+                const win = best !== null && r.offer.amount >= result.loan && Math.round(r.cost) === Math.round(best);
                 return (
-                  <tr key={r.offer.name + r.offer.ratePct} className="border-b border-line">
+                  <tr key={ready[i]!.id} className="border-b border-line">
                     <td className="py-1.5 pr-3">
                       <b>{r.offer.name}</b> <span className="text-mute">{r.offer.ratePct}%</span>
                       {r.offer.amount < result.loan && <span className="block text-[13px] text-brick">한도가 {won(result.loan - r.offer.amount)} 적어요</span>}
@@ -647,7 +655,12 @@ export function OffersPanel({ input, result }: { input: PurchaseInput; result: P
           </table>
           {rows.length > 1 && best !== null && (
             <p className="mt-2 text-sm">
-              가장 비싼 견적과 차이는 {years}년 동안 <b className="num">{won(Math.max(...rows.map((r) => r.cost)) - best)}</b>이에요.
+              {full.length > 1 ? (
+                <>
+                  가장 비싼 견적과 차이는 {years}년 동안 <b className="num">{won(Math.max(...full.map((r) => r.cost)) - best)}</b>이에요.
+                </>
+              ) : null}
+              {full.length < rows.length && ` 한도가 지금 대출보다 적은 견적은 빌리는 돈이 적어 비용이 적게 보이니 비교에서 뺐어요.`}
             </p>
           )}
         </div>

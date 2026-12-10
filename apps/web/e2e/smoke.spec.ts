@@ -705,9 +705,15 @@ test('한 달 살림: 연소득으로 실수령을 어림하고, 생활비를 �
   await expect(page.getByText(/내 몫 .+ → /)).toBeVisible();
   await expect(page.getByText(/매달 .+이 모자라요/)).toBeVisible();
   // 실수령액을 직접 넣으면 되돌리기 버튼이 생긴다
-  await page.locator('#take-home').fill('900');
+  // 한 글자씩 쳐도 칸이 다시 그려지지 않아 포커스가 남는다
+  await page.locator('#take-home').fill('');
+  await page.locator('#take-home').pressSequentially('900');
+  await expect(page.locator('#take-home')).toBeFocused();
+  await expect(page.locator('#take-home')).toHaveValue(/^900/);
   await page.locator('#take-home').blur();
-  await expect(page.getByRole('button', { name: /연소득으로 어림한 .+으로 되돌리기/ })).toBeVisible();
+  await page.getByRole('button', { name: /연소득으로 어림한 .+으로 되돌리기/ }).click();
+  await expect(page.getByText(/세전 연소득 .+ 기준 어림이에요/)).toBeVisible();
+  await expect(page.locator('#take-home')).not.toHaveValue(/^900/);
 });
 
 test('돈 내는 일정: 캘린더 파일(.ics)로 계약·잔금·취득세 기한을 내보낸다', async ({ page }) => {
