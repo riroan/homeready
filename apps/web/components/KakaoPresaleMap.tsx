@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatManwon as won, type Trade } from '@homeready/engine';
-import { loadSdk, savedView, short, VIEW_KEY, type KMap, type KOverlay } from './KakaoMarketMap';
+import { AREA_BANDS, bandOf, formatManwon as won, type AreaBand, type Trade } from '@homeready/engine';
+import { loadSdk, savedView, short, useStored, VIEW_KEY, type KMap, type KOverlay } from './KakaoMarketMap';
+import { Select } from './ui';
 
 /**
  * 카카오 지도 위 청약 분양 공고.
@@ -51,6 +52,31 @@ const range = (a: string | null, b: string | null) => (a && b && a !== b ? `${md
 /** '서울특별시 …' → '서울' (시·도 묶음 핀) */
 const sido = (p: PresaleItem) => p.region || p.address.split(' ')[0]!.replace(/(특별자치|특별|광역)?(시|도)$/, '').slice(0, 4);
 
+/** 필터 (다음 접속에도 기억) */
+export interface PresaleFilter { band: AreaBand | 'all'; price: string; units: string; moveIn: string }
+const NO_FILTER: PresaleFilter = { band: 'all', price: 'all', units: '0', moveIn: 'all' };
+const PRICES: Record<string, [number, number]> = { u3: [0, 30000], '3to6': [30000, 60000], '6to9': [60000, 90000], o9: [90000, Infinity] };
+/**
+ * 필터에 맞는지와 핀에 쓸 최저 분양가. 평형·가격대는 주택형 하나라도 둘 다 맞으면 통과하고, 최저가도 맞는 주택형 중에서.
+ * 무순위·잔여세대는 남은 세대 수라 세대수 필터에 거의 걸린다.
+ */
+export function matchPresale(p: PresaleItem, f: PresaleFilter, today: string, maxPrice: number): { ok: boolean; minPrice: number | null } {
+  const no = { ok: false, minPrice: null };
+  if (p.units < (Number(f.units) || 0)) return no;
+  if (f.moveIn !== 'all') {
+    if (!p.moveIn) return no;
+    const m = (Number(p.moveIn.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(p.moveIn.slice(4, 6)) - Number(today.slice(5, 7));
+    if (f.moveIn === '2' ? m > 24 : f.moveIn === '4' ? m <= 24 || m > 48 : f.moveIn === 'later' ? m <= 48 : false) return no;
+  }
+  const range = f.price === 'fits' ? (maxPrice > 0 ? [0, maxPrice] : null) : (PRICES[f.price] ?? null);
+  const band = f.band in AREA_BANDS ? f.band : null;
+  if (!range && !band) return { ok: true, minPrice: p.minPrice };
+  const prices = p.models.filter((m) => (!band || bandOf(m.areaM2) === band) && (!range || (m.price != null && m.price > range[0] && m.price <= range[1])));
+  if (prices.length === 0) return no;
+  const known = prices.flatMap((m) => (m.price != null ? [m.price] : []));
+  return { ok: true, minPrice: known.length ? Math.min(...known) : null };
+}
+
 let cache: Promise<{ items: PresaleItem[]; updatedAt?: string | null }> | null = null;
 function getPresales() {
   cache ??= fetch('/api/market/presales').then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
@@ -66,10 +92,11 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
   const [items, setItems] = useState<PresaleItem[]>([]);
   const [picked, setPicked] = useState<PresaleItem | null>(null);
   /** 마감한 공고도 보기 */
-  const [showDone, setShowDone] = useState(false);
+  const [showDone, setShowDone] = useStored('homeready.presale.showDone.v1', false);
+  const [filter, setFilter] = useStored('homeready.presale.filter.v1', NO_FILTER);
   const draw = useRef<() => void>(() => {});
-  const latest = useRef({ items, maxPrice, showDone });
-  latest.current = { items, maxPrice, showDone };
+  const latest = useRef({ items, maxPrice, showDone, filter });
+  latest.current = { items, maxPrice, showDone, filter };
   const today = useMemo(todayKst, []);
 
   useEffect(() => {
@@ -89,8 +116,11 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
           try {
             sessionStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.getLat(), lng: c.getLng(), level: zoom }));
           } catch {}
-          const { items: all, maxPrice: max, showDone: done } = latest.current;
-          const shown = all.filter((p) => done || !presaleStage(p, today).done);
+          const { items: all, maxPrice: max, showDone: done, filter: f } = latest.current;
+          const shown = all.flatMap((p) => {
+            const m = matchPresale(p, f, today, max);
+            return m.ok && (done || !presaleStage(p, today).done) ? [{ ...p, minPrice: m.minPrice }] : [];
+          });
           for (const o of overlays.current) o.setMap(null);
           // 멀리서는 시·도별로 묶는다 (전국 공고가 한곳에 겹치지 않게)
           if (zoom >= 10) {
@@ -136,13 +166,31 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
       overlays.current = [];
     };
   }, [jsKey, today]);
-  useEffect(() => draw.current(), [maxPrice, showDone]);
+  useEffect(() => draw.current(), [maxPrice, showDone, filter]);
 
-  const visible = items.filter((p) => showDone || !presaleStage(p, today).done).length;
+  const open = items.filter((p) => showDone || !presaleStage(p, today).done);
+  const visible = open.filter((p) => matchPresale(p, filter, today, maxPrice).ok).length;
+  const set = (k: keyof PresaleFilter) => (v: string) => setFilter({ ...filter, [k]: v });
+  const applied = (Object.keys(NO_FILTER) as Array<keyof PresaleFilter>).filter((k) => filter[k] !== NO_FILTER[k] && !(k === 'price' && filter.price === 'fits' && maxPrice <= 0)).length;
   const st = picked && presaleStage(picked, today);
   return (
     <div>
       <div className="flex flex-wrap items-start gap-x-3">{leading}</div>
+      {state === 'ok' && (
+        <details className="mb-2 rounded-lg border border-line bg-panel px-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">필터{applied > 0 ? ` · ${applied}개 적용` : ''}</summary>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+            <Select id="presale-band" label="평형" value={filter.band} onChange={set('band')} options={[['all', '전체'], ...(Object.entries(AREA_BANDS) as Array<[AreaBand, { short: string }]>).map(([k, b]) => [k, b.short] as const)]} />
+            <Select id="presale-price" label="분양가" value={filter.price} onChange={set('price')} options={[['all', '전체'], ...(maxPrice > 0 ? [['fits', '살 수 있는 값'] as const] : []), ['u3', '3억 이하'], ['3to6', '3~6억'], ['6to9', '6~9억'], ['o9', '9억 초과']]} />
+            <Select id="presale-units" label="세대수" value={filter.units} onChange={set('units')} options={[['0', '전체'], ['100', '100세대 이상'], ['300', '300세대 이상'], ['1000', '1000세대 이상']]} />
+            <Select id="presale-movein" label="입주 시기" value={filter.moveIn} onChange={set('moveIn')} options={[['all', '전체'], ['2', '2년 안'], ['4', '2~4년'], ['later', '4년 넘게']]} />
+          </div>
+          <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 pb-2 text-[12px] text-mute">
+            무순위·잔여세대는 남은 세대 수라 세대수 필터에 대부분 빠져요.
+            {applied > 0 && <button type="button" onClick={() => setFilter(NO_FILTER)} className="min-h-9 text-sm text-ink underline">필터 지우기</button>}
+          </p>
+        </details>
+      )}
       <div className="relative -mx-4 sm:mx-0">
         <div ref={box} className="h-[max(480px,calc(100dvh-180px))] w-full overflow-hidden border-y border-line sm:rounded-xl sm:border" aria-label="분양 공고 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
@@ -155,7 +203,7 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
         )}
         {state === 'ok' && visible === 0 && (
           <p className="pointer-events-none absolute inset-x-3 top-14 z-10 mx-auto w-fit rounded-lg bg-panel px-3 py-2 text-center text-[13px] shadow-md" role="status">
-            {items.length === 0 ? '아직 모은 분양 공고가 없어요.' : '진행 중인 분양 공고가 없어요.'}
+            {items.length === 0 ? '아직 모은 분양 공고가 없어요.' : open.length > 0 ? '필터에 맞는 분양 공고가 없어요.' : '진행 중인 분양 공고가 없어요.'}
           </p>
         )}
         {picked && st && (
@@ -197,9 +245,9 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
                 <p className="mt-1 text-[12px] text-mute">주택형별 최고 분양가예요. 누르면 그 값으로 계산기에서 살 수 있는지 봐요.</p>
               </>
             )}
-            <p className="mt-1 flex flex-wrap gap-x-3">
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               {picked.url && /^https?:\/\//.test(picked.url) && (
-                <a href={picked.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-2">청약홈 공고 보기</a>
+                <a href={picked.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-bold text-panel">청약홈 공고 보기 ↗</a>
               )}
               <a href={`https://map.kakao.com/link/map/${encodeURIComponent(picked.name)},${picked.lat},${picked.lng}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-mute underline underline-offset-2">
                 카카오맵에서 주변 보기

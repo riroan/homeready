@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { formatManwon as won, type Trade } from '@homeready/engine';
+import { Select } from './ui';
 
 /**
  * 카카오 지도 위 실거래 가격.
@@ -70,6 +71,7 @@ interface Item {
   jibun?: string;
   /** 단지 검색 결과에만: 구 이름 */
   gu?: string;
+  buildYear?: number | null;
 }
 /** 카카오 지도 레벨(1 가까움 ~ 14 멂)에 따라 보여 줄 단위 */
 export const levelFor = (zoom: number): Level => (zoom >= 8 ? 'gu' : zoom >= 6 ? 'dong' : 'complex');
@@ -93,6 +95,25 @@ export function savedView(): typeof HOME {
 /** 핀에 들어갈 짧은 금액: 9.5억, 12억, 2,700만 */
 export const short = (v: number) => (v >= 10_000 ? `${+(v / 10_000).toFixed(1)}억` : `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}만`);
 
+/** 다음 접속에도 기억하는 값 (localStorage, JSON). 처음 그릴 때는 init (서버 렌더와 맞추려고) */
+export function useStored<T>(key: string, init: T): [T, (v: T) => void] {
+  const [v, setV] = useState(init);
+  useEffect(() => {
+    try {
+      const s: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (s !== null && typeof s === typeof init) setV((typeof init === 'object' ? { ...init, ...(s as object) } : s) as T);
+    } catch {}
+  }, [key]);
+  return [v, (n: T) => {
+    setV(n);
+    try {
+      localStorage.setItem(key, JSON.stringify(n));
+    } catch {}
+  }];
+}
+const BUILT = [['all', '전체'], ['5', '5년 이내'], ['10', '10년 이내'], ['20', '20년 이내'], ['old', '20년 넘음']] as const;
+type Built = (typeof BUILT)[number][0];
+
 const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean; updatedAt?: string | null }>>();
 function getItems(url: string) {
   let p = memo.get(url);
@@ -114,11 +135,11 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const [picked, setPicked] = useState<Item | null>(null);
   const [note, setNote] = useState('');
   /** 살 수 있는 곳만 (계산기 조건이 있을 때) */
-  const [onlyFits, setOnlyFits] = useState(false);
-  // 탭을 오가도 기억한다
-  useEffect(() => setOnlyFits(sessionStorage.getItem('homeready.map.onlyFits') === '1'), []);
-  const latest = useRef({ type, maxPrice, onlyFits });
-  latest.current = { type, maxPrice, onlyFits: onlyFits && maxPrice > 0 };
+  const [onlyFits, setOnlyFits] = useStored('homeready.map.onlyFits.v1', false);
+  /** 건축연도 (단지 단계에서만 거른다) */
+  const [built, setBuilt] = useStored<Built>('homeready.map.built.v1', 'all');
+  const latest = useRef({ type, maxPrice, onlyFits, built });
+  latest.current = { type, maxPrice, onlyFits: onlyFits && maxPrice > 0, built: BUILT.some(([k]) => k === built) ? built : 'all' };
   const refresh = useRef<() => void>(() => {});
   const onSdkErrorRef = useRef(onSdkError);
   onSdkErrorRef.current = onSdkError;
@@ -186,7 +207,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           const sw = b.getSouthWest();
           const ne = b.getNorthEast();
           const bbox = [sw.getLat(), sw.getLng(), ne.getLat(), ne.getLng()].map((x) => x.toFixed(2)).join(',');
-          const url = `/api/market/map?level=${lv}&type=${latest.current.type}${lv === 'gu' ? '' : `&bbox=${bbox}`}`;
+          const byYear = latest.current.type === 'apt' && latest.current.built !== 'all';
+          const url = `/api/market/map?level=${lv}&type=${latest.current.type}${lv === 'gu' ? '' : `&bbox=${bbox}`}${lv === 'complex' && byYear ? `&built=${latest.current.built}` : ''}`;
           const my = ++seq;
           getItems(url).then(
             (d) => {
@@ -194,7 +216,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
               setLevel(lv);
               // 단지 단계를 벗어나면 열어 둔 단지 카드는 닫는다 (지도를 가리지 않게)
               if (lv !== 'complex') setPicked(null);
-              setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : '');
+              setNote(d.truncated ? '단지가 많아 거래가 많은 곳부터 일부만 보여요. 더 확대해 보세요.' : byYear && lv !== 'complex' ? '건축연도 필터는 단지가 보일 만큼 확대하면 적용돼요.' : '');
               if (d.items.length === 0) {
                 // 구 단계는 화면과 상관없이 전체라, 그것도 비면 이 종류 자료가 아직 하나도 없다 (구 단계 응답은 캐시에서)
                 const t = latest.current.type;
@@ -204,6 +226,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                     my === seq && alive && setNote(
                       g.items.length === 0 ? `아직 모은 ${t === 'villa' ? '빌라' : '아파트'} 실거래가 없어요.`
                       : t === 'villa' && lv === 'complex' ? '빌라는 단지별 위치가 없어 동까지만 보여요. 조금 축소해 보세요.'
+                      : byYear ? '이 화면에는 고른 건축연도의 단지가 없어요.'
                       : '이 화면에는 아직 자료가 없어요.',
                     ),
                   () => {},
@@ -266,7 +289,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   // 집 종류·최대 매매가가 바뀌면 다시 그린다 (자료는 캐시에서)
   useEffect(() => {
     refresh.current();
-  }, [type, maxPrice, onlyFits]);
+  }, [type, maxPrice, onlyFits, built]);
 
   return (
     <div>
@@ -303,6 +326,14 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         </form>
       )}
       </div>
+      {type === 'apt' && state === 'ok' && (
+        <details className="mb-2 rounded-lg border border-line bg-panel px-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">필터{built !== 'all' ? ` · ${BUILT.find(([k]) => k === built)?.[1] ?? ''}` : ''}</summary>
+          <div className="grid grid-cols-2 gap-x-3 pb-3 sm:grid-cols-4">
+            <Select id="map-built" label="건축연도" value={built} options={BUILT} onChange={setBuilt} />
+          </div>
+        </details>
+      )}
       <div className={tall ? 'relative -mx-4 sm:mx-0' : 'relative'}>
         <div ref={box} className={`w-full overflow-hidden border-line ${tall ? 'h-[max(480px,calc(100dvh-180px))] border-y sm:rounded-xl sm:border' : 'h-[460px] rounded-xl border sm:h-[560px]'}`} aria-label="실거래 가격 지도" role="region" />
         {state === 'loading' && <p className="absolute inset-0 grid place-items-center text-sm text-mute">지도를 불러오는 중…</p>}
@@ -311,7 +342,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         )}
         {maxPrice > 0 && state === 'ok' && (
           <label className="absolute left-2 top-2 z-10 flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-2.5 text-sm font-bold shadow-md" title={`${won(maxPrice)} 이하`}>
-            <input type="checkbox" checked={onlyFits} onChange={(e) => { setOnlyFits(e.target.checked); sessionStorage.setItem('homeready.map.onlyFits', e.target.checked ? '1' : '0'); }} className="h-5 w-5 accent-[var(--color-ok)]" />
+            <input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} className="h-5 w-5 accent-[var(--color-ok)]" />
             살 수 있는 곳만
           </label>
         )}
@@ -347,7 +378,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
               <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
             </p>
             <p className="mt-1 text-sm text-mute">
-              {picked.dong} · 최근 12개월 {picked.deals}건{picked.perPyeong ? ` · 평당 ${won(picked.perPyeong)}` : ''}
+              {picked.dong}{picked.buildYear ? ` · ${picked.buildYear}년 준공` : ''} · 최근 12개월 {picked.deals}건{picked.perPyeong ? ` · 평당 ${won(picked.perPyeong)}` : ''}
             </p>
             {picked.lastPrice != null && (
               <>

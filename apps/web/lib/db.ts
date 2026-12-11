@@ -104,10 +104,13 @@ const SCHEMA = [
     KEY idx_notice (notice_date)
   ) DEFAULT CHARSET=utf8mb4`,
 ];
+// 이미 있는 표에 나중에 더한 칸 (이미 있으면 1060 오류라 넘긴다)
+const ALTERS = ['ALTER TABLE complexes ADD COLUMN build_year SMALLINT NULL'];
 
 export function ensureSchema(): Promise<void> {
   schemaReady ??= (async () => {
     for (const sql of SCHEMA) await db().query(sql);
+    for (const sql of ALTERS) await db().query(sql).catch((e: { errno?: number }) => { if (e.errno !== 1060) throw e; });
   })().catch((e) => {
     schemaReady = null; // 다음에 다시 시도
     throw e;

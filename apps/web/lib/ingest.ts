@@ -187,9 +187,10 @@ export async function geocodeComplexes(max: number, now?: Date): Promise<number>
       const [dong, jibun, name] = k.split('|') as [string, string, string];
       const last = ts.reduce((x, y) => (y.date > x.date ? y : x));
       const ppy = median(ts.filter((t) => t.areaM2 > 0).map((t) => t.price / (t.areaM2 / PYEONG)));
+      const built = Math.max(0, ...ts.map((t) => t.buildYear || 0)) || null;
       await exec(
-        'INSERT INTO complexes (lawd, dong, jibun, name, kind, last_price, last_area, last_date, deals_12m, median_per_pyeong) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE last_price = VALUES(last_price), last_area = VALUES(last_area), last_date = VALUES(last_date), deals_12m = VALUES(deals_12m), median_per_pyeong = VALUES(median_per_pyeong)',
-        [a.code, dong, jibun, name, 'apt', last.price, last.areaM2, last.date, ts.length, ppy],
+        'INSERT INTO complexes (lawd, dong, jibun, name, kind, last_price, last_area, last_date, deals_12m, median_per_pyeong, build_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE last_price = VALUES(last_price), last_area = VALUES(last_area), last_date = VALUES(last_date), deals_12m = VALUES(deals_12m), median_per_pyeong = VALUES(median_per_pyeong), build_year = VALUES(build_year)',
+        [a.code, dong, jibun, name, 'apt', last.price, last.areaM2, last.date, ts.length, ppy, built],
       );
     }
   }

@@ -48,16 +48,20 @@ export async function GET(req: Request) {
     }
     if (level === 'complex') {
       if (type === 'villa') return ok({ level, items: [] }); // 빌라는 단지 좌표를 만들지 않는다
+      // 건축연도: built=5|10|20 (그 햇수 안에 지음), old (20년 넘음)
+      const built = p.get('built') ?? '';
+      const year = new Date(Date.now() + 9 * 3600_000).getUTCFullYear();
+      const byYear = built === 'old' ? ['AND build_year < ?', year - 20] : ['5', '10', '20'].includes(built) ? ['AND build_year >= ?', year - Number(built)] : null;
       const rows = await query<RowDataPacket>(
-        `SELECT lawd, dong, jibun, name, lat, lng, last_price, last_area, last_date, deals_12m, median_per_pyeong
-         FROM complexes WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND deals_12m > 0
+        `SELECT lawd, dong, jibun, name, lat, lng, last_price, last_area, last_date, deals_12m, median_per_pyeong, build_year
+         FROM complexes WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND deals_12m > 0 ${byYear?.[0] ?? ''}
          ORDER BY deals_12m DESC LIMIT ${MAX_COMPLEXES}`,
-        [s, n, w, e],
+        [s, n, w, e, ...(byYear ? [byYear[1]] : [])],
       );
       return ok({
         level,
         truncated: rows.length >= MAX_COMPLEXES,
-        items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}-${r.jibun}-${r.name}`, lawd: r.lawd, jibun: r.jibun, name: r.name, dong: r.dong, lat: r.lat, lng: r.lng, lastPrice: r.last_price, lastArea: r.last_area, lastDate: r.last_date, deals: r.deals_12m, perPyeong: r.median_per_pyeong })),
+        items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}-${r.jibun}-${r.name}`, lawd: r.lawd, jibun: r.jibun, name: r.name, dong: r.dong, lat: r.lat, lng: r.lng, lastPrice: r.last_price, lastArea: r.last_area, lastDate: r.last_date, deals: r.deals_12m, perPyeong: r.median_per_pyeong, buildYear: r.build_year })),
       });
     }
     return Response.json({ error: 'level' }, { status: 400 });

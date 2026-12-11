@@ -34,7 +34,7 @@ async function mockMap(page: Page, { villa = false } = {}) {
     const items =
       level === 'gu' ? [{ id: '11680', name: '강남구', lat: 37.5, lng: 127.05, deals: 300, medianPrice: 250000, perPyeong: 8000 }]
       : level === 'dong' ? [{ id: '11680:역삼동', name: '역삼동', lat: 37.5, lng: 127.04, deals: 50, medianPrice: 200000, perPyeong: 7000 }]
-      : [{ id: 'c1', lawd: '11680', jibun: '1', name: '가단지', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700, dong: '역삼동' }];
+      : [{ id: 'c1', lawd: '11680', jibun: '1', name: '가단지', lat: 37.5, lng: 127.04, deals: 12, lastPrice: 95000, lastArea: 84.9, lastDate: '2026-11-07', perPyeong: 3700, dong: '역삼동', buildYear: 2015 }];
     return r.fulfill({ json: { level, items, ...(level === 'gu' ? { updatedAt: '2026-12-09T19:30:00Z' } : {}) } });
   });
   await page.route('**/api/market/complex-trades?**', (r) =>
@@ -175,4 +175,71 @@ test('분양 지도: 진행 중인 공고만 핀으로, 누르면 일정과 주�
   await card.getByRole('button', { name: /059\.9900A .*살 수 있나 보기/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#price')).toHaveValue('72000');
+});
+
+test('시세 지도: 건축연도 필터는 단지 단계에서 서버에 넘기고, 다시 열어도 기억한다', async ({ page }) => {
+  await mockMap(page);
+  const urls: string[] = [];
+  page.on('request', (r) => r.url().includes('/api/market/map?') && urls.push(r.url()));
+  await page.goto('/map');
+  await page.getByText('필터', { exact: true }).click();
+  await page.locator('#map-built').click();
+  await page.getByRole('option', { name: '10년 이내' }).click();
+  await expect(page.getByRole('status')).toContainText('단지가 보일 만큼 확대하면');
+  await page.getByRole('button', { name: /^강남구/ }).click();
+  await page.getByRole('button', { name: /^역삼동/ }).click();
+  await page.getByRole('button', { name: /^가단지 최근 거래/ }).click();
+  await expect(page.getByRole('dialog', { name: '가단지 최근 거래' })).toContainText('2015년 준공');
+  expect(urls.filter((u) => u.includes('level=complex')).every((u) => u.includes('built=10'))).toBe(true);
+  expect(urls.some((u) => u.includes('level=gu') && u.includes('built'))).toBe(false);
+  await page.reload();
+  await expect(page.getByText('필터 · 10년 이내')).toBeVisible();
+  await page.getByText('필터 · 10년 이내').click();
+  await expect(page.locator('#map-built')).toContainText('10년 이내');
+});
+
+test('분양 지도: 평형·분양가·세대수·입주 시기로 거르고, 다음 접속에도 기억한다', async ({ page }) => {
+  await mockMap(page);
+  const kst = (d: number) => new Date(Date.now() + 9 * 3600_000 + d * 86_400_000).toISOString().slice(0, 10);
+  const base = { kind: 'apt', region: '서울', url: 'https://www.applyhome.co.kr/x', lat: 37.5, lng: 127.04, address: '서울특별시 강남구 역삼동 1', noticeDate: kst(-3), receiptBegin: kst(5), receiptEnd: kst(7), winnerDate: kst(14), contractBegin: kst(30), contractEnd: kst(32) };
+  const y = Number(kst(0).slice(0, 4));
+  await page.route('**/api/market/presales', (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          { ...base, id: 'p1', name: '새단지', units: 500, moveIn: `${y + 1}06`, models: [{ type: '084.9800A', areaM2: 84.98, units: 120, price: 98000 }, { type: '059.9900A', areaM2: 59.99, units: 80, price: 72000 }], minPrice: 72000, maxPrice: 98000 },
+          { ...base, id: 'p3', name: '큰단지', units: 1200, moveIn: `${y + 5}06`, models: [{ type: '114.0000A', areaM2: 114, units: 1200, price: 150000 }], minPrice: 150000, maxPrice: 150000 },
+        ],
+      },
+    }));
+  await page.goto('/map');
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '분양' }).click();
+  await expect(page.getByRole('button', { name: /^큰단지 분양/ })).toBeVisible();
+  await page.getByText('필터', { exact: true }).click();
+  // 85㎡ 초과: 새단지는 85㎡ 넘는 주택형이 없다
+  await page.locator('#presale-band').click();
+  await page.getByRole('option', { name: '85㎡ 초과' }).click();
+  await expect(page.getByRole('button', { name: /^새단지 분양/ })).toHaveCount(0);
+  // 평형을 되돌리고 분양가 6~9억: 새단지는 7.2억 주택형만 맞고(9.8억은 빠짐), 큰단지(15억)는 숨는다
+  await page.locator('#presale-band').click();
+  await page.getByRole('option', { name: '전체' }).click();
+  await page.locator('#presale-price').click();
+  await page.getByRole('option', { name: '6~9억' }).click();
+  await expect(page.getByRole('button', { name: /^새단지 분양 .*최저 분양가 7억 2,000만/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^큰단지 분양/ })).toHaveCount(0);
+  // 1000세대 이상까지 걸면 맞는 공고가 없다
+  await page.locator('#presale-units').click();
+  await page.getByRole('option', { name: '1000세대 이상' }).click();
+  await expect(page.getByRole('status')).toContainText('필터에 맞는 분양 공고가 없어요');
+  await page.reload();
+  await page.getByRole('group', { name: '주택 종류' }).getByRole('button', { name: '분양' }).click();
+  await expect(page.getByText('필터 · 2개 적용')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('필터에 맞는 분양 공고가 없어요');
+  await page.getByText('필터 · 2개 적용').click();
+  await page.getByRole('button', { name: '필터 지우기' }).click();
+  // 입주 시기 4년 넘게: 큰단지만
+  await page.locator('#presale-movein').click();
+  await page.getByRole('option', { name: '4년 넘게' }).click();
+  await expect(page.getByRole('button', { name: /^큰단지 분양/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^새단지 분양/ })).toHaveCount(0);
 });
