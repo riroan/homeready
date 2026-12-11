@@ -9,3 +9,24 @@ export function formatManwon(manwon: number): string {
   if (eok) return `${sign}${eok}억`;
   return `${sign}${rest.toLocaleString('ko-KR')}만`;
 }
+
+const KO_UNITS: Record<string, number> = { 억: 10_000, 천만: 1_000, 백만: 100, 십만: 10, 만: 1, 천: 1_000, 백: 100 };
+/**
+ * 입력 글자를 만원으로: '2억' → 20000, '2억 5천' → 25000, '2억5000' → 25000, '3천만' → 3000, '1,500' → 1500.
+ * 숫자만 쓰고 끝에 '원'을 붙이면 원 단위로 보고 만원으로 바꾼다('200000000원' → 20000).
+ * 집값 말투에서 '천'·'백'만 쓰면 천만·백만으로 본다('2억 5천' = 2억 5천만). 읽을 수 없으면 null
+ */
+export function parseManwon(text: string): number | null {
+  const s = text.replace(/[\s,]/g, '');
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (/^\d+(\.\d+)?원$/.test(s)) return Number(s.slice(0, -1)) / 10_000;
+  const body = s.replace(/원$/, '');
+  const parts = [...body.matchAll(/(\d+(?:\.\d+)?)(억|천만|백만|십만|만|천|백)?/g)];
+  if (!parts.length || parts.map((m) => m[0]).join('') !== body) return null;
+  // 단위 없는 숫자는 맨 끝에만 (예: '2억5000')
+  if (parts.slice(0, -1).some((m) => !m[2])) return null;
+  // 큰 단위부터 ('5천2억' 같은 순서는 받지 않는다)
+  const mult = parts.map((m) => (m[2] ? KO_UNITS[m[2]]! : 0));
+  if (mult.some((u, i) => i > 0 && u >= mult[i - 1]!)) return null;
+  return parts.reduce((sum, m) => sum + Number(m[1]) * (m[2] ? KO_UNITS[m[2]]! : 1), 0);
+}

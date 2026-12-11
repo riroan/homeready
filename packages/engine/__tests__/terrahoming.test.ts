@@ -5,12 +5,16 @@ const today = new Date('2026-12-15T00:00:00');
 const trade = (dong: string, date: string, price: number, areaM2 = 84, aptName = 'A'): Trade => ({ aptName, dong, jibun: '1', areaM2, floor: 5, price, date, buildYear: 2000 });
 
 describe('이상 신호 (terrahoming 레이더 기준)', () => {
-  test('동 ㎡당 중앙값이 직전 3개월보다 5% 넘게 오르면 급변, 표본이 5건 미만이면 보지 않는다', () => {
+  test('같은 단지·면적끼리 이번 달이 직전 3개월보다 5% 넘게 오르면 급변, 짝이 5개 미만이면 보지 않는다', () => {
     const ts: Trade[] = [];
-    for (let i = 0; i < 5; i++) ts.push(trade('상계동', `2026-10-0${i + 1}`, 80_000), trade('상계동', `2026-12-0${i + 1}`, 88_000));
-    for (let i = 0; i < 4; i++) ts.push(trade('중계동', `2026-10-0${i + 1}`, 80_000), trade('중계동', `2026-12-0${i + 1}`, 100_000));
-    const s = marketSignals(ts, today);
-    expect(s.jumps).toEqual([{ dong: '상계동', pct: 10, nCur: 5, nPrev: 5 }]);
+    for (let i = 0; i < 5; i++) ts.push(trade('상계동', '2026-10-01', 80_000, 84, `A${i}`), trade('상계동', '2026-12-01', 88_000, 84, `A${i}`));
+    for (let i = 0; i < 4; i++) ts.push(trade('중계동', '2026-10-01', 80_000, 84, `B${i}`), trade('중계동', '2026-12-01', 100_000, 84, `B${i}`));
+    expect(marketSignals(ts, today).jumps).toEqual([{ dong: '상계동', pct: 10, pairs: 5 }]);
+  });
+  test('비싼 단지만 이번 달에 거래돼도(구성 차이) 같은 단지 가격이 그대로면 급변이 아니다', () => {
+    const ts: Trade[] = [];
+    for (let i = 0; i < 5; i++) ts.push(trade('상계동', '2026-10-01', 50_000, 84, `C${i}`), trade('상계동', '2026-10-02', 100_000, 84, `D${i}`), trade('상계동', '2026-12-01', 100_000, 84, `D${i}`));
+    expect(marketSignals(ts, today).jumps).toEqual([]);
   });
   test('직전 달 거래량이 평소보다 z 2 이상 많으면 급증 (이번 달은 판정하지 않는다)', () => {
     const ts: Trade[] = [];
@@ -77,4 +81,23 @@ describe('인테리어 프리셋', () => {
     const { price: _p, ...rest } = base;
     expect(maxAffordablePrice({ ...rest, interior: 'full' }, RULES_2026).price).toBeLessThan(maxAffordablePrice(rest, RULES_2026).price);
   });
+});
+
+describe('금액 입력 해석 (QA: 한글 단위·원 단위)', () => {
+  test.each([
+    ['2억', 20_000], ['2억 5천', 25_000], ['2억5000', 25_000], ['2억 5천만원', 25_000], ['3천만', 3_000], ['1,500', 1_500],
+    ['2.5억', 25_000], ['200000000원', 20_000], ['500만', 500], ['35000', 35_000], ['0.5', 0.5],
+  ])('%s → %d만원', (t, v) => {
+    const { parseManwon } = jest.requireActual('../src') as typeof import('../src');
+    expect(parseManwon(t)).toBe(v);
+  });
+  test.each(['', '억', '이억', '2억억x', '5천2억'])('%s → 읽지 못함', (t) => {
+    const { parseManwon } = jest.requireActual('../src') as typeof import('../src');
+    expect(parseManwon(t)).toBeNull();
+  });
+});
+
+test('법정 최고금리는 규칙에 둔다 (연 20%)', () => {
+  const { DEAL_RULES } = jest.requireActual('../src') as typeof import('../src');
+  expect(DEAL_RULES.legalMaxRatePct).toBe(20);
 });

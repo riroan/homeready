@@ -236,14 +236,16 @@ const SALE_FIELD_NAME: Record<SaleField, string> = { acquisitionCost: '취득가
 /** 넣지 않은 매도 칸 이름 (없으면 빈 배열) */
 export const saleMissingNames = (s: SaleState) => (s.missing ?? []).map((k) => SALE_FIELD_NAME[k]);
 
+/** 갈아타기를 처음 고르면 아무 값도 넣지 않은 상태 (넣지 않은 기본값이 결과를 바꾸지 않게) */
 export const DEFAULT_SALE: SaleState = {
-  salePrice: 60_000,
-  acquisitionCost: 40_000,
-  holdYears: 5,
-  resideYears: 5,
+  salePrice: 0,
+  acquisitionCost: 0,
+  holdYears: 0,
+  resideYears: 0,
   adjustedAtPurchase: false,
-  loanBalance: 15_000,
+  loanBalance: 0,
   include: true,
+  missing: ['acquisitionCost', 'holdYears', 'resideYears'],
 };
 
 export function SalePanel({ sale, result, onChange }: { sale: SaleState; result: SaleResult; onChange: (s: SaleState) => void }) {

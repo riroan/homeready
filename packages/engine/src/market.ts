@@ -654,14 +654,15 @@ export function isPeriodLow(t: Trade, complexes: Complex[], minPrior = 3): boole
 
 /**
  * 시장 이상 신호 기준 (terrahoming 레이더와 같은 값).
- * 급변: 동 단위 이번 달 ㎡당 중앙값을 직전 3개월과 비교, 양쪽 모두 minSamples건 이상일 때만.
+ * 급변: 동 단위로 같은 단지·면적끼리 이번 달과 직전 3개월 중앙값을 짝지어 변화율의 중앙값을 낸다 (짝이 minSamples개 이상일 때만).
+ * 동 전체 ㎡당 중앙값을 바로 비교하면 이번 달에 어떤 단지가 거래됐는지에 따라 크게 튄다.
  * 거래량: 직전 달(이번 달은 신고가 덜 들어와 항상 적다) 건수의 z점수. 기준 달이 minBaselineMonths 미만이면 보지 않는다.
  */
 export const SIGNAL_RULES = { minSamples: 5, jumpPct: 5, priorMonths: 3, volumeZ: 2, minBaselineMonths: 6 };
 
 export interface MarketSignals {
-  /** 동별 이번 달 ㎡당 중앙값 변화 (±jumpPct% 이상만) */
-  jumps: Array<{ dong: string; pct: number; nCur: number; nPrev: number }>;
+  /** 동별 이번 달 가격 변화 (같은 단지·면적 짝 기준, ±jumpPct% 이상만) */
+  jumps: Array<{ dong: string; pct: number; pairs: number }>;
   /** 직전 달 거래량이 평소보다 크게 많을 때 */
   volume?: { month: string; count: number; mean: number; z: number };
 }
@@ -670,19 +671,24 @@ export function marketSignals(trades: Trade[], today = new Date(), r = SIGNAL_RU
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const cur = ym(today);
   const prevFrom = ym(new Date(today.getFullYear(), today.getMonth() - r.priorMonths, 1));
-  const byDong = new Map<string, { cur: number[]; prev: number[] }>();
+  // 동 → 단지·면적 → 이번 달 / 직전 가격들
+  const byDong = new Map<string, Map<string, { cur: number[]; prev: number[] }>>();
   for (const t of trades) {
     const m = t.date.slice(0, 7);
     const side = m === cur ? 'cur' : m >= prevFrom && m < cur ? 'prev' : null;
-    if (!side || t.areaM2 <= 0) continue;
-    if (!byDong.has(t.dong)) byDong.set(t.dong, { cur: [], prev: [] });
-    byDong.get(t.dong)![side].push(t.price / t.areaM2);
+    if (!side) continue;
+    const k = `${t.aptName}|${t.buildYear}|${Math.floor(t.areaM2)}`;
+    if (!byDong.has(t.dong)) byDong.set(t.dong, new Map());
+    const units = byDong.get(t.dong)!;
+    if (!units.has(k)) units.set(k, { cur: [], prev: [] });
+    units.get(k)![side].push(t.price);
   }
   const jumps: MarketSignals['jumps'] = [];
-  for (const [dong, v] of byDong) {
-    if (v.cur.length < r.minSamples || v.prev.length < r.minSamples) continue;
-    const pct = (median(v.cur) / median(v.prev) - 1) * 100;
-    if (Math.abs(pct) >= r.jumpPct) jumps.push({ dong, pct: Math.round(pct * 10) / 10, nCur: v.cur.length, nPrev: v.prev.length });
+  for (const [dong, units] of byDong) {
+    const ratios = [...units.values()].filter((v) => v.cur.length && v.prev.length).map((v) => median(v.cur) / median(v.prev) - 1);
+    if (ratios.length < r.minSamples) continue;
+    const pct = median(ratios) * 100;
+    if (Math.abs(pct) >= r.jumpPct) jumps.push({ dong, pct: Math.round(pct * 10) / 10, pairs: ratios.length });
   }
   jumps.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
 

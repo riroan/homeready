@@ -946,3 +946,35 @@ test('돈 내는 일정: 지금 사는 집 주변 신규 전세가 보증금의 
   await page.getByRole('tab', { name: '돈 내는 일정' }).click();
   await expect(page.locator('#home-district')).toContainText('노원구');
 });
+
+test('금액 칸: 한글 단위를 받고, 원 단위로 넣은 것 같으면 고칠 수 있게 묻는다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#cash').fill('2억 5천');
+  await expect(page.locator('label[for="cash"]').locator('..').getByText('2억 5,000만원')).toBeVisible();
+  await page.locator('#cash').fill('200000000');
+  const alert = page.getByRole('alert').filter({ hasText: '원으로 넣으셨나요?' });
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: '2억원으로 고치기' }).click();
+  await expect(page.locator('#cash')).toHaveValue('20000');
+  await expect(alert).toHaveCount(0);
+});
+
+test('금리가 법정 최고금리보다 높으면 알린다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#rate').fill('150');
+  await expect(page.getByRole('alert').filter({ hasText: '법정 최고금리(연 20%)보다 높아요' })).toBeVisible();
+  await page.locator('#rate').fill('4.5');
+  await expect(page.getByRole('alert').filter({ hasText: '법정 최고금리' })).toHaveCount(0);
+});
+
+test('갈아타기를 처음 고르면 넣지 않은 기존 집 값이 결과를 바꾸지 않고, 매도가 링크는 아래 탭으로 내려간다', async ({ page }) => {
+  await openWithExample(page);
+  await page.locator('#owner').click();
+  await page.getByRole('option', { name: /갈아타기/ }).click();
+  await expect(page.getByText(/기존 집 팔고 남는 돈/)).toHaveCount(0);
+  const link = page.getByRole('button', { name: '기존 집 매도가를 넣으면 판 돈을 보유 현금에 더해요' });
+  await link.click();
+  await expect(page.locator('#salePrice')).toBeInViewport();
+  await page.locator('#salePrice').fill('60000');
+  await expect(page.getByText(/기존 집 팔고 남는 돈/)).toBeVisible();
+});

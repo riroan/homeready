@@ -11,4 +11,6 @@ export const DEAL_RULES = {
   prepayFeeYears: 3,
   /** 비규제지역에서 자금조달계획서를 내야 하는 매매가 (이상). 규제지역은 금액과 관계없이 낸다 */
   fundingPlanMinPriceNonRegulated: 60_000,
+  /** 법정 최고금리 (연 %, 이자제한법·대부업법 시행령 2021.7.7). 이보다 높은 금리는 입력 실수로 본다 */
+  legalMaxRatePct: 20,
 } as const;

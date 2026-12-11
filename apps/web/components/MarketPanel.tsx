@@ -1183,7 +1183,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
             <div className="mt-3 border-l-[3px] border-brick bg-brick-soft px-3 py-2 text-sm" role="note">
               <p className="flex items-center gap-0.5 font-bold">
                 눈에 띄는 변화
-                <Help term="눈에 띄는 변화">{`동별 이번 달 평당가가 직전 ${SIGNAL_RULES.priorMonths}개월보다 ${SIGNAL_RULES.jumpPct}% 넘게 달라졌거나(양쪽 모두 ${SIGNAL_RULES.minSamples}건 이상), 지난달 거래량이 평소보다 크게 많을 때 보여 줘요. 이번 달 거래는 신고가 덜 들어와 건수가 적을 수 있어요.`}</Help>
+                <Help term="눈에 띄는 변화">{`같은 단지·같은 면적끼리 이번 달 가격이 직전 ${SIGNAL_RULES.priorMonths}개월보다 ${SIGNAL_RULES.jumpPct}% 넘게 달라진 동(비교한 곳이 ${SIGNAL_RULES.minSamples}곳 이상), 지난달 거래량이 평소보다 크게 많을 때 보여 줘요. 이번 달 거래는 신고가 덜 들어와 건수가 적을 수 있어요.`}</Help>
               </p>
               <ul className="mt-1 grid gap-0.5">
                 {load.data.signals.volume && (
@@ -1193,7 +1193,7 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
                 )}
                 {load.data.signals.jumps.slice(0, 5).map((x) => (
                   <li key={x.dong} className="num">
-                    {x.dong} 이번 달 평당가 {x.pct > 0 ? '+' : '−'}{Math.abs(x.pct)}% <span className="text-mute">({x.nCur}건, 직전 {x.nPrev}건 대비)</span>
+                    {x.dong} 이번 달 {x.pct > 0 ? '+' : '−'}{Math.abs(x.pct)}% <span className="text-mute">(같은 단지·면적 {x.pairs}곳)</span>
                   </li>
                 ))}
               </ul>

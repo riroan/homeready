@@ -24,6 +24,7 @@ import {
   type PurchaseInput,
   type RateType,
   COST_RULES,
+  DEAL_RULES,
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, districtOptions, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
@@ -160,7 +161,7 @@ function cleanNumbers<T extends object>(v: T, base: T): T {
 }
 function merge(saved: Partial<State> | null): State {
   if (!saved || typeof saved !== 'object') return DEFAULT_STATE;
-  const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) }, sale: { ...DEFAULT_SALE, ...(saved.sale ?? {}) }, household: { ...DEFAULT_HOUSEHOLD, ...(saved.household ?? {}) } };
+  const s: State = { ...DEFAULT_STATE, ...saved, input: { ...DEFAULT_STATE.input, ...(saved.input ?? {}) }, sale: saved.sale ? { ...DEFAULT_SALE, missing: undefined, ...saved.sale } : DEFAULT_SALE, household: { ...DEFAULT_HOUSEHOLD, ...(saved.household ?? {}) } };
   s.input = cleanNumbers(s.input, DEFAULT_STATE.input);
   s.sale = cleanNumbers(s.sale, DEFAULT_SALE);
   if (typeof s.leaseDeposit !== 'number' || !Number.isFinite(s.leaseDeposit) || s.leaseDeposit < 0) s.leaseDeposit = DEFAULT_STATE.leaseDeposit;
@@ -718,9 +719,14 @@ export default function Calculator() {
           <div>
             <MoneyInput id="cash" label="보유 현금" value={shownValue('cash')} onChange={(v) => set('cash', v)} {...req('cash')} help={<Help term="보유 현금">계약금부터 잔금, 취득세까지 쓸 수 있는 돈이에요. 지금 사는 집의 전세 보증금은 아래 칸에 따로 넣으세요.</Help>} />
             {saleCash > 0 && (
-              <button type="button" onClick={() => setTab('sale')} className="mt-1 text-left text-[13px] text-ok underline">
+              <button type="button" onClick={() => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="mt-1 text-left text-[13px] text-ok underline">
                 + 기존 집 팔고 남는 돈 {won(saleCash)}원{leaseDeposit > 0 ? '' : `, 합계 ${won(input.cash)}원으로 계산 중`}
                 {sale.missing?.length ? ' (양도세는 아직 반영 전)' : ''}
+              </button>
+            )}
+            {switching && sale.salePrice === 0 && (
+              <button type="button" onClick={() => { setTab('sale'); toolsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="mt-1 text-left text-[13px] font-bold text-ink underline">
+                기존 집 매도가를 넣으면 판 돈을 보유 현금에 더해요
               </button>
             )}
             {saleCash > 0 && (
@@ -757,7 +763,14 @@ export default function Calculator() {
           />
           {/* 휴대폰에서는 금리와 만기를 한 줄에 */}
           <div className="grid grid-cols-2 items-start gap-x-3.5 sm:contents">
-            <NumberInput id="rate" label="주담대 금리" unit="%" value={shownValue('ratePct')} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
+            <div>
+              <NumberInput id="rate" label="주담대 금리" unit="%" value={shownValue('ratePct')} step={0.05} onChange={(v) => set('ratePct', v)} {...req('ratePct')} />
+              {input.ratePct > DEAL_RULES.legalMaxRatePct && (
+                <p className="mt-1 text-[13px] font-bold text-brick" role="alert">
+                  법정 최고금리(연 {DEAL_RULES.legalMaxRatePct}%)보다 높아요. 연 금리를 %로 넣었는지 확인하세요.
+                </p>
+              )}
+            </div>
             <Select
               id="term"
               label="만기"

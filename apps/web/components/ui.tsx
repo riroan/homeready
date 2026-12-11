@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { districtsOf, formatManwon, type Province } from '@homeready/engine';
+import { districtsOf, formatManwon, parseManwon, type Province } from '@homeready/engine';
 
 export const field =
   'w-full min-h-11 rounded-lg border border-line bg-stone px-3 py-2 text-ink outline-none focus:ring-2 focus:ring-brick';
@@ -83,7 +83,7 @@ export function Help({ term, children }: { term: string; children: React.ReactNo
  * 숫자 입력 칸의 글자 상태. 입력하는 동안은 친 글자를 그대로 보여 주고(부모가 값을 고쳐도 덮어쓰지 않는다),
  * 칸을 비우면 onClear(있으면)를 부르고 빈칸으로 둔다. 포커스가 없을 때 값이 바뀌면 그 값을 보여 준다.
  */
-function useNumberField(value: number | null, onChange: (v: number) => void, onClear: (() => void) | undefined, required: boolean | undefined, showMissing: boolean | undefined, min = 0) {
+function useNumberField(value: number | null, onChange: (v: number) => void, onClear: (() => void) | undefined, required: boolean | undefined, showMissing: boolean | undefined, min = 0, parse: (t: string) => number | null = (t) => parseFloat(t)) {
   const [text, setText] = useState<string | null>(value === null ? '' : null);
   // 한 번 들렀다 나간 칸만 '필수' 안내를 띄운다 (처음 열자마자 빨갛게 하지 않게)
   const [touched, setTouched] = useState(false);
@@ -108,8 +108,8 @@ function useNumberField(value: number | null, onChange: (v: number) => void, onC
         else if (!required) onChange(0);
         return;
       }
-      const n = parseFloat(t);
-      if (Number.isFinite(n)) onChange(Math.max(min, n));
+      const n = parse(t);
+      if (n !== null && Number.isFinite(n)) onChange(Math.max(min, n));
     },
     onFocus: () => {
       focused.current = true;
@@ -132,6 +132,9 @@ const MissingNote = ({ id }: { id: string }) => (
 );
 
 /** 만원 단위 금액 입력. 아래에 억 단위로 읽어 주고 빠른 증감 버튼을 둔다. value가 null이면 빈칸 */
+/** 만원 칸에 이 값 이상이면 원 단위로 넣은 게 아닌지 묻는다 (100억) */
+const WON_SUSPECT = 1_000_000;
+
 export function MoneyInput(props: {
   id: string;
   label: string;
@@ -149,8 +152,11 @@ export function MoneyInput(props: {
   help?: React.ReactNode;
 }) {
   const steps = props.steps ?? [1_000, 10_000];
-  const f = useNumberField(props.value, props.onChange, props.onClear, props.required, props.showMissing);
+  // '2억 5천'처럼 한글 단위도 받는다
+  const f = useNumberField(props.value, props.onChange, props.onClear, props.required, props.showMissing, 0, parseManwon);
   const errId = `${props.id}-missing`;
+  // 100억(만원) 이상이면 원 단위로 넣었을 가능성이 크다 (예: 2억을 200000000으로)
+  const asWon = props.value !== null && props.value >= WON_SUSPECT ? Math.round(props.value / 10_000) : null;
   return (
     <div>
       <div className={labelCls}>
@@ -167,10 +173,9 @@ export function MoneyInput(props: {
       <div className="relative">
         <input
           id={props.id}
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={0}
-          step={steps[0]}
+          autoComplete="off"
           value={f.shown}
           required={props.required}
           aria-invalid={f.missing || undefined}
@@ -184,6 +189,14 @@ export function MoneyInput(props: {
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">만원</span>
       </div>
       {f.missing && <MissingNote id={errId} />}
+      {asWon !== null && (
+        <p className="mt-1 text-[13px] font-bold text-brick" role="alert">
+          만원 단위예요. 원으로 넣으셨나요?{' '}
+          <button type="button" onClick={() => { f.reset(); props.onChange(asWon); }} className="min-h-9 underline">
+            {formatManwon(asWon)}원으로 고치기
+          </button>
+        </p>
+      )}
       {!props.noSteps && <div className="mt-1 flex flex-wrap justify-end gap-1 print:hidden">
         {[
           { d: -steps[0]!, t: `−${formatManwon(steps[0]!)}` },

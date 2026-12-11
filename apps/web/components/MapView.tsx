@@ -56,7 +56,7 @@ export function MapView() {
       {status === 'loading' && <p className="py-20 text-center text-sm text-mute">불러오는 중…</p>}
       {status === 'error' && <p className="py-20 text-center text-sm text-mute">시세 지도를 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.</p>}
       {typeof status === 'object' && !jsKey && (
-        <p className="py-20 text-center text-sm text-mute">시세 지도는 아직 준비 중이에요. 계산기의 &lsquo;실거래가&rsquo; 탭에서 구별 시세를 볼 수 있어요.</p>
+        <p className="py-20 text-center text-sm text-mute">시세 지도는 아직 준비 중이에요. 구별 시세는 계산기 &rarr; &lsquo;따져 보기&rsquo; &rarr; &lsquo;실거래가&rsquo;에서 볼 수 있어요.</p>
       )}
       {jsKey && type === 'presale' && <KakaoPresaleMap jsKey={jsKey} maxPrice={maxPrice} leading={toggle} onUsePrice={usePrice} />}
       {jsKey && type !== 'presale' && (

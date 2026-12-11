@@ -494,13 +494,13 @@ test('카카오 지도를 못 불러오면 구별 색칠 지도로 바꾼다', a
 test('실거래가: 동 급변·거래량 급증 신호를 보여 준다', async ({ page }) => {
   await mockMarket(page);
   await page.route('**/api/market/11350?**', (r) =>
-    r.fulfill({ json: { ...detail('11350'), months: 6, signals: { jumps: [{ dong: '연습동', pct: 7.2, nCur: 6, nPrev: 14 }], volume: { month: '2026-11', count: 120, mean: 60, z: 2.4 } } } }),
+    r.fulfill({ json: { ...detail('11350'), months: 6, signals: { jumps: [{ dong: '연습동', pct: 7.2, pairs: 6 }], volume: { month: '2026-11', count: 120, mean: 60, z: 2.4 } } } }),
   );
   await openMarket(page);
   await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^노원구/ }).click();
   const note = page.getByRole('note').filter({ hasText: '눈에 띄는 변화' });
   await expect(note.getByText('11월 거래 120건, 평소(월 60건)보다 크게 많아요')).toBeVisible();
-  await expect(note.getByText(/연습동 이번 달 평당가 \+7\.2%/)).toBeVisible();
+  await expect(note.getByText(/연습동 이번 달 \+7\.2% \(같은 단지·면적 6곳\)/)).toBeVisible();
 });
 
 test('관심 단지: 담은 지 한 달이 넘으면 같은 기간 예금과 견준다', async ({ page }) => {
