@@ -970,7 +970,7 @@ export default function Calculator() {
               ['스트레스 가산', `+${result.stressAddPct.toFixed(2)}%p`, ''],
             ].map(([k, v, tone]) => (
               <div key={k} className="rounded-xl bg-stone/70 px-2.5 py-2.5 sm:px-3">
-                <b className={`num block text-lg sm:text-xl ${tone}`}>{v}</b>
+                <b className={`num block text-base min-[360px]:text-lg sm:text-xl ${tone}`}>{v}</b>
                 <span className="text-[13px] text-mute">{k}</span>
               </div>
             ))}

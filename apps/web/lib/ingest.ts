@@ -23,7 +23,7 @@ export const INGEST_DEFAULTS = {
   /** 매일 새로 받는 최근 개월 수 (실거래 신고 기한 30일 + 여유) */
   refreshMonths: 3,
   maxCalls: 1500,
-  maxGeocode: 1500,
+  maxGeocode: 10000, // 카카오 주소 검색 무료 하루 10만 건
   concurrency: 2,
   pauseMs: 250,
 } as const;
