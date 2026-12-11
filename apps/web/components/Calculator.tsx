@@ -23,6 +23,7 @@ import {
   type Province,
   type PurchaseInput,
   type RateType,
+  COST_RULES,
 } from '@homeready/engine';
 import { Help, MoneyInput, NumberInput, Select, districtOptions, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
@@ -167,6 +168,8 @@ function merge(saved: Partial<State> | null): State {
   if (!RATE_TYPES.some(([t]) => t === s.input.rateType)) s.input.rateType = DEFAULT_STATE.input.rateType;
   if (s.mode !== 'forward' && s.mode !== 'reverse') s.mode = DEFAULT_STATE.mode;
   if (s.input.lender !== 'bank' && s.input.lender !== 'nonBank') s.input.lender = DEFAULT_STATE.input.lender;
+  if (s.input.interior !== 'partial' && s.input.interior !== 'full') delete s.input.interior;
+  if (s.input.areaM2 !== undefined && !(typeof s.input.areaM2 === 'number' && Number.isFinite(s.input.areaM2) && s.input.areaM2 > 0)) delete s.input.areaM2;
   if (typeof s.scenario2027 !== 'boolean') s.scenario2027 = DEFAULT_STATE.scenario2027;
   const saleFields = ['acquisitionCost', 'holdYears', 'resideYears'];
   s.sale.missing = Array.isArray(s.sale.missing) ? s.sale.missing.filter((m) => saleFields.includes(m)) : undefined;
@@ -462,7 +465,7 @@ export default function Calculator() {
     return (t.balanceMinusRefund ?? 0) < 0 ? t.refundOn : null;
   }, [dealDates]);
   const ready = readiness(effectiveInput, result);
-  const extraCount = [input.creditBalance > 0, input.otherAnnualDebt > 0, input.lender !== 'bank', (input.maxMonthlyPayment ?? 0) > 0, (input.movingCost ?? 0) > 0].filter(Boolean).length;
+  const extraCount = [input.creditBalance > 0, input.otherAnnualDebt > 0, input.lender !== 'bank', (input.maxMonthlyPayment ?? 0) > 0, (input.movingCost ?? 0) > 0, Boolean(input.interior)].filter(Boolean).length;
   // 불러올 때와 폼을 새로 채울 때(빠른 시작 등)만 값 유무로 펼친다 (입력하다 0이 돼도 접히지 않게)
   const extraBox = useRef<HTMLDetailsElement>(null);
   const extraRef = useRef(extraCount);
@@ -789,6 +792,14 @@ export default function Calculator() {
             />
             <MoneyInput id="maxMonthly" label="월 상환 상한" value={input.maxMonthlyPayment ?? 0} onChange={(v) => set('maxMonthlyPayment', v)} steps={[10, 50]} help={<Help term="월 상환 상한">선택 사항. 매달 이만큼까지만 갚겠다는 내 기준이에요. 넣으면 규제 한도보다 적게 빌리도록 대출과 최대 매매가를 계산해요. 0이면 따지지 않아요.</Help>} />
             <MoneyInput id="moving" label="이사·입주 비용" value={input.movingCost ?? 0} onChange={(v) => set('movingCost', v)} steps={[100, 500]} help={<Help term="이사·입주 비용">선택 사항. 이삿짐센터, 입주 청소, 도배·간단한 수리처럼 잔금 무렵 현금으로 나가는 돈이에요. 넣으면 필요한 현금과 살 수 있는 최대 매매가에 반영돼요.</Help>} />
+            <Select
+              id="interior"
+              label="인테리어"
+              value={input.interior ?? 'none'}
+              options={[['none', '안 함'], ['partial', `부분 수리 (평당 ${COST_RULES.interiorPerPyeong.partial}만)`], ['full', `전체 수리 (평당 ${COST_RULES.interiorPerPyeong.full}만)`]] as const}
+              onChange={(v) => set('interior', v === 'none' ? undefined : v)}
+            />
+            {input.interior && <NumberInput id="areaM2" label="전용면적" unit="㎡" value={input.areaM2 ?? 84} step={1} onChange={(v) => set('areaM2', v)} />}
             </div>
           </details>
           <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
@@ -931,7 +942,7 @@ export default function Calculator() {
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 돈으로 낼 몫 {won(ownCash)}</span>
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />{result.costs.moving > 0 ? '세금·중개·법무·이사' : '세금·중개·법무'} {won(result.costs.total)}</span>
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />세금·중개·법무{result.costs.moving > 0 ? '·이사' : ''}{result.costs.interior > 0 ? '·인테리어' : ''} {won(result.costs.total)}</span>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1026,6 +1037,7 @@ export default function Calculator() {
                 {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
                 {won(result.costs.brokerage)} · 법무·인지세·기타 추정 {won(result.costs.misc)}
                 {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
+                {result.costs.interior > 0 && ` · 인테리어 ${won(result.costs.interior)}`}
               </p>
             </div>
           </details>

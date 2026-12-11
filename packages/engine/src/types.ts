@@ -117,6 +117,10 @@ export interface PurchaseInput extends BorrowerInput {
   depopulated?: boolean;
   /** 이사·입주 청소·간단한 수리 등 잔금 무렵 따로 드는 돈 (만원, 선택) */
   movingCost?: number;
+  /** 인테리어: 부분·전체 수리 (평당 비용은 COST_RULES.interiorPerPyeong). 없으면 안 함 */
+  interior?: 'partial' | 'full';
+  /** 전용면적 ㎡ (인테리어 비용 계산용, 없으면 84) */
+  areaM2?: number;
 }
 
 /** budget: 스스로 정한 월 상환 상한으로 정해지는 대출액 */
@@ -165,6 +169,8 @@ export interface CostBreakdown {
   misc: number;
   /** 이사·입주 비용 (사용자 입력, 없으면 0) */
   moving: number;
+  /** 인테리어 (선택, 없으면 0) */
+  interior: number;
   total: number;
 }
 

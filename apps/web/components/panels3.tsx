@@ -235,8 +235,10 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 const BANK_DAY_ITEMS = new Set(['deposit', 'balance']);
 
 /** 계약일·잔금까지 일수: 매수 절차와 돈 내는 일정이 같은 값을 쓴다 */
-export function loadDealDates(): { contract: string; balanceDays: number; leaseEnd: string } {
-  let saved: { contract?: string; balanceDays?: number; leaseEnd?: string } = {};
+/** 지금 사는 집 (역전세 점검용): 구, 전용면적, 단지 이름 */
+export type CurrentHome = { district: string; areaM2: number; name: string };
+export function loadDealDates(): { contract: string; balanceDays: number; leaseEnd: string; home: CurrentHome } {
+  let saved: { contract?: string; balanceDays?: number; leaseEnd?: string; home?: Partial<CurrentHome> } = {};
   try {
     saved = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as typeof saved;
   } catch {
@@ -245,9 +247,11 @@ export function loadDealDates(): { contract: string; balanceDays: number; leaseE
   const d = new Date();
   d.setDate(d.getDate() + 14);
   const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return { contract: saved.contract || local, balanceDays: saved.balanceDays || DEFAULT_SCHEDULE.balanceDays, leaseEnd: saved.leaseEnd ?? '' };
+  const h = saved.home ?? {};
+  const home = { district: typeof h.district === 'string' ? h.district : '', areaM2: typeof h.areaM2 === 'number' && h.areaM2 > 0 ? h.areaM2 : 84, name: typeof h.name === 'string' ? h.name : '' };
+  return { contract: saved.contract || local, balanceDays: saved.balanceDays || DEFAULT_SCHEDULE.balanceDays, leaseEnd: saved.leaseEnd ?? '', home };
 }
-export function saveDealDates(patch: { contract?: string; balanceDays?: number; leaseEnd?: string }) {
+export function saveDealDates(patch: { contract?: string; balanceDays?: number; leaseEnd?: string; home?: CurrentHome }) {
   try {
     const cur = JSON.parse(localStorage.getItem(CHECK_KEY) ?? '{}') as Record<string, unknown>;
     localStorage.setItem(CHECK_KEY, JSON.stringify({ ...cur, ...patch }));

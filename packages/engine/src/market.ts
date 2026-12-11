@@ -643,3 +643,114 @@ export function searchComplexes(groups: Array<{ code: string; trades: Trade[] }>
     .slice(0, limit)
     .map(({ prefix: _p, ...h }) => h);
 }
+
+/** isPeriodHigh의 반대: 앞선 거래가 minPrior건 이상 있고 그 어느 것보다 싸면 true (기간 안 최저가) */
+export function isPeriodLow(t: Trade, complexes: Complex[], minPrior = 3): boolean {
+  const c = complexes.find((x) => x.dong === t.dong && x.aptName === t.aptName && x.buildYear === t.buildYear);
+  if (!c) return false;
+  const prior = c.trades.filter((x) => Math.floor(x[1]) === Math.floor(t.areaM2) && x[0] < t.date).map((x) => x[3]);
+  return prior.length >= minPrior && t.price < Math.min(...prior);
+}
+
+/**
+ * 시장 이상 신호 기준 (terrahoming 레이더와 같은 값).
+ * 급변: 동 단위 이번 달 ㎡당 중앙값을 직전 3개월과 비교, 양쪽 모두 minSamples건 이상일 때만.
+ * 거래량: 직전 달(이번 달은 신고가 덜 들어와 항상 적다) 건수의 z점수. 기준 달이 minBaselineMonths 미만이면 보지 않는다.
+ */
+export const SIGNAL_RULES = { minSamples: 5, jumpPct: 5, priorMonths: 3, volumeZ: 2, minBaselineMonths: 6 };
+
+export interface MarketSignals {
+  /** 동별 이번 달 ㎡당 중앙값 변화 (±jumpPct% 이상만) */
+  jumps: Array<{ dong: string; pct: number; nCur: number; nPrev: number }>;
+  /** 직전 달 거래량이 평소보다 크게 많을 때 */
+  volume?: { month: string; count: number; mean: number; z: number };
+}
+
+export function marketSignals(trades: Trade[], today = new Date(), r = SIGNAL_RULES): MarketSignals {
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const cur = ym(today);
+  const prevFrom = ym(new Date(today.getFullYear(), today.getMonth() - r.priorMonths, 1));
+  const byDong = new Map<string, { cur: number[]; prev: number[] }>();
+  for (const t of trades) {
+    const m = t.date.slice(0, 7);
+    const side = m === cur ? 'cur' : m >= prevFrom && m < cur ? 'prev' : null;
+    if (!side || t.areaM2 <= 0) continue;
+    if (!byDong.has(t.dong)) byDong.set(t.dong, { cur: [], prev: [] });
+    byDong.get(t.dong)![side].push(t.price / t.areaM2);
+  }
+  const jumps: MarketSignals['jumps'] = [];
+  for (const [dong, v] of byDong) {
+    if (v.cur.length < r.minSamples || v.prev.length < r.minSamples) continue;
+    const pct = (median(v.cur) / median(v.prev) - 1) * 100;
+    if (Math.abs(pct) >= r.jumpPct) jumps.push({ dong, pct: Math.round(pct * 10) / 10, nCur: v.cur.length, nPrev: v.prev.length });
+  }
+  jumps.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+
+  const ref = ym(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  const counts = new Map<string, number>();
+  for (const t of trades) counts.set(t.date.slice(0, 7), (counts.get(t.date.slice(0, 7)) ?? 0) + 1);
+  // 기준선: 받은 자료의 첫 달부터 직전 달 전까지 (거래 0건인 달도 센다)
+  const first = [...counts.keys()].sort()[0];
+  const base: number[] = [];
+  if (first) for (let d = new Date(`${first}-01T00:00:00`); ym(d) < ref; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) base.push(counts.get(ym(d)) ?? 0);
+  let volume: MarketSignals['volume'];
+  if (base.length >= r.minBaselineMonths) {
+    const mean = base.reduce((a, b) => a + b, 0) / base.length;
+    const sd = Math.sqrt(base.reduce((a, b) => a + (b - mean) ** 2, 0) / base.length);
+    const count = counts.get(ref) ?? 0;
+    const z = sd > 0 ? (count - mean) / sd : 0;
+    if (z >= r.volumeZ) volume = { month: ref, count, mean: Math.round(mean), z: Math.round(z * 10) / 10 };
+  }
+  return { jumps, ...(volume ? { volume } : {}) };
+}
+
+/**
+ * 지금 사는 집 근처 신규 전세 기준가 (역전세 점검용).
+ * 갱신·월세는 빼고, 같은 단지·면적(±3㎡) → 같은 동·면적대 → 구 전체 면적대 순으로 표본이 minSamples건 되는 첫 범위를 쓴다.
+ * 범위마다 기간은 3개월부터 12개월까지 넓힌다. 아무 범위도 표본이 없으면 null
+ */
+export function jeonseBenchmark(
+  rents: Rent[],
+  target: { areaM2: number; aptName?: string; dong?: string },
+  today = new Date(),
+  w = BASE_PRICE_WINDOW,
+): { median: number; samples: number; windowMonths: number; scope: 'complex' | 'dong' | 'district' } | null {
+  const jeonse = rents.filter((r) => r.monthlyRent === 0 && !r.renewal);
+  const band = bandOf(target.areaM2);
+  const q = target.aptName?.replace(/\s/g, '');
+  const scopes: Array<['complex' | 'dong' | 'district', (r: Rent) => boolean]> = [];
+  if (q) scopes.push(['complex', (r) => r.aptName.replace(/\s/g, '').includes(q) && Math.abs(r.areaM2 - target.areaM2) <= 3]);
+  if (target.dong) scopes.push(['dong', (r) => r.dong === target.dong && bandOf(r.areaM2) === band]);
+  scopes.push(['district', (r) => bandOf(r.areaM2) === band]);
+  for (const [scope, keep] of scopes) {
+    const xs: ComplexTrade[] = jeonse.filter(keep).map((r) => [r.date, r.areaM2, r.floor, r.deposit]);
+    if (!xs.length) continue;
+    const b = basePrice(xs, today, w);
+    if (!b.thin) return { median: Math.round(b.median), samples: b.samples, windowMonths: b.windowMonths, scope };
+  }
+  // 어느 범위도 표본을 못 채우면 가장 좁은 범위의 얇은 값이라도 (표본 수를 같이 보여 준다)
+  for (const [scope, keep] of scopes) {
+    const xs: ComplexTrade[] = jeonse.filter(keep).map((r) => [r.date, r.areaM2, r.floor, r.deposit]);
+    if (xs.length) {
+      const b = basePrice(xs, today, w);
+      return { median: Math.round(b.median), samples: b.samples, windowMonths: b.windowMonths, scope };
+    }
+  }
+  return null;
+}
+
+/** '그때 샀다면' 비교에 쓰는 예금 연 수익률 % (terrahoming 페이퍼 포지션 기본값과 같다) */
+export const DEPOSIT_BENCHMARK_PCT = 3.5;
+
+/**
+ * '그때 샀다면': 담은 날 기준가에서 지금 기준가까지 변화와, 같은 기간 예금에 넣었을 때 늘었을 비율 (둘 다 %).
+ * 예측 없이 실제 거래 기준가만 쓴다
+ */
+export function holdingVsDeposit(basePriceThen: number, basePriceNow: number, fromIso: string, todayIso: string, depositAnnualPct: number): { pricePct: number; depositPct: number; days: number } {
+  const days = Math.max(0, Math.round((new Date(`${todayIso}T00:00:00`).getTime() - new Date(`${fromIso}T00:00:00`).getTime()) / 86_400_000));
+  return {
+    pricePct: basePriceThen > 0 ? (basePriceNow / basePriceThen - 1) * 100 : 0,
+    depositPct: ((1 + depositAnnualPct / 100) ** (days / 365) - 1) * 100,
+    days,
+  };
+}

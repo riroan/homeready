@@ -11,6 +11,7 @@ import {
   getRuleSet,
   leaseTiming,
   LEASE_RULES,
+  LAWD_CODES,
   getRuleSetById,
   maxAffordablePrice,
   purchaseSchedule,
@@ -22,9 +23,10 @@ import {
   type RepaymentMethod,
   type RuleSet,
 } from '@homeready/engine';
-import { Help, LineChart, NumberInput, MoneyInput, field, labelCls } from './ui';
+import { Help, LineChart, NumberInput, MoneyInput, Select, field, labelCls } from './ui';
 import { downloadIcs, type DayEvent } from './ics';
-import { RATE_TYPE_NAME, addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates } from './panels3';
+import { RATE_TYPE_NAME, addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates, type CurrentHome } from './panels3';
+import { useJson } from './MarketPanel';
 
 // 보유세는 6월 1일 소유자에게 매긴다: 5월 중순~6월 1일 잔금이면 알려 준다
 // 몇 년 뒤 추정치는 100만 원 단위로
@@ -154,18 +156,25 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   const [contract, setContract] = useState<string | null>(null);
   // 지금 사는 집 전·월세 만기 (보증금을 잔금에 보탤 때만 묻는다)
   const [leaseEnd, setLeaseEndRaw] = useState('');
+  const [home, setHomeRaw] = useState<CurrentHome>({ district: '', areaM2: 84, name: '' });
   // 매수 절차 탭과 같은 계약일·잔금일을 쓴다
   useEffect(() => {
     const d = loadDealDates();
     setContract(d.contract);
     setBalanceDaysRaw(d.balanceDays);
     setLeaseEndRaw(d.leaseEnd);
+    setHomeRaw(d.home);
     // 기본 계약일(2주 뒤)을 저장해 두어야 날이 바뀌어도 두 탭 날짜가 같다
     saveDealDates({ contract: d.contract });
   }, []);
   const setBalanceDays = (v: number) => {
     setBalanceDaysRaw(v);
     saveDealDates({ balanceDays: v });
+  };
+  const setHome = (patch: Partial<CurrentHome>) => {
+    const next = { ...home, ...patch };
+    setHomeRaw(next);
+    saveDealDates({ home: next });
   };
   const setLeaseEnd = (v: string) => {
     setLeaseEndRaw(v);
@@ -230,8 +239,27 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
             <input id="lease-end" type="date" value={leaseEnd} onChange={(e) => setLeaseEnd(e.target.value)} className={`${field} w-full`} />
           </div>
         )}
+        {lateCash > 0 && (
+          <fieldset className="grid gap-3">
+            <legend className="mb-1 flex items-center gap-0.5 text-sm text-mute">
+              지금 사는 집 (보증금 돌려받기 점검)
+              <Help term="역전세 점검">{`주변 신규 전세(갱신·월세 제외)가 내 보증금의 ${LEASE_RULES.reverseJeonseFactorPct}%보다 낮으면, 집주인이 다음 세입자 보증금으로 내 보증금을 돌려주기 어려울 수 있어요(역전세). 단지 이름을 넣으면 그 단지부터 봐요.`}</Help>
+            </legend>
+            <Select id="home-district" label="지금 사는 구" value={home.district} options={HOME_DISTRICTS} onChange={(v) => setHome({ district: v })} />
+            {home.district && (
+              <div className="grid grid-cols-2 gap-3">
+                <NumberInput id="home-area" label="전용면적" unit="㎡" value={home.areaM2} step={1} onChange={(v) => setHome({ areaM2: v })} />
+                <div>
+                  <label htmlFor="home-name" className={labelCls}>단지 이름 (선택)</label>
+                  <input id="home-name" value={home.name} onChange={(e) => setHome({ name: e.target.value })} placeholder="예: 래미안" className={`${field} w-full`} />
+                </div>
+              </div>
+            )}
+          </fieldset>
+        )}
       </div>
       <div>
+        {lateCash > 0 && home.district && <ReverseJeonse deposit={lateCash} home={home} />}
         {lease && (
           <div className={`mb-4 grid gap-1 border-l-[3px] px-3 py-2 text-sm ${leaseLate || lease.daysToNotice < 0 ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`} role="note">
             {lease.implicitEnd ? (
@@ -247,6 +275,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
             ) : (
               <p>
                 만기 {LEASE_RULES.noticeByMonths}개월 전인 <b>{fmtDealDate(addDealDays(lease.noticeBy, 0))}</b>까지 집주인에게 나간다고 알리세요{lease.daysToNotice >= 0 ? ` (${lease.daysToNotice}일 남음)` : ''}.
+                {' '}아직 살 준비가 안 됐다면 같은 기간({fmtDealDate(addDealDays(lease.renewalFrom, 0))}부터)에 계약갱신요구권을 써서 2년 더, 보증금 인상 {LEASE_RULES.renewalCapPct}% 안에서 살 수 있어요.
               </p>
             )}
             {lease.balanceMinusRefund !== undefined &&
@@ -326,6 +355,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
               ev.push({ date: isoDate(addDealDays(contract, DEAL_RULES.reportDays)), title: '거래 신고·자금조달계획서 기한', description: `계약일부터 ${DEAL_RULES.reportDays}일 안에 신고해야 해요. 규제지역이거나 ${won(DEAL_RULES.fundingPlanMinPriceNonRegulated)} 이상이면 자금조달계획서도 내요.` });
               // 취득세는 보통 잔금일에 법무사가 내지만, 직접 낸다면 이날까지
               ev.push({ date: isoDate(addDealDays(contract, balanceDays + DEAL_RULES.acquisitionTaxDays)), title: '취득세 신고·납부 기한', description: `잔금일부터 ${DEAL_RULES.acquisitionTaxDays}일 안에 신고·납부해야 해요. 등기 때 이미 냈다면 끝이에요.` });
+              if (lease && !lease.implicitEnd && lease.renewalFrom >= isoDate(new Date())) ev.push({ date: lease.renewalFrom, title: '계약갱신요구권 쓸 수 있는 기간 시작', description: `만기 ${LEASE_RULES.renewalFromMonths}개월 전부터 ${LEASE_RULES.noticeByMonths}개월 전까지 갱신을 요구할 수 있어요(1회, 2년, 보증금 인상 ${LEASE_RULES.renewalCapPct}% 이내). 아직 살 준비가 안 됐다면 이 기간에 정하세요.` });
               if (lease && !lease.implicitEnd && lease.daysToNotice >= 0) ev.push({ date: lease.noticeBy, title: '집주인에게 나간다고 알리기 (통지 기한)', description: `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 알려야 묵시적 갱신을 막을 수 있어요.` });
               downloadIcs('homeready-schedule.ics', ev);
             }}
@@ -703,6 +733,41 @@ export function ComparePanel({ scenarios, current, rules, onSave, onLoad, onRemo
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+const HOME_DISTRICTS: ReadonlyArray<readonly [string, string]> = [['', '점검 안 함'], ...Object.keys(LAWD_CODES).map((d) => [d, d] as const)];
+const SCOPE_NAME = { complex: '같은 단지·비슷한 면적', dong: '같은 동·같은 면적대', district: '구 전체 같은 면적대' } as const;
+
+/** 역전세 점검: 주변 신규 전세 기준가 vs 내 보증금 × 계수 */
+function ReverseJeonse({ deposit, home }: { deposit: number; home: CurrentHome }) {
+  // 단지 이름은 다 쓰고 나서 찾는다
+  const [name, setName] = useState(home.name);
+  useEffect(() => {
+    const t = setTimeout(() => setName(home.name), 400);
+    return () => clearTimeout(t);
+  }, [home.name]);
+  const lawd = LAWD_CODES[home.district];
+  const load = useJson<{ bench: { median: number; samples: number; windowMonths: number; scope: keyof typeof SCOPE_NAME } | null }>(
+    lawd && home.areaM2 > 0 ? `/api/market/jeonse-check?lawd=${lawd}&area=${Math.round(home.areaM2)}${name.trim() ? `&name=${encodeURIComponent(name.trim())}` : ''}` : null,
+  );
+  if (!load || load.state === 'loading') return <p className="mb-4 text-sm text-mute">주변 전세 시세를 불러오는 중…</p>;
+  if (load.state !== 'ok' || !load.data.bench) return <p className="mb-4 text-sm text-mute">주변 전세 자료가 없어 보증금 점검을 못 했어요.</p>;
+  const b = load.data.bench;
+  const line = Math.round((deposit * LEASE_RULES.reverseJeonseFactorPct) / 100);
+  const risk = b.median < line;
+  return (
+    <div className={`mb-4 grid gap-1 border-l-[3px] px-3 py-2 text-sm ${risk ? 'border-brick bg-brick-soft' : 'border-ok bg-ok/10'}`} role="note">
+      <p>
+        <b>{risk ? '보증금을 제때 돌려받기 어려울 수 있어요 (역전세).' : '보증금 돌려받기는 무난해 보여요.'}</b>{' '}
+        주변 신규 전세 <b className="num">{won(b.median)}</b>
+이 내 보증금의 {LEASE_RULES.reverseJeonseFactorPct}%(<span className="num">{won(line)}</span>)보다 {risk ? '낮아요' : '높아요'}.
+      </p>
+      <p className="num text-[13px] text-mute">
+        {SCOPE_NAME[b.scope]} · 최근 {b.windowMonths}개월 {b.samples}건{b.samples < 5 ? ' (표본이 적어요)' : ''}
+      </p>
+      {risk && <p>잔금에 이 보증금을 쓰려면 집주인과 반환 날짜를 미리 맞추고, 전세보증보험 가입 여부와 등기부등본(근저당)을 확인하세요. 늦게 받을 경우를 대비해 다른 자금도 알아 두세요.</p>}
     </div>
   );
 }

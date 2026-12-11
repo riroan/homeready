@@ -908,3 +908,41 @@ test('이 집 살 수 있나: 결과 맨 위에 살 수 있는지 한 줄로 답
   await page.locator('#price').fill('30000');
   await expect(result.getByText('3억 집, 살 수 있어요')).toBeVisible();
 });
+
+test('인테리어를 고르면 전용면적 평당 비용이 필요 현금에 더해진다', async ({ page }) => {
+  await openWithExample(page);
+  // 예시값에 신용대출이 있어 이미 열려 있다
+  await page.locator('#interior').click();
+  await page.getByRole('option', { name: /전체 수리/ }).click();
+  await expect(page.locator('#areaM2')).toHaveValue('84');
+  await expect(page.getByText(/^세금·중개·법무·인테리어 /)).toBeVisible();
+  await page.getByText('계산 과정 보기').click();
+  // 84㎡ ÷ 3.3058 × 평당 700만 = 1억 7,787만
+  await expect(page.getByText(/인테리어 1억 7,787만/)).toBeVisible();
+});
+
+test('돈 내는 일정: 지금 사는 집 주변 신규 전세가 보증금의 90%보다 낮으면 역전세를 알리고, 갱신요구권 기간도 알린다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00+09:00'));
+  await page.route('**/api/market/jeonse-check?**', (r) =>
+    r.fulfill({ json: { bench: { median: 25_000, samples: 7, windowMonths: 3, scope: new URL(r.request().url()).searchParams.get('name') ? 'complex' : 'district' } } }),
+  );
+  await openWithExample(page);
+  await page.locator('#leaseDeposit').fill('30000');
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await page.locator('#lease-end').fill('2027-06-30');
+  await expect(page.getByText(/12\/30\(수\)부터\)에 계약갱신요구권을 써서 2년 더, 보증금 인상 5% 안에서/)).toBeVisible();
+  await page.locator('#home-district').click();
+  await page.getByRole('option', { name: '노원구' }).click();
+  const note = page.getByRole('note').filter({ hasText: '역전세' });
+  await expect(note.getByText('보증금을 제때 돌려받기 어려울 수 있어요 (역전세).')).toBeVisible();
+  await expect(note.getByText(/구 전체 같은 면적대 · 최근 3개월 7건/)).toBeVisible();
+  await page.locator('#home-name').fill('래미안');
+  await expect(note.getByText(/같은 단지·비슷한 면적/)).toBeVisible();
+  // 다시 열어도 지금 사는 집이 남는다
+  await page.reload();
+  await page.locator('[data-ready]').waitFor({ state: 'attached' });
+  await page.getByLabel('도구 묶음').getByRole('button', { name: '돈 마련' }).click();
+  await page.getByRole('tab', { name: '돈 내는 일정' }).click();
+  await expect(page.locator('#home-district')).toContainText('노원구');
+});

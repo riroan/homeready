@@ -1,4 +1,4 @@
-import { LAWD_CODES, groupByComplex, summarizeJeonse, summarizeTrades } from '@homeready/engine';
+import { LAWD_CODES, groupByComplex, marketSignals, summarizeJeonse, summarizeTrades } from '@homeready/engine';
 import { VALID_LAWD, clampMonths, dataAsOf, errorResponse, fetchRentsOrNull, fetchTrades, parseHouseType, tradeKind } from '@/lib/molit';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
   const months = clampMonths(params.get('months'), 6);
   const type = parseHouseType(params.get('type'));
   try {
-    const [trades, rents] = await Promise.all([fetchTrades(lawd, months, type), fetchRentsOrNull(lawd, months, type)]);
+    // 이상 신호(거래량 기준선)는 늘 12개월로 본다. 배치가 DB에 12개월을 쌓아 두어 추가 호출은 거의 없다
+    const [trades, rents, year] = await Promise.all([fetchTrades(lawd, months, type), fetchRentsOrNull(lawd, months, type), months >= 12 ? null : fetchTrades(lawd, 12, type).catch(() => null)]);
     return Response.json(
       {
         lawd,
@@ -22,6 +23,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
         asOf: dataAsOf(tradeKind(type), lawd, months),
         summary: summarizeTrades(trades, 30),
         jeonse: rents ? summarizeJeonse(rents, trades) : null,
+        signals: marketSignals(year ?? trades),
         // 단지 찾기용. 단지마다 최근 40건까지만
         complexes: groupByComplex(trades).map((c) => ({ ...c, trades: c.trades.slice(0, 40) })),
       },

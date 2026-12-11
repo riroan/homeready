@@ -1,5 +1,6 @@
 import type { CostBreakdown, OwnerStatus, Region, RuleSet } from './types';
 import { COST_RULES, feeFromTiers } from './rules/costs';
+import { PYEONG_M2 } from './market';
 
 /** 매수 후 보유 주택 수. 처분조건부 1주택은 일시적 2주택으로 1주택 세율을 적용한다. */
 export function homesAfterPurchase(owner: OwnerStatus): 1 | 2 | 3 {
@@ -81,12 +82,20 @@ export function miscCosts(price: number): number {
 
 export function purchaseCosts(
   price: number,
-  opts: { owner: OwnerStatus; region: Region; over85: boolean; depopulated?: boolean; movingCost?: number },
+  opts: { owner: OwnerStatus; region: Region; over85: boolean; depopulated?: boolean; movingCost?: number; interior?: 'partial' | 'full'; areaM2?: number },
   rules: RuleSet,
 ): CostBreakdown {
   const tax = acquisitionTax(price, opts, rules);
   const brokerage = brokerageFee(price);
   const misc = miscCosts(price);
   const moving = Math.max(0, opts.movingCost ?? 0);
-  return { acquisitionTax: tax, brokerage, misc, moving, total: tax.total + brokerage + misc + moving };
+  const interior = interiorCost(opts.interior, opts.areaM2);
+  return { acquisitionTax: tax, brokerage, misc, moving, interior, total: tax.total + brokerage + misc + moving + interior };
+}
+
+/** 인테리어 비용 (만원): 전용면적(평) × 평당 비용, 만원 단위 반올림 */
+export function interiorCost(level: 'partial' | 'full' | undefined, areaM2 = 84): number {
+  if (!level) return 0;
+  const area = areaM2 > 0 ? areaM2 : 84;
+  return Math.round((area / PYEONG_M2) * COST_RULES.interiorPerPyeong[level]);
 }

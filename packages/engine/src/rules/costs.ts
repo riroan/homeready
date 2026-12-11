@@ -42,6 +42,8 @@ export const COST_RULES = {
     { below: null, ratePct: 0.6 },
   ] as FeeTier[],
   vatPct: 10,
+  /** 인테리어 평당 비용 (만원, 전용면적 기준 시장 관행 어림값. 1평 = 3.3058㎡) */
+  interiorPerPyeong: { partial: 300, full: 700 },
   /** 매매계약서 인지세: [이 금액 이하까지, 세액] */
   stampDuty: [
     [10_000, 0],

@@ -10,6 +10,11 @@ import {
   matchComplex,
   vsComplexMedian,
   isPeriodHigh,
+  isPeriodLow,
+  SIGNAL_RULES,
+  holdingVsDeposit,
+  DEPOSIT_BENCHMARK_PCT,
+  type MarketSignals,
   highJeonseUnits,
   type PriceHistogram,
   type Complex,
@@ -41,6 +46,7 @@ export function looksValid(url: string, d: unknown): boolean {
   const path = new URL(url, 'http://x').pathname;
   if (path.endsWith('/status')) return typeof d.available === 'boolean';
   if (path.endsWith('/overview')) return Array.isArray(d.districts) && d.districts.every((x) => isObj(x) && typeof x.code === 'string');
+  if (path.endsWith('/jeonse-check')) return d.bench === null || (isObj(d.bench) && typeof d.bench.median === 'number' && typeof d.bench.samples === 'number');
   if (path.endsWith('/search')) return Array.isArray(d.hits) && d.hits.every((x) => isObj(x) && typeof x.code === 'string' && typeof x.aptName === 'string');
   const s = d.summary;
   return (
@@ -73,7 +79,7 @@ function getJson<T>(url: string): Promise<Load<T>> {
   return p as Promise<Load<T>>;
 }
 
-function useJson<T>(url: string | null): Load<T> | null {
+export function useJson<T>(url: string | null): Load<T> | null {
   const [v, setV] = useState<{ url: string; load: Load<T> } | null>(null);
   useEffect(() => {
     if (!url) return;
@@ -179,6 +185,12 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
   // 가장 최근 거래가 그 면적 중앙값보다 8% 넘게 낮으면 (거래 3건 이상)
   const dip = top && top.count >= 3 && top.median > 0 && top.last[3] / top.median - 1 <= -0.08 ? top.last[3] / top.median - 1 : null;
   const since = top && w.base && w.base.areaM2 === top.areaM2 && w.base.median > 0 ? top.median / w.base.median - 1 : null;
+  // 그때 샀다면: 담은 지 한 달이 넘었으면 같은 기간 예금과 견준다
+  const hold = since !== null && w.base ? holdingVsDeposit(w.base.median, top!.median, w.base.at, new Date().toISOString().slice(0, 10), DEPOSIT_BENCHMARK_PCT) : null;
+  const held = hold && hold.days >= 30 ? hold : null;
+  // 최근 거래가 이 자료 기간(6개월) 안 최고가·최저가인지
+  const lastTrade = top && c ? { aptName: c.aptName, dong: c.dong, jibun: '', buildYear: c.buildYear, areaM2: top.last[1], floor: top.last[2], price: top.last[3], date: top.last[0] } : null;
+  const record = lastTrade && c ? (isPeriodHigh(lastTrade, [c]) ? '6개월 최고가' : isPeriodLow(lastTrade, [c]) ? '6개월 최저가' : null) : null;
   return (
     <li className="flex items-center gap-3 py-2.5">
       <button type="button" onClick={() => onOpen(w)} className="min-h-11 min-w-0 flex-1 text-left">
@@ -192,6 +204,11 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
           {load?.state === 'ok' && !c && ' · 최근 6개월 거래 없음'}
           {top && ` · 전용 ${top.areaM2}㎡ ${top.count}건`}
         </span>
+        {record && dip === null && (
+          <span className={`num block text-[12px] font-bold ${record.endsWith('최고가') ? 'text-brick' : 'text-ok'}`}>
+            {`${top!.last[0].slice(5).replace('-', '.')} 거래가 ${record}`}
+          </span>
+        )}
         {dip !== null && (
           <span className="num block text-[12px] font-bold text-ok">
             {`${top!.last[0].slice(5).replace('-', '.')} 거래가 중앙값보다 ${Math.round(-dip * 100)}% 낮아요`}
@@ -202,9 +219,14 @@ function WatchRow({ w, maxPrice, onOpen, onRemove }: { w: Watch; maxPrice: numbe
         <span className="flex-none text-right">
           <span className={`num block text-[15px] font-bold ${top.median > maxPrice ? 'text-mute' : ''}`}>{won(top.median)}</span>
           {jeonseMed !== undefined && <span className="num block text-[12px] text-mute">전세 {won(jeonseMed)}</span>}
-          {since !== null && Math.abs(since) >= 0.005 && (
+          {since !== null && (Math.abs(since) >= 0.005 || held) && (
             <span className={`num block text-[12px] font-bold ${since > 0 ? 'text-brick' : 'text-ok'}`}>
-              담은 뒤 {since > 0 ? '+' : '−'}{(Math.abs(since) * 100).toFixed(1)}%
+              담은 뒤 {since >= 0 ? '+' : '−'}{(Math.abs(since) * 100).toFixed(1)}%
+            </span>
+          )}
+          {held && (
+            <span className="num block text-[12px] text-mute">
+              예금이면 +{held.depositPct.toFixed(1)}%
             </span>
           )}
         </span>
@@ -231,7 +253,7 @@ const CHANGE_PAINT: Array<[string, number]> = [
   ['var(--color-brick)', 0.85],
 ];
 const signedPct = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%`;
-type DetailData = { months: number; asOf?: string | null; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null };
+type DetailData = { months: number; asOf?: string | null; summary: MarketSummary; complexes?: Complex[]; jeonse?: JeonseSummary | null; signals?: MarketSignals };
 const BINS = 5;
 const CAPITAL_SEOUL_LABEL = { x: 404, y: 300 };
 /** 최근 3개월 평균 ÷ 그 앞 3개월 평균 − 1 (월별 거래가 6달 이상일 때) */
@@ -1156,6 +1178,27 @@ function DistrictDetail({ name, province, lawd, load, houseLabel, months, onMont
               </li>
             )}
           </ul>
+
+          {load.data.signals && (load.data.signals.jumps.length > 0 || load.data.signals.volume) && (
+            <div className="mt-3 border-l-[3px] border-brick bg-brick-soft px-3 py-2 text-sm" role="note">
+              <p className="flex items-center gap-0.5 font-bold">
+                눈에 띄는 변화
+                <Help term="눈에 띄는 변화">{`동별 이번 달 평당가가 직전 ${SIGNAL_RULES.priorMonths}개월보다 ${SIGNAL_RULES.jumpPct}% 넘게 달라졌거나(양쪽 모두 ${SIGNAL_RULES.minSamples}건 이상), 지난달 거래량이 평소보다 크게 많을 때 보여 줘요. 이번 달 거래는 신고가 덜 들어와 건수가 적을 수 있어요.`}</Help>
+              </p>
+              <ul className="mt-1 grid gap-0.5">
+                {load.data.signals.volume && (
+                  <li className="num">
+                    {Number(load.data.signals.volume.month.slice(5))}월 거래 {load.data.signals.volume.count}건, 평소(월 {load.data.signals.volume.mean}건)보다 크게 많아요
+                  </li>
+                )}
+                {load.data.signals.jumps.slice(0, 5).map((x) => (
+                  <li key={x.dong} className="num">
+                    {x.dong} 이번 달 평당가 {x.pct > 0 ? '+' : '−'}{Math.abs(x.pct)}% <span className="text-mute">({x.nCur}건, 직전 {x.nPrev}건 대비)</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {s.monthly.length >= 2 && (
             <div className="mt-4">

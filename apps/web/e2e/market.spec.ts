@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockMarket } from './fixtures/market';
+import { detail, mockMarket } from './fixtures/market';
 
 async function openMarket(page: Page) {
   await page.addInitScript(() => localStorage.setItem('homeready.calculator.v2', '{}'));
@@ -489,4 +489,30 @@ test('카카오 지도를 못 불러오면 구별 색칠 지도로 바꾼다', a
   await page.getByRole('tab', { name: '실거래가' }).click();
   await expect(page.getByRole('group', { name: '지도 종류' }).getByRole('button', { name: '구별 색칠' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('지도를 불러오지 못했어요')).toBeHidden();
+});
+
+test('실거래가: 동 급변·거래량 급증 신호를 보여 준다', async ({ page }) => {
+  await mockMarket(page);
+  await page.route('**/api/market/11350?**', (r) =>
+    r.fulfill({ json: { ...detail('11350'), months: 6, signals: { jumps: [{ dong: '연습동', pct: 7.2, nCur: 6, nPrev: 14 }], volume: { month: '2026-11', count: 120, mean: 60, z: 2.4 } } } }),
+  );
+  await openMarket(page);
+  await page.locator('svg[aria-label="서울 구 지도"]').getByRole('button', { name: /^노원구/ }).click();
+  const note = page.getByRole('note').filter({ hasText: '눈에 띄는 변화' });
+  await expect(note.getByText('11월 거래 120건, 평소(월 60건)보다 크게 많아요')).toBeVisible();
+  await expect(note.getByText(/연습동 이번 달 평당가 \+7\.2%/)).toBeVisible();
+});
+
+test('관심 단지: 담은 지 한 달이 넘으면 같은 기간 예금과 견준다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00+09:00'));
+  await mockMarket(page);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'homeready.watch.v1',
+      JSON.stringify([{ key: '연습동|푸른숲마을|1995', lawd: '11350', province: 'seoul', district: '노원구', aptName: '푸른숲마을', dong: '연습동', base: { areaM2: 59, median: 50_000, at: '2025-12-10' } }]),
+    ),
+  );
+  await openMarket(page);
+  // 1년 연 3.5% 예금 = +3.5%
+  await expect(page.getByRole('region', { name: '관심 단지' }).getByText('예금이면 +3.5%')).toBeVisible();
 });

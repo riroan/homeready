@@ -27,6 +27,8 @@ export interface LeaseTiming {
   refundOn: string;
   /** 잔금일 − 보증금 받는 날 (음수면 잔금일이 더 빨라 그날 보증금을 못 쓴다) */
   balanceMinusRefund?: number;
+  /** 계약갱신요구권을 쓸 수 있는 첫날 (마지막 날은 noticeBy) */
+  renewalFrom: string;
 }
 
 /**
@@ -42,6 +44,7 @@ export function leaseTiming(expiry: string, balanceDate: string | undefined, tod
   return {
     noticeBy,
     daysToNotice,
+    renewalFrom: addMonths(expiry, -rules.renewalFromMonths),
     expired,
     ...(implicitEnd ? { implicitEnd } : {}),
     refundOn,
