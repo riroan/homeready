@@ -1,6 +1,7 @@
 import Calculator from '@/components/Calculator';
 import { DataBackup } from '@/components/DataBackup';
 import { TopNav } from '@/components/TopNav';
+import { WatchedPresales } from '@/components/WatchedPresales';
 
 export default function Home() {
   return (
@@ -10,6 +11,7 @@ export default function Home() {
         <p className="text-sm font-bold text-brick">홈레디</p>
         <h1 className="mt-1 text-[clamp(30px,4.5vw,46px)] font-extrabold leading-[1.08] tracking-tight">이 집, 내가 살 수 있을까</h1>
       </header>
+      <WatchedPresales />
       <Calculator />
       <DataBackup />
     </main>

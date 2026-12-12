@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AREA_BANDS, bandOf, formatManwon as won, type AreaBand, type Trade } from '@homeready/engine';
-import { loadSdk, savedView, short, useStored, VIEW_KEY, type KMap, type KOverlay } from './KakaoMarketMap';
+import { AREA_BANDS, bandOf, DEAL_RULES, formatManwon as won, median, PYEONG_M2, type AreaBand, type Trade } from '@homeready/engine';
+import { getItems, loadSdk, savedView, short, useStored, VIEW_KEY, type KMap, type KOverlay } from './KakaoMarketMap';
+import { downloadIcs, type DayEvent } from './ics';
+import { presaleStage } from './presaleStage';
 import { Select } from './ui';
 
 /**
@@ -27,6 +29,8 @@ export interface PresaleItem {
   contractEnd: string | null;
   moveIn: string | null;
   url: string | null;
+  /** 규제 ('상한제'·'투기과열'·'조정'). 예전 응답에는 없다 */
+  rules?: string[];
   models: PresaleModel[];
   minPrice: number | null;
   maxPrice: number | null;
@@ -34,18 +38,6 @@ export interface PresaleItem {
   lng: number;
 }
 
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
-/** 오늘(YYYY-MM-DD) 기준 진행 단계 */
-export function presaleStage(p: Pick<PresaleItem, 'receiptBegin' | 'receiptEnd' | 'winnerDate' | 'contractEnd'>, today: string): { label: string; done: boolean } {
-  if (p.receiptBegin && today < p.receiptBegin) {
-    const d = daysBetween(today, p.receiptBegin);
-    return { label: `접수 D-${d}`, done: false };
-  }
-  if (p.receiptEnd && today <= p.receiptEnd) return { label: '접수 중', done: false };
-  if (p.winnerDate && today <= p.winnerDate) return { label: '발표 대기', done: false };
-  if (p.contractEnd && today <= p.contractEnd) return { label: '계약 중', done: false };
-  return { label: '마감', done: true };
-}
 const todayKst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const md = (d: string | null) => (d ? `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}` : '');
 const range = (a: string | null, b: string | null) => (a && b && a !== b ? `${md(a)}~${md(b)}` : md(a ?? b));
@@ -56,6 +48,13 @@ const sido = (p: PresaleItem) => p.region || p.address.split(' ')[0]!.replace(/(
 export interface PresaleFilter { band: AreaBand | 'all'; price: string; units: string; moveIn: string }
 const NO_FILTER: PresaleFilter = { band: 'all', price: 'all', units: '0', moveIn: 'all' };
 const PRICES: Record<string, [number, number]> = { u3: [0, 30000], '3to6': [30000, 60000], '6to9': [60000, 90000], o9: [90000, Infinity] };
+/** 평형·분양가 필터에 맞는 주택형인지 (둘 다 안 걸었으면 null) */
+function modelFilter(f: PresaleFilter, maxPrice: number): ((m: PresaleModel) => boolean) | null {
+  const range = f.price === 'fits' ? (maxPrice > 0 ? [0, maxPrice] : null) : (PRICES[f.price] ?? null);
+  const band = f.band in AREA_BANDS ? f.band : null;
+  if (!range && !band) return null;
+  return (m) => (!band || bandOf(m.areaM2) === band) && (!range || (m.price != null && m.price > range[0] && m.price <= range[1]));
+}
 /**
  * 필터에 맞는지와 핀에 쓸 최저 분양가. 평형·가격대는 주택형 하나라도 둘 다 맞으면 통과하고, 최저가도 맞는 주택형 중에서.
  * 무순위·잔여세대는 남은 세대 수라 세대수 필터에 거의 걸린다.
@@ -68,13 +67,32 @@ export function matchPresale(p: PresaleItem, f: PresaleFilter, today: string, ma
     const m = (Number(p.moveIn.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(p.moveIn.slice(4, 6)) - Number(today.slice(5, 7));
     if (f.moveIn === '2' ? m > 24 : f.moveIn === '4' ? m <= 24 || m > 48 : f.moveIn === 'later' ? m <= 48 : false) return no;
   }
-  const range = f.price === 'fits' ? (maxPrice > 0 ? [0, maxPrice] : null) : (PRICES[f.price] ?? null);
-  const band = f.band in AREA_BANDS ? f.band : null;
-  if (!range && !band) return { ok: true, minPrice: p.minPrice };
-  const prices = p.models.filter((m) => (!band || bandOf(m.areaM2) === band) && (!range || (m.price != null && m.price > range[0] && m.price <= range[1])));
+  const fits = modelFilter(f, maxPrice);
+  if (!fits) return { ok: true, minPrice: p.minPrice };
+  const prices = p.models.filter(fits);
   if (prices.length === 0) return no;
   const known = prices.flatMap((m) => (m.price != null ? [m.price] : []));
   return { ok: true, minPrice: known.length ? Math.min(...known) : null };
+}
+
+const LIST_STEP = 20;
+const RULE_NAME: Record<string, string> = { 상한제: '분양가상한제', 투기과열: '투기과열지구', 조정: '조정대상지역' };
+/** 청약홈 주택형 '084.9800A' → '84A' (흔히 부르는 이름) */
+const typeLabel = (t: string) => {
+  const n = parseFloat(t);
+  return Number.isFinite(n) ? `${Math.floor(n)}${t.replace(/^[\d.]+/, '')}` : t;
+};
+
+/** 오늘 이후 청약 일정 (캘린더 파일용). 접수가 하루면 한 번만 */
+export function presaleEvents(p: PresaleItem, today: string): DayEvent[] {
+  const desc = [p.address, p.url ? `청약홈 공고: ${p.url}` : ''].filter(Boolean).join('\n');
+  const one = p.receiptBegin && p.receiptBegin === p.receiptEnd;
+  return ([
+    [p.receiptBegin, one ? '청약 접수 (하루)' : '청약 접수 시작', 'rb'],
+    [one ? null : p.receiptEnd, '청약 접수 마감', 're'],
+    [p.winnerDate, '당첨 발표', 'w'],
+    [p.contractBegin, '계약 시작', 'c'],
+  ] as const).flatMap(([d, t, k]) => (d && d >= today ? [{ date: d, title: `[청약] ${p.name} ${t}`, description: desc, uid: `presale-${p.id}-${k}` }] : []));
 }
 
 let cache: Promise<{ items: PresaleItem[]; updatedAt?: string | null }> | null = null;
@@ -84,16 +102,36 @@ function getPresales() {
   return cache;
 }
 
-export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKey: string; maxPrice: number; onUsePrice: (t: Trade) => void; leading?: React.ReactNode }) {
+export function KakaoPresaleMap({ jsKey, maxPrice, cash = 0, onUsePrice, onNearby, leading }: { jsKey: string; maxPrice: number; /** 계산기에 넣어 둔 보유 현금 (계약금을 낼 수 있나) */ cash?: number; onUsePrice: (t: Trade, place?: string) => void; /** 아파트 지도로 (보던 곳은 VIEW_KEY로 넘긴다) */ onNearby?: () => void; leading?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KMap | null>(null);
   const overlays = useRef<KOverlay[]>([]);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [items, setItems] = useState<PresaleItem[]>([]);
+  /** 배치가 공고를 마지막으로 받은 날 (한국 시간 M.D) */
+  const [updated, setUpdated] = useState('');
   const [picked, setPicked] = useState<PresaleItem | null>(null);
+  // 고른 공고 주변(약 1km) 아파트 평당가: 단지별 최근 12개월 중앙값의 중앙값 (실거래를 모으는 서울·경기만 있다)
+  const [nearby, setNearby] = useState<{ perPyeong: number; n: number } | null>(null);
+  useEffect(() => {
+    setNearby(null);
+    if (!picked) return;
+    let alive = true;
+    const d = 0.01;
+    const bbox = [picked.lat - d, picked.lng - d, picked.lat + d, picked.lng + d].map((x) => x.toFixed(2)).join(',');
+    getItems(`/api/market/map?level=complex&type=apt&bbox=${bbox}`).then((r) => {
+      const xs = r.items.flatMap((it) => (it.perPyeong ? [it.perPyeong] : []));
+      if (alive && xs.length >= 3) setNearby({ perPyeong: median(xs), n: xs.length });
+    }, () => {});
+    return () => {
+      alive = false;
+    };
+  }, [picked]);
   /** 마감한 공고도 보기 */
   const [showDone, setShowDone] = useStored('homeready.presale.showDone.v1', false);
   const [filter, setFilter] = useStored('homeready.presale.filter.v1', NO_FILTER);
+  /** 관심 공고 id (필터와 상관없이 목록 맨 위) */
+  const [watch, setWatch] = useStored<string[]>('homeready.presale.watch.v1', []);
   const draw = useRef<() => void>(() => {});
   const latest = useRef({ items, maxPrice, showDone, filter });
   latest.current = { items, maxPrice, showDone, filter };
@@ -110,6 +148,7 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
         mapRef.current = map;
         latest.current.items = d.items;
         setItems(d.items);
+        if (d.updatedAt) setUpdated(md(new Date(Date.parse(d.updatedAt) + 9 * 3600_000).toISOString().slice(0, 10)));
         draw.current = () => {
           const zoom = map.getLevel();
           const c = map.getCenter();
@@ -130,7 +169,7 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
               const lat = ps.reduce((s, p) => s + p.lat, 0) / ps.length;
               const lng = ps.reduce((s, p) => s + p.lng, 0) / ps.length;
               const el = pin(name, `${ps.length}곳`, 'gu');
-              el.setAttribute('aria-label', `${name} 분양 공고 ${ps.length}곳`);
+              el.setAttribute('aria-label', `${name} ${ps.length}곳, 분양 공고`);
               el.onclick = () => map.setLevel(8, { anchor: new k.maps.LatLng(lat, lng) });
               const o = new k.maps.CustomOverlay({ position: new k.maps.LatLng(lat, lng), content: el, yAnchor: 1, clickable: true });
               o.setMap(map);
@@ -141,12 +180,13 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
           overlays.current = shown.map((p) => {
             const st = presaleStage(p, today);
             const fits = max > 0 && p.minPrice != null && p.minPrice <= max;
-            const el = pin(p.name, p.minPrice != null ? `${short(p.minPrice)}~` : '분양가 —', `complex presale ${st.done ? 'over' : fits ? 'fits' : max > 0 ? 'over' : ''}`);
+            const price = p.minPrice != null ? `${short(p.minPrice)}~` : '분양가 —';
+            const el = pin(p.name, price, `complex presale ${st.done ? 'over' : fits ? 'fits' : max > 0 ? 'over' : ''}`);
             const s = document.createElement('span');
             s.className = 's';
             s.textContent = st.label;
-            el.append(s);
-            el.setAttribute('aria-label', `${p.name} 분양 ${st.label}, 최저 분양가 ${p.minPrice != null ? won(p.minPrice) : '없음'}`);
+            el.append(' ', s);
+            el.setAttribute('aria-label', `${p.name} ${price} ${st.label}, 분양 최저 분양가 ${p.minPrice != null ? won(p.minPrice) : '없음'}`);
             el.onclick = () => setPicked(p);
             // 마감한 공고는 진행 중인 공고 밑으로
             const o = new k.maps.CustomOverlay({ position: new k.maps.LatLng(p.lat, p.lng), content: el, yAnchor: 1, clickable: true, zIndex: st.done ? 0 : 1 });
@@ -173,12 +213,53 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
   const set = (k: keyof PresaleFilter) => (v: string) => setFilter({ ...filter, [k]: v });
   const applied = (Object.keys(NO_FILTER) as Array<keyof PresaleFilter>).filter((k) => filter[k] !== NO_FILTER[k] && !(k === 'price' && filter.price === 'fits' && maxPrice <= 0)).length;
   const st = picked && presaleStage(picked, today);
+  const modelFits = modelFilter(filter, maxPrice);
+  const ownPerPyeong = picked ? picked.models.flatMap((m) => (m.price != null && m.areaM2 > 0 ? [m.price / (m.areaM2 / PYEONG_M2)] : [])) : [];
+  // 지도 아래 목록: 접수 중 → 접수 임박 → 발표 대기 → 계약 중 → 마감, 같은 단계는 접수일 순
+  const [more, setMore] = useState(LIST_STEP);
+  const listed = useMemo(() => {
+    const rank = (l: string) => {
+      const i = ['접수 중', '접수 D', '발표 대기', '계약 중'].findIndex((k) => l.startsWith(k));
+      return i < 0 ? 4 : i; // 마감은 맨 뒤
+    };
+    return items
+      .flatMap((p) => {
+        const m = matchPresale(p, filter, today, maxPrice);
+        const s = presaleStage(p, today);
+        return !watch.includes(p.id) && m.ok && (showDone || !s.done) ? [{ p: { ...p, minPrice: m.minPrice }, s }] : [];
+      })
+      .sort((a, b) => rank(a.s.label) - rank(b.s.label) || (a.p.receiptBegin ?? '').localeCompare(b.p.receiptBegin ?? ''));
+  }, [items, filter, today, maxPrice, showDone, watch]);
+  const watched = items.filter((p) => watch.includes(p.id)).map((p) => ({ p, s: presaleStage(p, today) }));
+  const show = (p: PresaleItem) => {
+    const k = window.kakao;
+    if (k && mapRef.current) {
+      mapRef.current.setCenter(new k.maps.LatLng(p.lat, p.lng));
+      mapRef.current.setLevel(6);
+    }
+    setPicked(p);
+    box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  const row = ({ p, s }: { p: PresaleItem; s: { label: string } }) => (
+    <li key={p.id}>
+      <button type="button" onClick={() => show(p)} className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left hover:bg-stone/60">
+        <span className="min-w-0">
+          <b className="block truncate">{p.name}</b>
+          <span className="block truncate text-[13px] text-mute">{p.region} {p.address.split(' ')[1] ?? ''} · {p.units.toLocaleString('ko-KR')}세대{p.kind === 'remndr' ? ' · 무순위' : ''}</span>
+        </span>
+        <span className="num flex-none text-right text-sm">
+          <b className={`block ${maxPrice > 0 && p.minPrice != null ? (p.minPrice <= maxPrice ? 'text-ok' : '') : ''}`}>{p.minPrice != null ? `${short(p.minPrice)}~` : '—'}</b>
+          <span className="text-[13px] text-mute">{s.label}</span>
+        </span>
+      </button>
+    </li>
+  );
   return (
     <div>
       <div className="flex flex-wrap items-start gap-x-3">{leading}</div>
       {state === 'ok' && (
-        <details className="mb-2 rounded-lg border border-line bg-panel px-3">
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">필터{applied > 0 ? ` · ${applied}개 적용` : ''}</summary>
+        <details className="group mb-2 rounded-lg border border-line bg-panel px-3">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-bold"><span>필터{applied > 0 ? ` · ${applied}개 적용` : ''}</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden className="flex-none text-mute transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></summary>
           <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
             <Select id="presale-band" label="평형" value={filter.band} onChange={set('band')} options={[['all', '전체'], ...(Object.entries(AREA_BANDS) as Array<[AreaBand, { short: string }]>).map(([k, b]) => [k, b.short] as const)]} />
             <Select id="presale-price" label="분양가" value={filter.price} onChange={set('price')} options={[['all', '전체'], ...(maxPrice > 0 ? [['fits', '살 수 있는 값'] as const] : []), ['u3', '3억 이하'], ['3to6', '3~6억'], ['6to9', '6~9억'], ['o9', '9억 초과']]} />
@@ -209,7 +290,7 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
         {picked && st && (
           <div className="absolute inset-x-2 bottom-2 z-10 max-h-[70%] overflow-y-auto rounded-xl border border-line bg-panel p-3 shadow-lg sm:right-auto sm:w-96" role="dialog" aria-label={`${picked.name} 분양 공고`}>
             <p className="flex items-baseline justify-between gap-3">
-              <b>{picked.name}</b>
+              <b className="min-w-0 break-words">{picked.name}</b>
               <button type="button" onClick={() => setPicked(null)} className="min-h-9 flex-none text-sm text-mute underline">닫기</button>
             </p>
             <p className="mt-0.5 text-[13px] text-mute">
@@ -224,30 +305,86 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
               {(picked.contractBegin || picked.contractEnd) && (<><dt className="text-mute">계약</dt><dd>{range(picked.contractBegin, picked.contractEnd)}</dd></>)}
               {picked.moveIn && (<><dt className="text-mute">입주 예정</dt><dd>{picked.moveIn.slice(0, 4)}년 {Number(picked.moveIn.slice(4, 6))}월</dd></>)}
             </dl>
+            {picked.rules && picked.rules.length > 0 && (
+              <p className="mt-2 text-sm">
+                <b className="text-brick">{picked.rules.map((r) => RULE_NAME[r] ?? r).join(' · ')}</b>
+                <span className="block text-[13px] text-mute">실거주 의무·전매 제한·재당첨 제한이 붙을 수 있어요. 기간은 공고문에서 확인하세요.</span>
+              </p>
+            )}
+            {ownPerPyeong.length > 0 && nearby && (() => {
+              const own = median(ownPerPyeong);
+              const pct = Math.round((own / nearby.perPyeong - 1) * 100);
+              return (
+                <p className="mt-2 rounded-lg bg-stone/70 px-2.5 py-2 text-sm">
+                  분양가 평당 <b className="num">{won(Math.round(own))}</b> · 주변 아파트 평당 <b className="num">{won(Math.round(nearby.perPyeong))}</b>
+                  <b className="num"> ({pct > 0 ? `${pct}% 비쌈` : pct < 0 ? `${-pct}% 쌈` : '비슷'})</b>
+                  <span className="block text-[12px] text-mute">반경 약 1km {nearby.n}개 단지의 최근 12개월 거래 중앙값(전용면적 기준). 새 아파트라 보통 더 비싸요.</span>
+                </p>
+              );
+            })()}
             {picked.models.length > 0 && (
               <>
-                <ul className="num mt-2 grid gap-0.5 text-sm" aria-label="주택형별 분양가">
+                <ul className="mt-2 grid gap-0.5 text-sm" aria-label="주택형별 분양가">
                   {picked.models.map((m) => (
                     <li key={m.type}>
                       <button
                         type="button"
                         disabled={m.price == null}
-                        onClick={() => m.price != null && onUsePrice({ aptName: picked.name, dong: '', jibun: '', areaM2: m.areaM2, floor: 0, price: m.price, date: picked.noticeDate ?? '', buildYear: 0 })}
+                        onClick={() => m.price != null && onUsePrice({ aptName: picked.name, dong: '', jibun: '', areaM2: m.areaM2, floor: 0, price: m.price, date: picked.noticeDate ?? '', buildYear: 0 }, picked.address)}
                         className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md px-1.5 text-left hover:bg-stone disabled:hover:bg-transparent"
-                        aria-label={`${m.type} 전용 ${m.areaM2}㎡ ${m.price != null ? `${won(m.price)}로 살 수 있나 보기` : '분양가 없음'}`}
                       >
-                        <span className="text-mute">{m.type} · {m.units}세대</span>
-                        <b className={maxPrice > 0 && m.price != null ? (m.price <= maxPrice ? 'text-ok' : '') : ''}>{m.price != null ? `${won(m.price)} ›` : '—'}</b>
+                        <span className="text-mute">{typeLabel(m.type)} · 전용 {m.areaM2}㎡ · {m.units}세대{modelFits && !modelFits(m) ? ' · 조건 밖' : ''}</span>
+                        <b className={`num flex-none ${maxPrice > 0 && m.price != null ? (m.price <= maxPrice ? 'text-ok' : '') : ''}`}>{m.price != null ? <>{won(m.price)} <span aria-hidden>›</span><span className="sr-only">, 이 값으로 살 수 있나 보기</span></> : '—'}</b>
                       </button>
                     </li>
                   ))}
                 </ul>
                 <p className="mt-1 text-[12px] text-mute">주택형별 최고 분양가예요. 누르면 그 값으로 계산기에서 살 수 있는지 봐요.</p>
+                {picked.minPrice != null && (() => {
+                  // 분양은 계약 때 계약금만 먼저 낸다 (중도금은 보통 집단대출)
+                  const dep = Math.round((picked.minPrice * DEAL_RULES.presaleDepositPct) / 100);
+                  return (
+                    <p className="mt-1.5 text-sm">
+                      계약금({DEAL_RULES.presaleDepositPct}% 기준) <b className="num">{won(dep)}</b>부터
+                      {cash > 0 && (cash >= dep ? <span className="text-ok"> · 지금 현금으로 낼 수 있어요</span> : <b className="text-brick"> · 지금 현금보다 {won(dep - cash)} 많아요</b>)}
+                    </p>
+                  );
+                })()}
               </>
             )}
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button
+                type="button"
+                aria-pressed={watch.includes(picked.id)}
+                onClick={() => setWatch(watch.includes(picked.id) ? watch.filter((x) => x !== picked.id) : [...watch, picked.id])}
+                className="inline-flex min-h-11 items-center rounded-lg border border-ink px-3 text-sm font-bold"
+              >
+                {watch.includes(picked.id) ? '★ 관심 공고' : '☆ 관심 공고에 담기'}
+              </button>
               {picked.url && /^https?:\/\//.test(picked.url) && (
                 <a href={picked.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-bold text-panel">청약홈 공고 보기 ↗</a>
+              )}
+              {presaleEvents(picked, today).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => downloadIcs(`청약 일정 ${picked.name.replace(/[\\/:*?"<>|]/g, ' ')}.ics`, presaleEvents(picked, today))}
+                  className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-2"
+                >
+                  캘린더에 추가 (.ics)
+                </button>
+              )}
+              {onNearby && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // 분양가와 견주게 단지 단계로 연다
+                    sessionStorage.setItem(VIEW_KEY, JSON.stringify({ lat: picked.lat, lng: picked.lng, level: 4 }));
+                    onNearby();
+                  }}
+                  className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-2"
+                >
+                  주변 아파트 시세 보기
+                </button>
               )}
               <a href={`https://map.kakao.com/link/map/${encodeURIComponent(picked.name)},${picked.lat},${picked.lng}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-mute underline underline-offset-2">
                 카카오맵에서 주변 보기
@@ -256,6 +393,25 @@ export function KakaoPresaleMap({ jsKey, maxPrice, onUsePrice, leading }: { jsKe
           </div>
         )}
       </div>
+      {state === 'ok' && watched.length > 0 && (
+        <section className="mt-3" aria-label="관심 공고">
+          <h2 className="text-base font-bold">관심 공고 <span className="text-sm font-normal text-mute">{watched.length}곳</span></h2>
+          <ul className="mt-1 divide-y divide-line">{watched.map(row)}</ul>
+        </section>
+      )}
+      {state === 'ok' && listed.length > 0 && (
+        <section className="mt-3" aria-labelledby="presale-list-h">
+          <h2 id="presale-list-h" className="text-base font-bold">공고 목록 <span className="text-sm font-normal text-mute">{listed.length}곳{updated ? ` · 청약홈 ${updated} 기준` : ''}</span></h2>
+          <ul className="mt-1 divide-y divide-line">
+            {listed.slice(0, more).map(row)}
+          </ul>
+          {listed.length > more && (
+            <button type="button" onClick={() => setMore(more + LIST_STEP)} className="mt-1 min-h-11 text-sm font-bold underline underline-offset-2">
+              {Math.min(LIST_STEP, listed.length - more)}곳 더 보기
+            </button>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -270,6 +426,6 @@ function pin(name: string, price: string, cls: string) {
   const p = document.createElement('span');
   p.className = 'p';
   p.textContent = price;
-  el.append(n, p);
+  el.append(n, ' ', p);
   return el;
 }

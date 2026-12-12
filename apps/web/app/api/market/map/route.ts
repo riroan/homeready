@@ -2,6 +2,7 @@ import type { RowDataPacket } from 'mysql2';
 import { dbEnabled, query } from '@/lib/db';
 import { GU_CENTERS } from '@/lib/guCenters';
 import { MAP_AREAS } from '@/lib/ingest';
+import { json } from '@/lib/json';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
       const names = new Map(MAP_AREAS.map((a) => [a.code, a.name.replace(/^(서울특별시|경기도) /, '')]));
       // 언제 모은 자료인지 (배치가 통계를 다시 만든 시각)
       const [at] = await query<RowDataPacket>('SELECT MAX(updated_at) AS at FROM area_stats WHERE kind = ?', [type]);
-      return ok({ level, updatedAt: at?.at ? new Date(at.at as Date).toISOString() : null, items: rows.filter((r) => r.lat !== null || GU_CENTERS[r.lawd as string]).map((r) => ({ id: r.lawd, name: names.get(r.lawd) ?? r.lawd, lat: Number(r.lat ?? GU_CENTERS[r.lawd as string]![0]), lng: Number(r.lng ?? GU_CENTERS[r.lawd as string]![1]), deals: r.deals, medianPrice: r.median_price, perPyeong: r.median_per_pyeong })) });
+      return ok(req, { level, updatedAt: at?.at ? new Date(at.at as Date).toISOString() : null, items: rows.filter((r) => r.lat !== null || GU_CENTERS[r.lawd as string]).map((r) => ({ id: r.lawd, name: names.get(r.lawd) ?? r.lawd, lat: Number(r.lat ?? GU_CENTERS[r.lawd as string]![0]), lng: Number(r.lng ?? GU_CENTERS[r.lawd as string]![1]), deals: r.deals, medianPrice: r.median_price, perPyeong: r.median_per_pyeong })) });
     }
     if (!hasBox) return Response.json({ error: 'bbox' }, { status: 400 });
     if (level === 'dong') {
@@ -44,10 +45,10 @@ export async function GET(req: Request) {
          HAVING lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?`,
         [type, s, n, w, e],
       );
-      return ok({ level, items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}`, name: r.dong, lat: Number(r.lat), lng: Number(r.lng), deals: r.deals, medianPrice: r.median_price, perPyeong: r.median_per_pyeong })) });
+      return ok(req, { level, items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}`, name: r.dong, lat: Number(r.lat), lng: Number(r.lng), deals: r.deals, medianPrice: r.median_price, perPyeong: r.median_per_pyeong })) });
     }
     if (level === 'complex') {
-      if (type === 'villa') return ok({ level, items: [] }); // 빌라는 단지 좌표를 만들지 않는다
+      if (type === 'villa') return ok(req, { level, items: [] }); // 빌라는 단지 좌표를 만들지 않는다
       // 건축연도: built=5|10|20 (그 햇수 안에 지음), old (20년 넘음)
       const built = p.get('built') ?? '';
       const year = new Date(Date.now() + 9 * 3600_000).getUTCFullYear();
@@ -58,10 +59,12 @@ export async function GET(req: Request) {
          ORDER BY deals_12m DESC LIMIT ${MAX_COMPLEXES}`,
         [s, n, w, e, ...(byYear ? [byYear[1]] : [])],
       );
-      return ok({
+      // 계산기로 넘길 때 지역 규제를 맞추게 시군구 전체 이름 ('경기도 성남시 분당구')
+      const places = new Map(MAP_AREAS.map((a) => [a.code, a.name]));
+      return ok(req, {
         level,
         truncated: rows.length >= MAX_COMPLEXES,
-        items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}-${r.jibun}-${r.name}`, lawd: r.lawd, jibun: r.jibun, name: r.name, dong: r.dong, lat: r.lat, lng: r.lng, lastPrice: r.last_price, lastArea: r.last_area, lastDate: r.last_date, deals: r.deals_12m, perPyeong: r.median_per_pyeong, buildYear: r.build_year })),
+        items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}-${r.jibun}-${r.name}`, lawd: r.lawd, jibun: r.jibun, name: r.name, dong: r.dong, lat: r.lat, lng: r.lng, lastPrice: r.last_price, lastArea: r.last_area, lastDate: r.last_date, deals: r.deals_12m, perPyeong: r.median_per_pyeong, buildYear: r.build_year, place: places.get(r.lawd) })),
       });
     }
     return Response.json({ error: 'level' }, { status: 400 });
@@ -72,4 +75,4 @@ export async function GET(req: Request) {
 }
 
 // 자료는 하루 한 번 바뀌므로 10분 캐시 (브라우저·프록시)
-const ok = (body: object) => Response.json(body, { headers: { 'cache-control': 'public, max-age=600' } });
+const ok = (req: Request, body: object) => json(req, body, { headers: { 'cache-control': 'public, max-age=600' } });

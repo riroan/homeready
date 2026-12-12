@@ -2,6 +2,7 @@ import { recentDealMonths, type Trade } from '@homeready/engine';
 import { dbEnabled } from '@/lib/db';
 import { MAP_AREAS } from '@/lib/ingest';
 import { readMonthFromDb } from '@/lib/molit';
+import { json } from '@/lib/json';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 8)
       .map((t) => ({ date: t.date, price: t.price, areaM2: t.areaM2, floor: t.floor }));
-    return Response.json({ trades }, { headers: { 'cache-control': 'public, max-age=600' } });
+    return json(req, { trades }, { headers: { 'cache-control': 'public, max-age=600' } });
   } catch (err) {
     console.warn('[market] 단지 거래 조회 실패', err instanceof Error ? err.message : err);
     return Response.json({ error: 'db' }, { status: 503, headers: { 'cache-control': 'no-store' } });

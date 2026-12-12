@@ -69,7 +69,7 @@ export function purchaseSchedule(r: PurchaseResult, cash: number, opts: Schedule
   });
   push({
     id: 'tax',
-    label: `취득세·중개보수·법무비${r.costs.moving > 0 ? '·이사' : ''}${r.costs.interior > 0 ? '·인테리어' : ''}`,
+    label: `취득세·${r.costs.brokerage > 0 ? '중개보수·' : ''}법무비${r.costs.moving > 0 ? '·이사' : ''}${r.costs.interior > 0 ? '·인테리어' : ''}`,
     day: opts.balanceDays,
     amount: r.costs.total,
     fromLoan: 0,

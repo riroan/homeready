@@ -1,5 +1,6 @@
 import { LAWD_CODES, groupByComplex, marketSignals, summarizeJeonse, summarizeTrades } from '@homeready/engine';
 import { VALID_LAWD, clampMonths, dataAsOf, errorResponse, fetchRentsOrNull, fetchTrades, parseHouseType, tradeKind } from '@/lib/molit';
+import { json } from '@/lib/json';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ lawd: string }>
   try {
     // 이상 신호(거래량 기준선)는 늘 12개월로 본다. 배치가 DB에 12개월을 쌓아 두어 추가 호출은 거의 없다
     const [trades, rents, year] = await Promise.all([fetchTrades(lawd, months, type), fetchRentsOrNull(lawd, months, type), months >= 12 ? null : fetchTrades(lawd, 12, type).catch(() => null)]);
-    return Response.json(
+    return json(
+      req,
       {
         lawd,
         months,

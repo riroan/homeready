@@ -71,6 +71,8 @@ interface Item {
   jibun?: string;
   /** 단지 검색 결과에만: 구 이름 */
   gu?: string;
+  /** 시군구 전체 이름 ('경기도 성남시 분당구'), 계산기 지역용 */
+  place?: string;
   buildYear?: number | null;
 }
 /** 카카오 지도 레벨(1 가까움 ~ 14 멂)에 따라 보여 줄 단위 */
@@ -101,7 +103,9 @@ export function useStored<T>(key: string, init: T): [T, (v: T) => void] {
   useEffect(() => {
     try {
       const s: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-      if (s !== null && typeof s === typeof init) setV((typeof init === 'object' ? { ...init, ...(s as object) } : s) as T);
+      if (Array.isArray(init)) {
+        if (Array.isArray(s)) setV(s as T);
+      } else if (s !== null && typeof s === typeof init) setV((typeof init === 'object' ? { ...init, ...(s as object) } : s) as T);
     } catch {}
   }, [key]);
   return [v, (n: T) => {
@@ -114,8 +118,10 @@ export function useStored<T>(key: string, init: T): [T, (v: T) => void] {
 const BUILT = [['all', '전체'], ['5', '5년 이내'], ['10', '10년 이내'], ['20', '20년 이내'], ['old', '20년 넘음']] as const;
 type Built = (typeof BUILT)[number][0];
 
+const LIST_STEP = 20;
+
 const memo = new Map<string, Promise<{ items: Item[]; truncated?: boolean; updatedAt?: string | null }>>();
-function getItems(url: string) {
+export function getItems(url: string) {
   let p = memo.get(url);
   if (!p) {
     p = fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
@@ -126,7 +132,7 @@ function getItems(url: string) {
   return p;
 }
 
-export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false, onSdkError, leading }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean; /** 카카오 SDK를 못 불러왔을 때 (도메인 미등록·차단 등) */ onSdkError?: () => void; /** 검색 칸 앞에 놓을 것 (지도 탭의 집 종류 토글) */ leading?: React.ReactNode }) {
+export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false, search = false, onSdkError, leading }: { jsKey: string; type: 'apt' | 'villa'; maxPrice: number; onUsePrice: (t: Trade, place?: string) => void; /** 지도 탭: 화면 높이에 맞춘다 */ tall?: boolean; /** 단지 이름 검색 칸 (계산기 실거래가 탭에는 따로 있다) */ search?: boolean; /** 카카오 SDK를 못 불러왔을 때 (도메인 미등록·차단 등) */ onSdkError?: () => void; /** 검색 칸 앞에 놓을 것 (지도 탭의 집 종류 토글) */ leading?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KMap | null>(null);
   const overlays = useRef<KOverlay[]>([]);
@@ -134,6 +140,9 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
   const [level, setLevel] = useState<Level>('gu');
   const [picked, setPicked] = useState<Item | null>(null);
   const [note, setNote] = useState('');
+  /** 단지 단계에서 화면 안 단지 (지도 아래 목록, 거래 많은 순) */
+  const [list, setList] = useState<Item[]>([]);
+  const [more, setMore] = useState(LIST_STEP);
   /** 살 수 있는 곳만 (계산기 조건이 있을 때) */
   const [onlyFits, setOnlyFits] = useStored('homeready.map.onlyFits.v1', false);
   /** 건축연도 (단지 단계에서만 거른다) */
@@ -235,6 +244,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
               const priceOf = (it: Item) => (lv === 'complex' ? it.lastPrice : it.medianPrice);
               const fitsMax = (it: Item) => latest.current.maxPrice > 0 && priceOf(it) != null && priceOf(it)! <= latest.current.maxPrice;
               const shown = latest.current.onlyFits ? d.items.filter(fitsMax) : d.items;
+              setList(lv === 'complex' ? shown : []);
+              setMore(LIST_STEP);
               if (d.items.length > 0 && shown.length === 0)
                 setNote(lv === 'complex' ? '이 화면에는 최대 매매가 안의 단지가 없어요. 지도를 옮기거나 축소해 보세요.' : '최대 매매가 안인 곳이 이 화면에 없어요.');
               for (const o of overlays.current) o.setMap(null);
@@ -252,8 +263,9 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 const pr = document.createElement('span');
                 pr.className = 'p';
                 pr.textContent = lv === 'complex' ? (price != null ? short(price) : '—') : it.perPyeong ? short(it.perPyeong) : '—'; // 구·동은 평당가 (지도 아래에 적어 두고 핀은 좁게)
-                el.append(nm, pr);
-                el.setAttribute('aria-label', `${it.name} ${lv === 'complex' ? `최근 거래 ${price != null ? won(price) : '없음'}` : `중위 평당가 ${it.perPyeong ? won(it.perPyeong) : '없음'}`}`);
+                el.append(nm, ' ', pr);
+                // 보이는 글자로 시작해야 음성 명령('강남 8,000만 누르기')으로도 찾는다 (WCAG 2.5.3)
+                el.setAttribute('aria-label', `${nm.textContent} ${pr.textContent}, ${lv === 'complex' ? `최근 거래 ${price != null ? won(price) : '없음'}` : `${nm.textContent !== it.name ? `${it.name} ` : ''}중위 평당가`}`);
                 el.onclick = () => {
                   if (lv === 'complex') setPicked(it);
                   else map.setLevel(lv === 'gu' ? 7 : 5, { anchor: new k.maps.LatLng(it.lat, it.lng) });
@@ -300,7 +312,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           <input
             type="search"
             aria-label="단지 이름으로 찾기"
-            placeholder="단지 이름 (예: 래미안)"
+            placeholder="단지 이름 검색"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="min-h-11 w-full rounded-lg border border-line bg-panel px-3 text-[15px]"
@@ -327,8 +339,8 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
       )}
       </div>
       {type === 'apt' && state === 'ok' && (
-        <details className="mb-2 rounded-lg border border-line bg-panel px-3">
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">필터{built !== 'all' ? ` · ${BUILT.find(([k]) => k === built)?.[1] ?? ''}` : ''}</summary>
+        <details className="group mb-2 rounded-lg border border-line bg-panel px-3">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-bold"><span>필터{built !== 'all' ? ` · ${BUILT.find(([k]) => k === built)?.[1] ?? ''}` : ''}</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden className="flex-none text-mute transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></summary>
           <div className="grid grid-cols-2 gap-x-3 pb-3 sm:grid-cols-4">
             <Select id="map-built" label="건축연도" value={built} options={BUILT} onChange={setBuilt} />
           </div>
@@ -374,7 +386,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
         {picked && (
           <div ref={card} className="absolute inset-x-2 bottom-2 z-10 rounded-xl sm:right-auto sm:w-96 border border-line bg-panel p-3 shadow-lg" role="dialog" aria-label={`${picked.name} 최근 거래`}>
             <p className="flex items-baseline justify-between gap-3">
-              <b>{picked.name}</b>
+              <b className="min-w-0 break-words">{picked.name}</b>
               <button type="button" onClick={() => setPicked(null)} className="min-h-9 text-sm text-mute underline">닫기</button>
             </p>
             <p className="mt-1 text-sm text-mute">
@@ -392,7 +404,7 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
                 )}
                 <button
                   type="button"
-                  onClick={() => onUsePrice({ aptName: picked.name, dong: picked.dong ?? '', jibun: '', areaM2: picked.lastArea ?? 0, floor: 0, price: picked.lastPrice!, date: picked.lastDate ?? '', buildYear: 0 })}
+                  onClick={() => onUsePrice({ aptName: picked.name, dong: picked.dong ?? '', jibun: '', areaM2: picked.lastArea ?? 0, floor: 0, price: picked.lastPrice!, date: picked.lastDate ?? '', buildYear: 0 }, picked.place)}
                   className="mt-2 min-h-11 rounded-lg border border-ink px-3 text-sm font-bold"
                 >
                   이 값으로 살 수 있나 보기
@@ -423,6 +435,34 @@ export function KakaoMarketMap({ jsKey, type, maxPrice, onUsePrice, tall = false
           </div>
         )}
       </div>
+      {state === 'ok' && list.length > 0 && (
+        <section className="mt-3" aria-label={`이 화면의 단지 ${list.length}곳`}>
+          <h2 className="text-base font-bold">이 화면의 단지 <span className="text-sm font-normal text-mute">{list.length}곳 · 거래 많은 순</span></h2>
+          <ul className="mt-1 divide-y divide-line">
+            {list.slice(0, more).map((it) => (
+              <li key={it.id}>
+                <button type="button" onClick={() => setPicked(it)} className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left hover:bg-stone/60">
+                  <span className="min-w-0">
+                    <b className="block truncate">{it.name}</b>
+                    <span className="block truncate text-[13px] text-mute">{it.dong}{it.buildYear ? ` · ${it.buildYear}년` : ''} · 12개월 {it.deals}건</span>
+                  </span>
+                  {it.lastPrice != null && (
+                    <span className="num flex-none text-right text-sm">
+                      <b className={`block ${maxPrice > 0 ? (it.lastPrice <= maxPrice ? 'text-ok' : '') : ''}`}>{won(it.lastPrice)}</b>
+                      <span className="text-[13px] text-mute">{it.lastArea != null && `${+it.lastArea.toFixed(1)}㎡`}</span>
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {list.length > more && (
+            <button type="button" onClick={() => setMore(more + LIST_STEP)} className="mt-1 min-h-11 text-sm font-bold underline underline-offset-2">
+              {Math.min(LIST_STEP, list.length - more)}곳 더 보기
+            </button>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { districtOverview } from '@homeready/engine';
 import { SEOUL_DISTRICTS } from '@/lib/seoulMap';
 import { GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { clampMonths, errorResponse, fetchRentsOrNull, fetchTrades, hasKey, parseHouseType, pool } from '@/lib/molit';
+import { json } from '@/lib/json';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,8 @@ export async function GET(req: Request) {
     const districts = all.filter((d) => d !== null);
     if (districts.length === 0) throw firstError;
     if (failed) console.warn(`[market] 개요 ${failed}곳 실패`, firstError instanceof Error ? firstError.message : firstError);
-    return Response.json(
+    return json(
+      req,
       // rentPartial: 전월세를 못 받은 곳이 있다 (전세 색칠만 빠짐). 브라우저가 붙잡고 있지 않게 한다
       { months, type, districts, partial: failed > 0, rentPartial: rentFailed > 0 },
       { headers: { 'cache-control': failed || rentFailed ? 'no-store' : 'public, max-age=1800' } },

@@ -327,6 +327,7 @@ export function ChecklistPanel({ input, renting = true }: { input: PurchaseInput
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3 lg:sticky lg:top-4 lg:self-start">
+        {input.presale && <p className="rounded-lg bg-stone px-3 py-2 text-sm">분양은 절차가 달라요: 청약 접수 → 당첨 발표 → 계약(계약금) → 중도금 집단대출 → 입주 때 잔금·등기. 공고별 날짜는 분양 지도 카드에서 캘린더로 받을 수 있어요. 아래는 일반 매매 기준이에요.</p>}
         <div>
           <label htmlFor="ck-contract" className="mb-1 flex items-center gap-1 text-sm text-mute">계약일 (예정)</label>
           <input

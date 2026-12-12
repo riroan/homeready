@@ -82,11 +82,11 @@ export function miscCosts(price: number): number {
 
 export function purchaseCosts(
   price: number,
-  opts: { owner: OwnerStatus; region: Region; over85: boolean; depopulated?: boolean; movingCost?: number; interior?: 'partial' | 'full'; areaM2?: number },
+  opts: { owner: OwnerStatus; region: Region; over85: boolean; depopulated?: boolean; movingCost?: number; interior?: 'partial' | 'full'; areaM2?: number; presale?: boolean },
   rules: RuleSet,
 ): CostBreakdown {
   const tax = acquisitionTax(price, opts, rules);
-  const brokerage = brokerageFee(price);
+  const brokerage = opts.presale ? 0 : brokerageFee(price);
   const misc = miscCosts(price);
   const moving = Math.max(0, opts.movingCost ?? 0);
   const interior = interiorCost(opts.interior, opts.areaM2);

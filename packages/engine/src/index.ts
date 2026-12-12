@@ -19,10 +19,10 @@ export {
   purchaseCosts,
   interiorCost,
 } from './costs';
-export { calcPurchase, maxAffordablePrice } from './purchase';
+export { calcPurchase, maxAffordablePrice, presalePlan } from './purchase';
 export { priceCliffs, type PriceCliff } from './cliffs';
 export { formatManwon, parseManwon } from './format';
-export { REGULATED_AREAS, PROVINCES, GYEONGGI_OTHER, LOCAL_AREAS, regionOf, districtsOf, type Province } from './areas';
+export { REGULATED_AREAS, PROVINCES, GYEONGGI_OTHER, LOCAL_AREAS, regionOf, districtsOf, placeOf, type Province } from './areas';
 export { findLevers, type Lever } from './levers';
 export { leaseTiming, type LeaseTiming } from './lease';
 export { LEASE_RULES, type LeaseRules } from './rules/lease';

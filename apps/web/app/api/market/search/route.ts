@@ -2,6 +2,7 @@ import { searchComplexes, type Trade } from '@homeready/engine';
 import { SEOUL_DISTRICTS } from '@/lib/seoulMap';
 import { GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { errorResponse, fetchTrades, hasKey, parseHouseType, pool } from '@/lib/molit';
+import { json } from '@/lib/json';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,8 @@ export async function GET(req: Request) {
       }
     });
     if (failed === places.length) throw new Error('모든 지역 조회 실패');
-    return Response.json(
+    return json(
+      req,
       { q, hits: searchComplexes(groups, q, 20), partial: failed > 0 },
       { headers: { 'cache-control': failed ? 'no-store' : 'public, max-age=600' } },
     );

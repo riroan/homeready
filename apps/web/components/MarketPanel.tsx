@@ -595,7 +595,7 @@ export function MarketPanel({ province, district, maxPrice, annualIncome, evalua
   /** 지금 조건으로 살 수 있는 최대 매매가 */
   maxPrice: number;
   onPickDistrict: (province: 'seoul' | 'gyeonggi', name: string) => void;
-  onUsePrice: (t: Trade) => void;
+  onUsePrice: (t: Trade, place?: string) => void;
   /** 전월세 거래로 전세(월세) vs 매수 비교 */
   /** estimatedFromRatio: 같은 단지 매매가가 없어 구 전세가율로 매매가를 추정했으면 그 비율 */
   onUseRent?: (r: Rent, salePrice: number | null, type: HouseType, estimatedFromRatio?: number) => void;

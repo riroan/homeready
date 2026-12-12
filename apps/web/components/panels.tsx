@@ -98,11 +98,17 @@ export function LeversPanel({ input, rules, result, onApply, ownCash = input.cas
           <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-line p-3">
             <div>
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <b>{l.label}</b>
-                <Help term={l.label}>
-                  {l.caveat}
-                  {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 들어요.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' || l.binding === 'budget' ? '이' : '가'} 한도를 결정해요.
-                </Help>
+                {/* 제목이 줄바꿈돼도 ⓘ는 마지막 단어에 붙여 둔다 */}
+                <span>
+                  <b>{l.label.slice(0, l.label.lastIndexOf(' ') + 1)}</b>
+                  <span className="whitespace-nowrap">
+                    <b>{l.label.slice(l.label.lastIndexOf(' ') + 1)}</b>{' '}
+                    <Help term={l.label}>
+                      {l.caveat}
+                      {l.cashCost > 0 && ` 현금 ${won(l.cashCost)}이 들어요.`} 바꾼 뒤에는 {LIMIT_NAME[l.binding]}{l.binding === 'dsr' || l.binding === 'budget' ? '이' : '가'} 한도를 결정해요.
+                    </Help>
+                  </span>
+                </span>
                 <span className="num font-bold text-brick">+{won(l.gain)}</span>
                 <span className="num text-sm text-mute">→ {won(l.loan)}</span>
               </div>
@@ -202,6 +208,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-3">
+        {input.presale && <p className="rounded-lg bg-stone px-3 py-2 text-sm">분양은 보통 중도금을 집단대출로 내고 잔금은 입주(2~3년 뒤) 때 내서 이 일정(일반 매매)과 달라요. 결과의 &lsquo;분양 대금 나눠 내기&rsquo;를 보세요.</p>}
         <NumberInput id="dep" label="계약금 비율" unit="%" value={depositPct} step={1} onChange={(v) => setDeposit(Math.min(100, v))} />
         {saleCash > 0 && (
           <fieldset className="grid gap-0.5">

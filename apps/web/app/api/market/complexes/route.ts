@@ -1,6 +1,7 @@
 import type { RowDataPacket } from 'mysql2';
 import { dbEnabled, query } from '@/lib/db';
 import { MAP_AREAS } from '@/lib/ingest';
+import { json } from '@/lib/json';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,9 +22,12 @@ export async function GET(req: Request) {
       [like],
     );
     const gu = new Map(MAP_AREAS.map((a) => [a.code, a.name.replace(/^(서울특별시|경기도) /, '')]));
-    return Response.json(
+    // 계산기로 넘길 때 지역 규제를 맞추게 시군구 전체 이름
+    const places = new Map(MAP_AREAS.map((a) => [a.code, a.name]));
+    return json(
+      req,
       {
-        items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}-${r.jibun}-${r.name}`, lawd: r.lawd, jibun: r.jibun, name: r.name, gu: gu.get(r.lawd) ?? '', dong: r.dong, lat: r.lat, lng: r.lng, lastPrice: r.last_price, lastArea: r.last_area, lastDate: r.last_date, deals: r.deals_12m, perPyeong: r.median_per_pyeong })),
+        items: rows.map((r) => ({ id: `${r.lawd}-${r.dong}-${r.jibun}-${r.name}`, lawd: r.lawd, jibun: r.jibun, name: r.name, gu: gu.get(r.lawd) ?? '', place: places.get(r.lawd), dong: r.dong, lat: r.lat, lng: r.lng, lastPrice: r.last_price, lastArea: r.last_area, lastDate: r.last_date, deals: r.deals_12m, perPyeong: r.median_per_pyeong })),
       },
       { headers: { 'cache-control': 'public, max-age=600' } },
     );

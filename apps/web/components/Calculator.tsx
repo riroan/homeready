@@ -4,6 +4,7 @@ import { PanelBoundary } from './ErrorBoundary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   calcPurchase,
+  presalePlan,
   capitalGainsOnSale,
   checkPolicyLoans,
   districtsOf,
@@ -18,6 +19,7 @@ import {
   readiness,
   PROVINCES,
   regionOf,
+  placeOf,
   type LimitKind,
   type OwnerStatus,
   type Province,
@@ -171,6 +173,7 @@ function merge(saved: Partial<State> | null): State {
   if (s.input.lender !== 'bank' && s.input.lender !== 'nonBank') s.input.lender = DEFAULT_STATE.input.lender;
   if (s.input.interior !== 'partial' && s.input.interior !== 'full') delete s.input.interior;
   if (s.input.areaM2 !== undefined && !(typeof s.input.areaM2 === 'number' && Number.isFinite(s.input.areaM2) && s.input.areaM2 > 0)) delete s.input.areaM2;
+  if (s.input.presale !== undefined && typeof s.input.presale !== 'boolean') delete s.input.presale;
   if (typeof s.scenario2027 !== 'boolean') s.scenario2027 = DEFAULT_STATE.scenario2027;
   const saleFields = ['acquisitionCost', 'holdYears', 'resideYears'];
   s.sale.missing = Array.isArray(s.sale.missing) ? s.sale.missing.filter((m) => saleFields.includes(m)) : undefined;
@@ -296,7 +299,7 @@ export default function Calculator() {
     document.documentElement.classList.toggle('hr-returning', !first);
     let next = merge(saved);
     // 시세 지도에서 '이 값으로 살 수 있나 보기'로 온 경우: 저장된 조건에 그 매매가만 넣는다
-    const fromMap = window.location.hash.match(/^#price=(\d+)(?:&area=([\d.]+))?(?:&name=([^&]*))?/);
+    const fromMap = window.location.hash.match(/^#price=(\d+)(?:&area=([\d.]+))?(?:&name=([^&]*))?(&presale=1)?(?:&place=([^&]*))?/);
     if (fromMap) {
       const price = Number(fromMap[1]);
       const area = Number(fromMap[2] ?? 0);
@@ -309,9 +312,19 @@ export default function Calculator() {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       if (price > 0 && price < 10_000_000) {
         const before = next;
-        next = { ...next, mode: 'forward', input: { ...next.input, price, ...(area > 0 ? { over85: area > 85 } : {}) } };
+        // 분양 지도에서 왔으면 중개보수를 빼고, 실거래 지도에서 왔으면 다시 넣는다
+        next = { ...next, mode: 'forward', input: { ...next.input, price, presale: Boolean(fromMap[4]), ...(area > 0 ? { over85: area > 85 } : {}) } };
+        // 그 집이 있는 지역으로 맞춘다 (지역마다 LTV·규제가 다르다)
+        let place = '';
+        try {
+          place = decodeURIComponent(fromMap[5] ?? '').slice(0, 300);
+        } catch {
+          place = '';
+        }
+        const pl = place ? placeOf(place) : null;
+        if (pl) next = { ...next, province: pl.province, district: pl.district ?? '', input: { ...next.input, region: regionOf(pl.province, pl.district ?? '') } };
         setBlank(({ price: _drop, ...rest }) => rest);
-        setToast(`${name ? `${name} ` : ''}${won(price)}짜리 집을 살 수 있는지 계산했어요.`, first ? undefined : before);
+        setToast(`${name ? `${name} ` : ''}${won(price)}짜리 집을 살 수 있는지 ${pl ? `${placeName(next.province, next.district)} 기준으로 ` : ''}계산했어요.`, first ? undefined : before);
       }
     }
     setState(next);
@@ -439,7 +452,8 @@ export default function Calculator() {
   const effectiveInput: PurchaseInput = mode === 'reverse' ? { ...input, price: result.price } : input;
   const maxPrice = useMemo(() => {
     if (mode === 'reverse') return result.price;
-    const { price: _ignored, ...rest } = input;
+    // 실거래가·임장 노트는 기존 집(중개보수 있음)을 보므로 분양 여부는 뺀다
+    const { price: _ignored, presale: _presale, ...rest } = input;
     return maxAffordablePrice(rest, rules).price;
   }, [input, mode, rules, result.price]);
   // 역산에서 매매가가 0이면 대출 규제가 아니라 현금이 취득세·부대비용에도 못 미치는 것이다
@@ -543,14 +557,14 @@ export default function Calculator() {
   if (saleCash > 0) notes.push({ tone: 'ok', text: '기존 집 판 돈을 새 집 잔금 전에 받는다고 보고 계산했어요. 먼저 사고 나중에 팔면 잔금에 쓸 수 없어요.' });
   if (input.region === 'local' && input.termYears < rules.maxTermYears.local && result.binding === 'dsr') notes.push({ tone: 'ok', text: `지방 주담대는 만기 ${rules.maxTermYears.local}년까지 인정돼요. 만기를 늘리면 DSR 한도가 커져요.` });
   if (result.creditStressApplied) notes.push({ tone: 'bad', text: `신용대출이 ${won(rules.creditLoan.stressThreshold)}을 넘어 신용대출에도 스트레스 금리 ${rules.creditLoan.stressRatePct}%를 더했어요.` });
-  // 조금만 깎으면 대출 한도·부대비용이 계단식으로 바뀌는 경계 (협상 포인트)
-  if (mode === 'forward' && input.price > 0)
+  // 조금만 깎으면 대출 한도·부대비용이 계단식으로 바뀌는 경계 (협상 포인트). 분양가는 깎을 수 없다
+  if (mode === 'forward' && input.price > 0 && !input.presale)
     for (const c of priceCliffs(input, rules).slice(0, 2)) {
       const what = [c.loanJump > 1 && `대출 한도가 ${won(c.loanJump)} 늘고`, c.costJump > 1 && `취득세·중개보수 등이 ${won(c.costJump)} 줄어`].filter(Boolean).join(' ');
       notes.push({ tone: 'tip', text: `협상 포인트: ${won(c.drop)} 낮춰 ${won(c.price)}${c.price % 10_000 === 9_999 ? ' (경계 바로 아래)' : ' 이하'}로 맞추면 ${what} 필요한 현금이 ${won(c.cashSaved)} 줄어요.` });
     }
   // 집값 상한만 조금 넘어 못 받는 정책대출: 그 값으로 맞추면 대상이 되는지
-  if (mode === 'forward' && input.price > 0)
+  if (mode === 'forward' && input.price > 0 && !input.presale)
     for (const c of policyChecks) {
       if (c.eligible || c.priceLimit >= input.price || c.priceLimit < input.price * 0.9) continue;
       const atLimit = checkPolicyLoans({ ...policyInput, price: c.priceLimit }).find((x) => x.product.id === c.product.id);
@@ -819,6 +833,10 @@ export default function Calculator() {
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={input.over85} onChange={(e) => set('over85', e.target.checked)} />
             전용 85㎡ 초과 (농어촌특별세 추가)
           </label>
+          <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={Boolean(input.presale)} onChange={(e) => set('presale', e.target.checked || undefined)} />
+            분양(청약)으로 사요 (중개보수 없음)
+          </label>
           {input.owner === 'firstTime' && input.region !== 'regulated' && (
             <label className="flex min-h-11 items-center gap-2 text-[15px] sm:col-span-2">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-brick" checked={Boolean(input.depopulated)} onChange={(e) => set('depopulated', e.target.checked)} />
@@ -955,7 +973,7 @@ export default function Calculator() {
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-brick" />주담대 {won(result.loan)}</span>
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink" />내 돈으로 낼 몫 {won(ownCash)}</span>
-            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />세금·중개·법무{result.costs.moving > 0 ? '·이사' : ''}{result.costs.interior > 0 ? '·인테리어' : ''} {won(result.costs.total)}</span>
+            <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-ink/35" />세금·{result.costs.brokerage > 0 ? '중개·' : ''}법무{result.costs.moving > 0 ? '·이사' : ''}{result.costs.interior > 0 ? '·인테리어' : ''} {won(result.costs.total)}</span>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -976,6 +994,33 @@ export default function Calculator() {
             ))}
           </div>
 
+          {input.presale && (() => {
+            // 분양: 계약금은 지금 내 돈으로, 중도금은 보통 집단대출, 입주 때 주담대로 잔금과 중도금 대출을 갚는다
+            const pp = presalePlan(result, input.ratePct);
+            const left = input.cash - pp.deposit;
+            return (
+              <div className="mt-3 rounded-xl border border-line px-3 py-2.5 text-sm" role="note" aria-label="분양 대금 나눠 내기">
+                <p className="font-bold">
+                  분양 대금 나눠 내기{' '}
+                  <span className="font-normal text-mute">(흔한 비율 {DEAL_RULES.presaleDepositPct}·{DEAL_RULES.presaleMiddlePct}·{100 - DEAL_RULES.presaleDepositPct - DEAL_RULES.presaleMiddlePct}, 공고마다 달라요)</span>
+                </p>
+                <ol className="mt-1 grid gap-1">
+                  <li>
+                    ① 계약 때 계약금 <b className="num">{won(pp.deposit)}</b>:{' '}
+                    {left >= 0 ? <span className="text-ok">지금 현금으로 낼 수 있어요</span> : <b className="text-brick">지금 현금보다 {won(-left)} 많아요</b>}
+                  </li>
+                  <li>
+                    ② 중도금 <b className="num">{won(pp.middle)}</b>: 보통 중도금 집단대출로 내요
+                    {pp.middleInterest > 0 && <span className="block text-mute">이자후불제면 입주 때 이자 약 {won(pp.middleInterest)}도 내요 (금리 {input.ratePct}%·평균 {DEAL_RULES.presaleMiddleYears}년 어림, 무이자면 없음)</span>}
+                  </li>
+                  <li>
+                    ③ 입주 때 잔금 <b className="num">{won(pp.balance)}</b>: 주담대 <b className="num">{won(result.loan)}</b>와 내 돈 <b className="num">{won(pp.cashAtMoveIn)}</b>(취득세 등 포함)으로 잔금을 내고 중도금 대출을 갚아요
+                  </li>
+                </ol>
+                {left >= 0 && result.cashGap < 0 && <p className="mt-1 text-mute">계약금은 되지만 입주(보통 2~3년 뒤) 전까지 {won(-result.cashGap)}을 더 마련해야 해요.</p>}
+              </div>
+            );
+          })()}
           {notes.some((n) => n.tone === 'bad') && (
             <div className="mt-3 grid gap-1.5">
               {notes
@@ -1047,8 +1092,7 @@ export default function Calculator() {
               </p>
               <p>
                 취득세 {result.costs.acquisitionTax.ratePct}%(교육세·농특세 포함) {won(result.costs.acquisitionTax.total)}
-                {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · 중개보수(부가세 포함){' '}
-                {won(result.costs.brokerage)} · 법무·인지세·기타 추정 {won(result.costs.misc)}
+                {result.costs.acquisitionTax.relief > 0 && ` (생애최초 감면 ${won(result.costs.acquisitionTax.relief)} 반영)`} · {input.presale ? '중개보수 없음(분양)' : `중개보수(부가세 포함) ${won(result.costs.brokerage)}`} · 법무·인지세·기타 추정 {won(result.costs.misc)}
                 {result.costs.moving > 0 && ` · 이사·입주 ${won(result.costs.moving)}`}
                 {result.costs.interior > 0 && ` · 인테리어 ${won(result.costs.interior)}`}
               </p>
@@ -1180,7 +1224,8 @@ export default function Calculator() {
               maxPrice={maxPrice}
               annualIncome={input.annualIncome}
               evaluate={(price, areaM2) => {
-                const r = calcPurchase({ ...input, price, over85: areaM2 > 85 }, rules);
+                // 실거래(되파는 집)라 중개보수가 있다
+                const r = calcPurchase({ ...input, price, over85: areaM2 > 85, presale: undefined }, rules);
                 const policy = checkPolicyLoans({
                   owner: input.owner, region: input.region, price, householdIncome: input.annualIncome,
                   newlywed: state.household.newlywed, newborn: state.household.newborn, dualIncome: state.household.dualIncome,
@@ -1189,8 +1234,10 @@ export default function Calculator() {
                 return { cashGap: r.cashGap, monthly: r.monthlyPayment, policy };
               }}
               onPickDistrict={(p, d) => setPlace(p, d)}
-              onUsePrice={(t) => {
-                setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price: t.price, over85: t.areaM2 > 85 } }));
+              onUsePrice={(t, place) => {
+                // 지도에서 다른 구의 단지를 골랐으면 그 지역으로 맞춘다
+                const pl = place ? placeOf(place) : null;
+                setState((st) => ({ ...st, mode: 'forward', ...(pl ? { province: pl.province, district: pl.district ?? '' } : {}), input: { ...st.input, price: t.price, over85: t.areaM2 > 85, presale: undefined, ...(pl ? { region: regionOf(pl.province, pl.district ?? '') } : {}) } }));
                 setToast(`${t.aptName} ${won(t.price)}짜리 집을 살 수 있는지 계산했어요.`, state, showResult);
               }}
               onUseRent={(r, salePrice, type, estRatio) => {
@@ -1242,7 +1289,7 @@ export default function Calculator() {
             <VisitNotesPanel
               // 이 집 모드에서도 지금 조건으로 살 수 있는 최대 매매가와 비교한다
               maxPrice={maxPrice}
-              cliffsFor={(p) => priceCliffs({ ...input, price: p }, rules)}
+              cliffsFor={(p) => priceCliffs({ ...input, presale: undefined, price: p }, rules)}
               onUsePrice={(price, name) => {
                 setState((st) => ({ ...st, mode: 'forward', input: { ...st.input, price } }));
                 setToast(`${name} ${won(price)}짜리 집을 살 수 있는지 계산했어요.`, state, showResult);
@@ -1329,7 +1376,7 @@ export default function Calculator() {
           onFocus={() => setToastHold(true)}
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setToastHold(false)}
           className="print:hidden fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md lg:bottom-4 lg:left-4 lg:right-auto lg:mx-0 lg:w-[28rem] items-center justify-center gap-3 rounded-xl bg-ink px-4 py-2 text-sm text-stone shadow-lg">
-          <span className="min-w-0 py-1 text-center">{toast}</span>
+          <span className="min-w-0 break-words py-1 text-center">{toast}</span>
           {toastAction && (
             <button
               type="button"

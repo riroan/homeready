@@ -149,8 +149,12 @@ export function PolicyPanel({ input, result, household, onHousehold, onTryPrice 
               {/* 상품 이름이 길어도 배지는 늘 오른쪽 위에 둔다 */}
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                 <div>
-                  <b>{c.product.name}</b> <span className="text-sm text-mute">{c.product.provider}</span>
-                  <Help term={c.product.name}>{c.product.notes.join(' · ')} · 신청: {c.product.officialSite}</Help>
+                  <b>{c.product.name}</b>{' '}
+                  {/* ⓘ가 기관 이름에서 떨어져 혼자 줄바꿈되지 않게 */}
+                  <span className="whitespace-nowrap">
+                    <span className="text-sm text-mute">{c.product.provider}</span>
+                    <Help term={c.product.name}>{c.product.notes.join(' · ')} · 신청: {c.product.officialSite}</Help>
+                  </span>
                 </div>
                 <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-bold ${c.eligible ? 'bg-ok/15 text-ok' : 'bg-line/60 text-mute'}`}>
                   {c.eligible ? `최대 ${won(c.amount)}` : '해당 안 됨'}

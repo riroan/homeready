@@ -1,4 +1,4 @@
-import { calcPurchase, holdingVsDeposit, interiorCost, isPeriodLow, jeonseBenchmark, leaseTiming, LEASE_RULES, marketSignals, maxAffordablePrice, groupByComplex, getRuleSetById, type Rent, type Trade } from '../src';
+import { placeOf, regionOf, presalePlan, DEAL_RULES as DEAL, calcPurchase, holdingVsDeposit, interiorCost, isPeriodLow, jeonseBenchmark, leaseTiming, LEASE_RULES, marketSignals, maxAffordablePrice, groupByComplex, getRuleSetById, type Rent, type Trade } from '../src';
 const RULES_2026 = getRuleSetById('2026H2');
 
 const today = new Date('2026-12-15T00:00:00');
@@ -100,4 +100,56 @@ describe('금액 입력 해석 (QA: 한글 단위·원 단위)', () => {
 test('법정 최고금리는 규칙에 둔다 (연 20%)', () => {
   const { DEAL_RULES } = jest.requireActual('../src') as typeof import('../src');
   expect(DEAL_RULES.legalMaxRatePct).toBe(20);
+});
+
+describe('분양(청약)으로 사면 중개보수가 없다', () => {
+  const rules = RULES_2026;
+  const base = { region: 'regulated', owner: 'firstTime', price: 90_000, cash: 35_000, annualIncome: 9_000, ratePct: 4, termYears: 30, rateType: 'mixed', lender: 'bank', creditBalance: 0, creditRatePct: 5, otherAnnualDebt: 0, over85: false } as const;
+  it('중개보수 0, 나머지 비용은 같다', () => {
+    const a = calcPurchase(base, rules);
+    const b = calcPurchase({ ...base, presale: true }, rules);
+    expect(a.costs.brokerage).toBeGreaterThan(0);
+    expect(b.costs.brokerage).toBe(0);
+    expect(b.costs.acquisitionTax.total).toBe(a.costs.acquisitionTax.total);
+    expect(b.costs.total).toBe(a.costs.total - a.costs.brokerage);
+  });
+  it('같은 현금이면 살 수 있는 최대 매매가가 오른다', () => {
+    const { price: _p, ...rest } = base;
+    expect(maxAffordablePrice({ ...rest, presale: true }, rules).price).toBeGreaterThan(maxAffordablePrice(rest, rules).price);
+  });
+});
+
+describe('분양 대금 나눠 내기 (계약금 10%·중도금 60%·잔금 30%)', () => {
+  test('9억: 계약금 9,000만, 중도금 5억 4,000만, 잔금 2억 7,000만', () => {
+    expect(DEAL.presaleDepositPct + DEAL.presaleMiddlePct).toBeLessThan(100);
+    const p = presalePlan({ price: 90_000, cashNeeded: 40_000 });
+    expect(p).toEqual({ deposit: 9_000, middle: 54_000, balance: 27_000, cashAtMoveIn: 31_000, middleInterest: 0 });
+  });
+  test('이자후불제 중도금 이자: 5억 4,000만 × 4% × 평균 1.2년 = 2,592만', () => {
+    expect(DEAL.presaleMiddleYears).toBe(1.2);
+    expect(presalePlan({ price: 90_000, cashNeeded: 40_000 }, 4).middleInterest).toBe(2_592);
+  });
+  test('대출이 커서 필요 현금이 계약금보다 적으면 입주 때 더 낼 돈은 0', () => {
+    expect(presalePlan({ price: 90_000, cashNeeded: 5_000 }).cashAtMoveIn).toBe(0);
+  });
+});
+
+describe('주소 → 계산기 지역 (지도에서 고른 집의 규제를 맞춘다)', () => {
+  test.each([
+    ['서울특별시 서초구 서초동 1448번지', 'seoul', '서초구', 'regulated'],
+    ['경기도 성남시 분당구 정자동 1', 'gyeonggi', '성남시 분당구', 'regulated'],
+    ['경기도 광명시 소하동 광명 구름산지구 A6BL', 'gyeonggi', '광명시', 'regulated'],
+    ['경기도 의정부시 가능동 1', 'gyeonggi', '그 외 경기', 'metro'],
+    // 규제지역이 있는 시인데 구를 못 읽으면 규제지역으로 (한도를 크게 잡지 않게)
+    ['경기도 용인시', 'gyeonggi', undefined, 'regulated'],
+    ['경기도 용인시 처인구 양지면 1', 'gyeonggi', '그 외 경기', 'metro'],
+    ['인천광역시 연수구 송도동 1', 'incheon', undefined, 'metro'],
+    ['충청북도 청주시 흥덕구 1', 'other', '충북', 'local'],
+    ['부산광역시 연제구 연산동 1', 'other', '부산', 'local'],
+    ['세종특별자치시 합강동 1', 'other', '세종', 'local'],
+  ] as const)('%s', (addr, province, district, region) => {
+    const p = placeOf(addr);
+    expect(p).toEqual({ province, district });
+    expect(regionOf(p.province, p.district)).toBe(region);
+  });
 });

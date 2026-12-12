@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 test('내 데이터: 내보낸 파일을 가져오면 조건이 돌아온다', async ({ page }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('homeready.calculator.v2')) localStorage.setItem('homeready.calculator.v2', '{}');
+    if (!localStorage.getItem('homeready.presale.watch.v1')) localStorage.setItem('homeready.presale.watch.v1', '["p1"]');
   });
   await page.goto('/');
   await page.locator('[data-ready]').waitFor({ state: 'attached' });
@@ -18,6 +19,8 @@ test('내 데이터: 내보낸 파일을 가져오면 조건이 돌아온다', a
   const json = JSON.parse(readFileSync(path!, 'utf8'));
   expect(json.app).toBe('homeready');
   expect(json.data['homeready.calculator.v2'].input.cash).toBe(41000);
+  // 분양 지도의 관심 공고도 같이 나간다
+  expect(json.data['homeready.presale.watch.v1']).toEqual(['p1']);
 
   // 다른 값으로 바꾼 뒤 가져오기
   await page.locator('#cash').fill('1000');

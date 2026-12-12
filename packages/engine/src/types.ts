@@ -121,6 +121,8 @@ export interface PurchaseInput extends BorrowerInput {
   interior?: 'partial' | 'full';
   /** 전용면적 ㎡ (인테리어 비용 계산용, 없으면 84) */
   areaM2?: number;
+  /** 분양(청약)으로 산다: 시행사와 직접 계약해 중개보수가 없다 */
+  presale?: boolean;
 }
 
 /** budget: 스스로 정한 월 상환 상한으로 정해지는 대출액 */

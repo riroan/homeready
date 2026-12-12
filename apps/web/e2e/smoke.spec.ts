@@ -829,6 +829,9 @@ test('협상 포인트: 9억 집은 경계 바로 아래로 맞추면 부대비�
   await page.locator('#price').fill('90000');
   await page.locator('#price').blur();
   await expect(page.getByText(/협상 포인트: .+ 낮춰 8억 9,999만 \(경계 바로 아래\)로 맞추면 .+ 줄어요/)).toBeVisible();
+  // 분양가는 깎을 수 없으니 분양이면 알리지 않는다
+  await page.getByRole('checkbox', { name: /분양\(청약\)으로 사요/ }).check();
+  await expect(page.getByText(/^협상 포인트/)).toHaveCount(0);
 });
 
 test('임장 노트: 부르는 값이 경계 바로 위면 협상 포인트를 보여 준다', async ({ page }) => {

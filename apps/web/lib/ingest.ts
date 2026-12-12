@@ -87,6 +87,8 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
 
     let i = 0;
     let inFlight = 0;
+    /** 거절(활용신청)이 아닌 실패 몇 건 (로그로 원인을 보게) */
+    const errors: string[] = [];
     await Promise.all(
       Array.from({ length: o.concurrency }, async () => {
         while (i < todo.length) {
@@ -114,6 +116,7 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
             res.failed++;
             const msg = e instanceof Error ? e.message : String(e);
             if (isAuthError(msg)) refusedKinds.add(kind);
+            else if (errors.length < 5) errors.push(`${kind} ${lawd} ${ymd}: ${msg.slice(0, 80)}`);
           } finally {
             inFlight--;
           }
@@ -136,8 +139,9 @@ export async function runIngest(opts: Partial<typeof INGEST_DEFAULTS> & { now?: 
     const note = [
       refusedKinds.size ? `거절된 API: ${[...refusedKinds].join(',')}` : '',
       res.stoppedByBudget ? '호출 예산 소진' : '',
+      errors.length ? `실패 예: ${errors.join('; ')}` : '',
       ps?.refused.length ? `청약홈 거절(활용신청 확인): ${ps.refused.join(',')}` : '',
-    ].filter(Boolean).join(' / ') || null;
+    ].filter(Boolean).join(' / ').slice(0, 500) || null; // note VARCHAR(500)
     await exec('UPDATE ingest_runs SET finished_at = UTC_TIMESTAMP(), api_calls = ?, geocode_calls = ?, failed = ?, note = ? WHERE id = ?', [res.apiCalls, res.geocodeCalls, res.failed, note, id]);
     console.log(`[ingest] 국토부 ${res.apiCalls}번 (받음 ${res.fetched}, 건너뜀 ${res.skipped}, 실패 ${res.failed}), 카카오 ${res.geocodeCalls}번${ps ? `, 청약홈 ${ps.calls}번 (공고 ${ps.notices}, 분양가 ${ps.models}, 좌표 ${ps.geocoded})` : ''}${note ? ` / ${note}` : ''}`);
     return res;

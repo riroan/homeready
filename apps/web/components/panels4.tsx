@@ -291,6 +291,20 @@ export function SubscriptionPanel({ knownAge }: { knownAge?: number | null } = {
             )}
           </>
         )}
+        {/* 지도는 마지막에 본 종류(homeready.map.type.v1)로 열리므로 분양으로 맞춰 둔다 */}
+        <a
+          href="/map"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4"
+          onClick={() => {
+            try {
+              localStorage.setItem('homeready.map.type.v1', JSON.stringify('presale'));
+            } catch {
+              /* 저장이 안 되면 지도 기본(아파트)으로 */
+            }
+          }}
+        >
+          지금 접수 중인 분양 공고 지도에서 보기 →
+        </a>
       </div>
     </div>
   );

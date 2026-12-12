@@ -4,6 +4,8 @@ export interface DayEvent {
   date: string;
   title: string;
   description?: string;
+  /** 다른 파일의 일정과 겹치지 않는 고유값 (없으면 날짜·순서. 같은 UID면 캘린더가 덮어쓴다) */
+  uid?: string;
 }
 
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => `\\${m}`).replace(/\r?\n/g, '\\n');
@@ -41,7 +43,7 @@ export function buildIcs(events: DayEvent[], now = new Date()): string {
   events.forEach((e, i) => {
     lines.push(
       'BEGIN:VEVENT',
-      `UID:homeready-${ymd(e.date)}-${i}@homeready`,
+      `UID:homeready-${e.uid ?? `${ymd(e.date)}-${i}`}@homeready`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${ymd(e.date)}`,
       `DTEND;VALUE=DATE:${nextDay(e.date)}`,

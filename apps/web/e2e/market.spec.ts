@@ -54,8 +54,12 @@ test('실거래가: 단지 찾아서 면적별 시세로 계산', async ({ page 
   await page.getByRole('list', { name: '찾은 단지' }).getByRole('button', { name: /푸른숲마을/ }).click();
   await expect(page.getByRole('cell', { name: /^59㎡/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /전세/ }).first()).toBeVisible();
+  // 분양으로 보던 중이어도 실거래(되파는 집) 값을 쓰면 중개보수를 다시 넣는다
+  const presale = page.getByRole('checkbox', { name: /분양\(청약\)으로 사요/ });
+  await presale.check();
   await page.getByRole('button', { name: /^이 값으로: 푸른숲마을 84㎡/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '푸른숲마을' })).toBeVisible();
+  await expect(presale).not.toBeChecked();
 });
 
 test('실거래가: 역산 결과에서 바로 지도로', async ({ page }) => {

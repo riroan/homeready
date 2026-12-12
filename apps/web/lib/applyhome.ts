@@ -39,6 +39,8 @@ export interface Presale {
   contractEnd: string | null;
   moveIn: string | null; // YYYYMM
   url: string | null;
+  /** 규제: '상한제,투기과열,조정' 중 해당하는 것 (무순위 응답에는 없다) */
+  rules: string | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -75,6 +77,8 @@ export function parseDetail(r: Raw, kind: PresaleKind): Presale | null {
     contractEnd: day(pick(r, 'CNTRCT_CNCLS_ENDDE')),
     moveIn: str(r.MVN_PREARNGE_YM).replace(/[^0-9]/g, '').slice(0, 6) || null,
     url: str(pick(r, 'PBLANC_URL', 'HMPG_ADRES')).slice(0, 500) || null,
+    // 분양가상한제·투기과열지구는 Y/N, 조정대상지역은 Y(과열)/D(위축). 'Y'만 규제로 본다
+    rules: ([['PARCPRC_ULS_AT', '상한제'], ['SPECLT_RDN_EARTH_AT', '투기과열'], ['MDAT_TRGET_AREA_SECD', '조정']] as const).filter(([k]) => str(r[k]).toUpperCase() === 'Y').map(([, t]) => t).join(',') || null,
   };
 }
 
@@ -93,6 +97,18 @@ export function addressForGeocode(a: string): string {
     .replace(/\s*(일원|일대|외\s*\d+\s*필지|번지).*$/, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * 블록·지구 주소라 정확한 자리를 못 찾을 때 쓰는 대략의 자리: '…로 45'(도로명+번호)까지, 아니면 동·읍·면까지, 아니면 시·군·구.
+ * '경기도 광명시 소하동 광명 구름산지구 A6BL' → '경기도 광명시 소하동'
+ */
+export function areaForGeocode(a: string): string {
+  const t = addressForGeocode(a).split(' ');
+  const road = t.findIndex((w, i) => i >= 1 && /(로|길)$/.test(w) && /^\d+(-\d+)?$/.test(t[i + 1] ?? ''));
+  if (road >= 0) return t.slice(0, road + 2).join(' ');
+  const dong = t.findIndex((w, i) => i >= 1 && /(동|읍|면|리|가)$/.test(w));
+  return t.slice(0, dong >= 0 ? dong + 1 : 2).join(' ');
 }
 
 export class ApplyhomeError extends Error {

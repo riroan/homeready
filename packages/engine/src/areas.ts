@@ -47,6 +47,25 @@ export function regionOf(province: Province, district?: string): Region {
   return 'local';
 }
 
+/**
+ * 주소('경기도 성남시 분당구 …', '충청북도 청주시 …')를 계산기의 시도·시군구로. 지도에서 고른 집의 지역 규제를 맞출 때 쓴다.
+ * 경기에서 규제지역 시인데 구를 못 읽으면 시군구를 비워 규제지역으로 본다 (한도를 크게 잡지 않게).
+ */
+export function placeOf(address: string): { province: Province; district?: string } {
+  const [p = '', a = '', b = ''] = address.trim().split(/\s+/);
+  if (p.startsWith('서울')) return { province: 'seoul', district: REGULATED_AREAS.seoul.find((d) => d === a) };
+  if (p.startsWith('경기')) {
+    const reg: readonly string[] = REGULATED_AREAS.gyeonggi;
+    const hit = reg.find((d) => d === `${a} ${b}` || d === a);
+    // 구까지 읽었는데 목록에 없으면 비규제, 구를 못 읽었는데 그 시에 규제 구가 있으면 모른다(규제)
+    return { province: 'gyeonggi', district: hit ?? (!b.endsWith('구') && reg.some((d) => d.startsWith(`${a} `)) ? undefined : GYEONGGI_OTHER) };
+  }
+  if (p.startsWith('인천')) return { province: 'incheon' };
+  // '충청북도' → '충북', '부산광역시' → '부산'
+  const short = /^[가-힣]{2}[남북]도$/.test(p) ? p[0]! + p[2]! : p;
+  return { province: 'other', district: LOCAL_AREAS.find((l) => short.startsWith(l)) };
+}
+
 export function districtsOf(province: Province): string[] {
   if (province === 'seoul') return [...REGULATED_AREAS.seoul];
   if (province === 'gyeonggi') return [...REGULATED_AREAS.gyeonggi, GYEONGGI_OTHER];
