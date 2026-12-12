@@ -14,7 +14,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@homeready/engine':
+      '@terrahoming/engine':
         specifier: workspace:^
         version: link:../../packages/engine
       mysql2:

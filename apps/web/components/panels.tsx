@@ -22,7 +22,7 @@ import {
   type PurchaseResult,
   type RepaymentMethod,
   type RuleSet,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { Help, LineChart, NumberInput, MoneyInput, Select, field, labelCls } from './ui';
 import { downloadIcs, type DayEvent } from './ics';
 import { RATE_TYPE_NAME, addDealDays, fmtDealDate, isWeekend, loadDealDates, saveDealDates, type CurrentHome } from './panels3';
@@ -364,7 +364,7 @@ export function SchedulePanel({ input, result, lateCash = 0, saleCash = 0, rules
               ev.push({ date: isoDate(addDealDays(contract, balanceDays + DEAL_RULES.acquisitionTaxDays)), title: '취득세 신고·납부 기한', description: `잔금일부터 ${DEAL_RULES.acquisitionTaxDays}일 안에 신고·납부해야 해요. 등기 때 이미 냈다면 끝이에요.` });
               if (lease && !lease.implicitEnd && lease.renewalFrom >= isoDate(new Date())) ev.push({ date: lease.renewalFrom, title: '계약갱신요구권 쓸 수 있는 기간 시작', description: `만기 ${LEASE_RULES.renewalFromMonths}개월 전부터 ${LEASE_RULES.noticeByMonths}개월 전까지 갱신을 요구할 수 있어요(1회, 2년, 보증금 인상 ${LEASE_RULES.renewalCapPct}% 이내). 아직 살 준비가 안 됐다면 이 기간에 정하세요.` });
               if (lease && !lease.implicitEnd && lease.daysToNotice >= 0) ev.push({ date: lease.noticeBy, title: '집주인에게 나간다고 알리기 (통지 기한)', description: `만기 ${LEASE_RULES.noticeByMonths}개월 전까지 알려야 묵시적 갱신을 막을 수 있어요.` });
-              downloadIcs('homeready-schedule.ics', ev);
+              downloadIcs('terrahoming-schedule.ics', ev);
             }}
             className="mt-4 min-h-11 rounded-lg border border-line px-4 text-sm hover:border-ink print:hidden"
           >

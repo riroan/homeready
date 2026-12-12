@@ -13,7 +13,7 @@ import {
   type PurchaseInput,
   type PurchaseResult,
   TAX_2026,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { Help, MoneyInput, NumberInput } from './ui';
 
 const Check = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) => (

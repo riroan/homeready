@@ -1,6 +1,6 @@
 import { dbEnabled, exec, query } from './db';
 import type { RowDataPacket } from 'mysql2';
-import { parseRentsXml, parseTradesXml, recentDealMonths, withLotInName, type Rent, type Trade } from '@homeready/engine';
+import { parseRentsXml, parseTradesXml, recentDealMonths, withLotInName, type Rent, type Trade } from '@terrahoming/engine';
 
 /**
  * 국토교통부 아파트 매매 실거래가 (공공데이터포털).

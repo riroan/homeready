@@ -27,7 +27,7 @@ import {
   type RateType,
   COST_RULES,
   DEAL_RULES,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { Help, MoneyInput, NumberInput, Select, districtOptions, panel } from './ui';
 import { ComparePanel, LeversPanel, RepaymentPanel, SavingsPanel, SchedulePanel, type Scenario } from './panels';
 import { QuickStart } from './QuickStart';

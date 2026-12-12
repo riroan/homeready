@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getRuleSet, maxAffordablePrice, type PurchaseInput } from '@homeready/engine';
+import { getRuleSet, maxAffordablePrice, type PurchaseInput } from '@terrahoming/engine';
 import { KakaoMarketMap, useStored } from './KakaoMarketMap';
 import { KakaoPresaleMap } from './KakaoPresaleMap';
 

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { LAWD_CODES } from '@homeready/engine';
+import { LAWD_CODES } from '@terrahoming/engine';
 import { SEOUL_DISTRICTS } from '../../lib/seoulMap';
 
 /**

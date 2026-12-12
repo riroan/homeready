@@ -16,7 +16,7 @@ import {
   type Readiness,
   type ReadinessStage,
   type RuleSet,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { Help, LineChart, MoneyInput, NumberInput } from './ui';
 
 export const RATE_TYPE_NAME = { variable: '변동형', mixed: '혼합형', periodic: '주기형', fixed: '고정형' } as const;

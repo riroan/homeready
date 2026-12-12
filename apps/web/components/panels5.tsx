@@ -19,7 +19,7 @@ import {
   type PurchaseInput,
   type PurchaseResult,
   type RuleSet,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { HOLDING_KEY } from './panels2';
 import { Help, MoneyInput, NumberInput, field } from './ui';
 

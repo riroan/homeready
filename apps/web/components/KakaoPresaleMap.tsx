@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AREA_BANDS, bandOf, DEAL_RULES, formatManwon as won, median, PYEONG_M2, type AreaBand, type Trade } from '@homeready/engine';
+import { AREA_BANDS, bandOf, DEAL_RULES, formatManwon as won, median, PYEONG_M2, type AreaBand, type Trade } from '@terrahoming/engine';
 import { getItems, loadSdk, savedView, short, useStored, VIEW_KEY, type KMap, type KOverlay } from './KakaoMarketMap';
 import { downloadIcs, type DayEvent } from './ics';
 import { presaleStage } from './presaleStage';

@@ -24,7 +24,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @homeready/engine test
+      - run: pnpm --filter @terrahoming/engine test
       - run: pnpm -r typecheck
 
   build-and-push:
@@ -56,7 +56,7 @@ jobs:
           platforms: linux/arm64,linux/amd64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.ref_name }}
-          # 저장소 변수 SITE_URL (예: https://homeready.example.com). 없으면 빈 값
+          # 저장소 변수 SITE_URL (예: https://terrahoming.example.com). 없으면 빈 값
           build-args: |
             SITE_URL=${{ vars.SITE_URL }}
           cache-from: type=gha

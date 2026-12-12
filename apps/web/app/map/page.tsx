@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { MapView } from '@/components/MapView';
 import { TopNav } from '@/components/TopNav';
 
-export const metadata: Metadata = { title: '시세 지도 | 홈레디' };
+export const metadata: Metadata = { title: '시세 지도 | 테라호밍' };
 
 export default function MapPage() {
   return (

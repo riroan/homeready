@@ -31,7 +31,7 @@ import {
   type Province,
   type Rent,
   type Trade,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { SEOUL_DISTRICTS, SEOUL_MAP } from '@/lib/seoulMap';
 import { KakaoMarketMap, shortName } from './KakaoMarketMap';
 import { CAPITAL_CONTEXT, CAPITAL_MAP, CAPITAL_SEOUL, GYEONGGI_DISTRICTS } from '@/lib/capitalMap';

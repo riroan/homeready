@@ -74,7 +74,7 @@ export function DataBackup() {
     const blob = new Blob([JSON.stringify(makeBackup(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `homeready-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `terrahoming-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     setMsg('파일로 저장했어요.');
@@ -83,7 +83,7 @@ export function DataBackup() {
   const importFile = async (f: File) => {
     const data = readBackup(await f.text());
     if (!data) {
-      setMsg('홈레디에서 내보낸 파일이 아니에요.');
+      setMsg('테라호밍(홈레디)에서 내보낸 파일이 아니에요.');
       return;
     }
     if (!window.confirm('지금 이 기기에 저장된 내용을 파일 내용으로 바꿀까요?')) return;

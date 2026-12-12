@@ -16,7 +16,7 @@ import {
   type SaleInput,
   type SaleResult,
   saleGain,
-} from '@homeready/engine';
+} from '@terrahoming/engine';
 import { Help, MoneyInput, NumberInput } from './ui';
 import { useDistrictMarket } from './MarketPanel';
 

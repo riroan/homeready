@@ -1,5 +1,5 @@
 {
-  "name": "homeready-monorepo",
+  "name": "terrahoming-monorepo",
   "private": true,
   "scripts": {
     "dev": "turbo dev",

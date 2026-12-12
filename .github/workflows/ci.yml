@@ -35,7 +35,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Engine tests
-        run: pnpm --filter @homeready/engine test
+        run: pnpm --filter @terrahoming/engine test
 
       - name: Typecheck
         run: pnpm -r typecheck

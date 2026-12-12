@@ -6,14 +6,14 @@ import { RegisterSW } from '@/components/RegisterSW';
 const DESCRIPTION = 'LTV, 시가별 주담대 한도, 스트레스 DSR로 실제 대출 한도와 필요한 현금을 계산하고, 서울·경기 실거래가로 살 수 있는 동네를 찾아요.';
 
 export const metadata: Metadata = {
-  // 공유 미리보기 이미지의 절대 주소용. 이미지 빌드 때 SITE_URL(예: https://homeready.example.com)을 넘긴다
+  // 공유 미리보기 이미지의 절대 주소용. 이미지 빌드 때 SITE_URL(예: https://terrahoming.example.com)을 넘긴다
   metadataBase: process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined,
-  title: '홈레디 · 이 집, 내가 살 수 있을까',
+  title: '테라호밍 · 이 집, 내가 살 수 있을까',
   description: DESCRIPTION,
-  openGraph: { title: '홈레디 · 이 집, 내가 살 수 있을까', description: DESCRIPTION, type: 'website', locale: 'ko_KR', siteName: '홈레디' },
+  openGraph: { title: '테라호밍 · 이 집, 내가 살 수 있을까', description: DESCRIPTION, type: 'website', locale: 'ko_KR', siteName: '테라호밍' },
   twitter: { card: 'summary_large_image' },
-  applicationName: '홈레디',
-  appleWebApp: { capable: true, title: '홈레디', statusBarStyle: 'default' },
+  applicationName: '테라호밍',
+  appleWebApp: { capable: true, title: '테라호밍', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

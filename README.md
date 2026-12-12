@@ -1,4 +1,6 @@
-# 홈레디 (homeready)
+# 테라호밍 (terrahoming)
+
+> 2026-12에 homeready(홈레디)에서 이름을 바꿨다. 운영 이름(쿠버네티스 `homeready` namespace·Deployment·CronJob·secret, DB `homeready`, 이미지 `registry.gitlab.com/riroan/riroan/homeready`)과 브라우저 저장 키(`homeready.*`)·백업 형식은 사용자 데이터와 운영을 지키려고 그대로 둔다.
 
 "이 집, 내가 살 수 있을까"에 답하는 내 집 준비 앱.
 
@@ -66,7 +68,7 @@ apps/web          Next.js 웹 계산기
 ```bash
 pnpm install
 pnpm dev:web          # http://localhost:3000
-pnpm --filter @homeready/engine test
+pnpm --filter @terrahoming/engine test
 ```
 
 ## 규칙 엔진
@@ -118,7 +120,7 @@ Actions 에서 `Deploy` 를 수동 실행하면서 예전 태그를 넣으면 �
 | Repository secret | `GITLAB_REGISTRY_TOKEN` | `write_registry` 권한 토큰 |
 | Environment `production` secret | `KUBE_CONFIG` | 아래에서 만드는 kubeconfig 내용 (base64 아님) |
 | Variable (선택) | `K8S_NAMESPACE`, `K8S_DEPLOYMENT`, `K8S_CONTAINER` | 기본값 모두 `homeready` |
-| Variable (선택) | `SITE_URL` | 서비스 주소 (예: `https://homeready.example.com`). 링크 공유 미리보기 이미지 주소에 쓴다 |
+| Variable (선택) | `SITE_URL` | 서비스 주소 (예: `https://terrahoming.example.com`). 링크 공유 미리보기 이미지 주소에 쓴다 |
 
 ### 쿠버네티스 최초 설치
 

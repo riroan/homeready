@@ -1,4 +1,4 @@
-import { searchComplexes, type Trade } from '@homeready/engine';
+import { searchComplexes, type Trade } from '@terrahoming/engine';
 import { SEOUL_DISTRICTS } from '@/lib/seoulMap';
 import { GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { errorResponse, fetchTrades, hasKey, parseHouseType, pool } from '@/lib/molit';

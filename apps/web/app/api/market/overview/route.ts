@@ -1,4 +1,4 @@
-import { districtOverview } from '@homeready/engine';
+import { districtOverview } from '@terrahoming/engine';
 import { SEOUL_DISTRICTS } from '@/lib/seoulMap';
 import { GYEONGGI_DISTRICTS } from '@/lib/capitalMap';
 import { clampMonths, errorResponse, fetchRentsOrNull, fetchTrades, hasKey, parseHouseType, pool } from '@/lib/molit';

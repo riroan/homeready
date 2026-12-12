@@ -39,7 +39,7 @@ export function foldLine(line: string): string {
 
 export function buildIcs(events: DayEvent[], now = new Date()): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//homeready//schedule//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//terrahoming//schedule//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   events.forEach((e, i) => {
     lines.push(
       'BEGIN:VEVENT',
